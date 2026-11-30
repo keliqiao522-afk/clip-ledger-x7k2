@@ -1881,70 +1881,78 @@ function copyMonthTgtPrev() {
 }
 function exportMonthTgtCsv() {
   var k = monthTgtCurKey(), d = monthTgtData(k);
-  var rows = [["周期", "内容类型", "拍摄目标（我拍）", "挂链（我剪）", "不挂链（我剪）", "我剪小计", "下属剪", "合计"]];
-  var sh = 0, l = 0, n = 0, sb = 0;
+  var rows = [["周期", "内容类型", "拍摄目标", "挂链", "不挂链", "YH", "XC", "剪辑总数"]];
+  var sh = 0, l = 0, n = 0, sb = 0, yh = 0, xc = 0;
   TYPES.forEach(function (t) {
     var r = d[t], sub = r.link + r.nolink + r.sub;
     sh += r.shoot; l += r.link; n += r.nolink; sb += r.sub;
-    rows.push([mtRangeLabelOf(k), t, r.shoot, r.link, r.nolink, r.link + r.nolink, r.sub, sub]);
+    yh += num(r.yh); xc += num(r.xc);
+    rows.push([mtRangeLabelOf(k), t, r.shoot, r.link, r.nolink, num(r.yh), num(r.xc), sub]);
   });
-  rows.push([mtRangeLabelOf(k), "合计", sh, l, n, l + n, sb, l + n + sb]);
+  rows.push([mtRangeLabelOf(k), "合计", sh, l, n, yh, xc, l + n + sb]);
   csvDownload(rows, "月度目标_" + mtBaseOf(k) + (mtMode() === "half" ? "_半月" : "") + ".csv");
 }
 function exportMonthTgtImage() {
   var k = monthTgtCurKey(), d = monthTgtData(k);
   var FONT = "'Microsoft YaHei','PingFang SC','Hiragino Sans GB',sans-serif";
-  var W = 1000, S = 2, HDR = 74, RH = 48, TOP = 54;
-  var cols = [200, 122, 118, 118, 108, 118, 122];
-  var rows = [], sh = 0, l = 0, n = 0, sb = 0;
+  var W = 1100, S = 2, HDR = 60, RH = 50, TOP = 84;
+  var cols = [240, 130, 130, 130, 150, 150, 170];
+  var heads = ["内容类型", "拍摄目标", "挂链", "不挂链", "YH 目标", "XC 目标", "剪辑总数"];
+  var rows = [], sh = 0, l = 0, n = 0, sb = 0, yh = 0, xc = 0;
   TYPES.forEach(function (t) {
-    var r = d[t], sub = r.link + r.nolink + r.sub;
+    var r = d[t];
+    var tot = r.link + r.nolink + r.sub;
     sh += r.shoot; l += r.link; n += r.nolink; sb += r.sub;
-    rows.push([t, SHOOT_TYPES.indexOf(t) === -1 ? "—" : String(r.shoot), String(r.link), String(r.nolink), String(r.link + r.nolink), String(r.sub), String(sub)]);
+    yh += num(r.yh); xc += num(r.xc);
+    rows.push([t, SHOOT_TYPES.indexOf(t) === -1 ? "—" : String(r.shoot), String(r.link), String(r.nolink), String(num(r.yh)), String(num(r.xc)), String(tot)]);
   });
-  rows.push(["合计", String(sh), String(l), String(n), String(l + n), String(sb), String(l + n + sb)]);
-  var H = TOP + HDR + RH * rows.length + 16;
+  rows.push(["合计", String(sh), String(l), String(n), String(yh), String(xc), String(l + n + sb)]);
+  var H = TOP + HDR + RH * rows.length + 22;
   var cv = document.createElement("canvas");
   cv.width = W * S; cv.height = H * S;
   var ctx = cv.getContext("2d");
   ctx.scale(S, S);
-  ctx.textBaseline = "middle"; ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
   ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
+  /* 标题 + 口径说明 */
   ctx.fillStyle = "#111827"; ctx.font = "bold 26px " + FONT; ctx.textAlign = "left";
-  ctx.fillText("月度目标 · " + mtRangeLabelOf(k), 14, TOP / 2);
+  ctx.fillText("月度目标 · " + mtRangeLabelOf(k), 16, 28);
+  ctx.fillStyle = "#6b7280"; ctx.font = "15px " + FONT;
+  ctx.fillText("剪辑总数＝挂链＋不挂链＋下属剪；YH＋XC 为两个项目分别要做的条数", 16, 56);
   var y = TOP, xs = [], acc = 0;
   cols.forEach(function (c) { xs.push(acc); acc += c; });
+  /* 表头 */
   ctx.fillStyle = "#111827"; ctx.fillRect(0, y, W, HDR);
-  ctx.fillStyle = "#ffffff"; ctx.font = "bold 20px " + FONT; ctx.textAlign = "center";
-  ["内容类型（拍摄/剪辑形式）", "拍摄目标（我拍）", "挂链（我剪）", "不挂链（我剪）", "我剪小计", "剪辑（下属剪）", "合计"].forEach(function (t, i) {
-    ctx.fillText(t, xs[i] + cols[i] / 2, y + HDR / 2);
-  });
+  ctx.fillStyle = "#ffffff"; ctx.font = "bold 19px " + FONT; ctx.textAlign = "center";
+  heads.forEach(function (t, i) { ctx.fillText(t, xs[i] + cols[i] / 2, y + HDR / 2); });
   y += HDR;
   rows.forEach(function (row, ri) {
     var last = ri === rows.length - 1;
     ctx.fillStyle = last ? "#f1f5f9" : (ri % 2 ? "#fafafa" : "#ffffff");
     ctx.fillRect(0, y, W, RH);
-    ctx.fillStyle = "#111827"; ctx.font = (last ? "bold " : (ri === 0 ? "bold " : "")) + "20px " + FONT;
-    ctx.textAlign = "left"; ctx.fillText(row[0], xs[0] + 12, y + RH / 2);
-    ctx.textAlign = "center"; ctx.font = (last ? "bold " : "") + "20px " + FONT;
+    ctx.fillStyle = "#111827";
+    ctx.font = (last ? "bold " : "") + "20px " + FONT;
+    ctx.textAlign = "left"; ctx.fillText(row[0], xs[0] + 16, y + RH / 2);
+    ctx.textAlign = "center";
     for (var i = 1; i < row.length; i++) {
-      if (i === 5) { ctx.fillStyle = "#1d4ed8"; } else { ctx.fillStyle = "#111827"; }
+      ctx.fillStyle = i === 6 ? "#111827" : "#374151";
+      ctx.font = (last ? "bold " : "") + (i === 6 ? "bold " : "") + "20px " + FONT;
       ctx.fillText(row[i], xs[i] + cols[i] / 2, y + RH / 2);
     }
     ctx.strokeStyle = "#e5e7eb"; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(0, y + RH); ctx.lineTo(W, y + RH); ctx.stroke();
     y += RH;
   });
+  /* 竖线 + 外框 */
   ctx.strokeStyle = "#e5e7eb";
   xs.concat([W]).forEach(function (x) { ctx.beginPath(); ctx.moveTo(x, TOP); ctx.lineTo(x, TOP + HDR + RH * rows.length); ctx.stroke(); });
-  ctx.strokeStyle = "#111827";
-  ctx.beginPath(); ctx.moveTo(0, TOP + HDR); ctx.lineTo(W, TOP + HDR); ctx.stroke();
+  ctx.strokeStyle = "#111827"; ctx.lineWidth = 2;
+  ctx.strokeRect(1, TOP + HDR, W - 2, RH * rows.length);
   var a = document.createElement("a");
   a.href = cv.toDataURL("image/png");
   a.download = "月度目标_" + mtBaseOf(k) + (mtMode() === "half" ? "_半月" : "") + "_" + today() + ".png";
   document.body.appendChild(a); a.click(); document.body.removeChild(a);
-}
-/* ---- 按人 / 按周期目标（我·下属 × 日·周·月 × 6 类） ---- */
+}/* ---- 按人 / 按周期目标（我·下属 × 日·周·月 × 6 类） ---- */
 var KEY_PTGT = "clipPersonTgtV1";
 var personTgt = JSON.parse(localStorage.getItem(KEY_PTGT) || "{}") || {};
 var WHO_NAME = { me: "我", sub: "下属" };
@@ -5327,6 +5335,16 @@ function shootSelSync() {
   for (var i = 0; i < els.length; i++) els[i].textContent = n ? ("已勾选 " + n + " 天（只导出勾选的）") : "未勾选＝导出全部";
 }
 function shootTMin(v) { var m = String(v || "").match(/(\d{1,2}):(\d{2})/); if (!m) return -1; return parseInt(m[1], 10) * 60 + parseInt(m[2], 10); }
+function shootTimeOpts(cur) {
+  var opts = '<option value="">—</option>';
+  for (var h = 7; h <= 22; h++) {
+    [":00", ":30"].forEach(function (mm) {
+      var v = (h < 10 ? "0" + h : "" + h) + mm;
+      opts += '<option value="' + v + '"' + (cur === v ? " selected" : "") + ">" + v + "</option>";
+    });
+  }
+  return opts;
+}
 function shootHoursTxt(ds) {
   var rec = shootPlan[ds] || {};
   var a = shootTMin(rec.t1), b = shootTMin(rec.t2);
@@ -5842,7 +5860,7 @@ function renderShootPlan() {
         + "<td>" + WDS[d.getDay()] + "</td><td>" + ds + "</td>"
         + '<td><input type="text" value="' + esc(rec.place) + '" placeholder="公司室内" oninput="shootSet(\'' + ds + '\',\'place\',this.value)"></td>'
         + '<td><textarea style="min-height:38px" placeholder="口播 1 + 随拍 8" oninput="shootSet(\'' + ds + '\',\'detail\',this.value)">' + esc(rec.detail) + "</textarea></td>"
-        + '<td><div style="display:flex;align-items:center;gap:4px"><input type="time" style="width:86px" value="' + esc(rec.t1 || "") + '" oninput="shootSet(\'' + ds + '\',\'t1\',this.value)"><span style="color:#9aa3b2;font-size:12px">—</span><input type="time" style="width:86px" value="' + esc(rec.t2 || "") + '" oninput="shootSet(\'' + ds + '\',\'t2\',this.value)"></div><div id="ht-' + ds + '" style="font-size:12px;color:#2563eb;margin-top:3px">' + shootHoursTxt(ds) + '</div></td>'
+        + '<td><div style="display:flex;align-items:center;gap:4px"><select style="width:82px" onchange="shootSet(\'' + ds + '\',\'t1\',this.value)">' + shootTimeOpts(rec.t1) + '</select><span style="color:#9aa3b2;font-size:12px">—</span><select style="width:82px" onchange="shootSet(\'' + ds + '\',\'t2\',this.value)">' + shootTimeOpts(rec.t2) + '</select></div><div id="ht-' + ds + '" style="font-size:12px;color:#2563eb;margin-top:3px">' + shootHoursTxt(ds) + '</div></td>'
         + "<td>" + dayCodeCell(ds) + "</td></tr>";
     }
     cur.setDate(cur.getDate() + 7);
