@@ -1362,6 +1362,36 @@ body.mode-a h1 { font-size: 22px; }
     </div>
     <textarea id="statText" placeholder="视频名称	作品ID	消耗	成交金额	ROI	播放量	完播率&#10;通勤针织衫	7345xxxxx	320.5	1260	3.93	15200	26%"></textarea>
     <div id="statMsg" style="font-size:12px;color:#4b5563;margin-top:8px;line-height:1.6"></div>
+
+    <div style="margin-top:12px;border-top:1px dashed #d1d5db;padding-top:10px">
+      <div style="font-weight:600;font-size:13px;margin-bottom:6px">🖼 后台选不中文字？直接贴截图识别</div>
+      <div id="statOcrDrop" style="border:2px dashed #c7d2fe;border-radius:10px;padding:18px;text-align:center;color:#6b7280;font-size:13px;cursor:pointer;background:#f8faff">点这里选择截图，或在页面按 Ctrl+V 粘贴千川 / 罗盘详情截图</div>
+      <input type="file" id="statOcrFile" accept="image/*" style="display:none">
+      <div id="statOcrStatus" style="margin:8px 0;font-size:12px;color:#6b7280">识别在本机浏览器里跑，图片不上传；第一次需联网下载识别引擎，之后会快很多。</div>
+      <div id="statOcrPreview" style="display:none;border:1px solid #e5e7eb;border-radius:10px;padding:10px;background:#fafafa">
+        <div class="flds" style="margin-bottom:8px">
+          <div class="fld grow"><label>挂到哪条对标成片</label><select id="statOcrTarget" style="font-size:13px;padding:6px 8px;border:1px solid #d1d5db;border-radius:6px;background:#fff;font-weight:600"></select></div>
+        </div>
+        <table style="width:100%;border-collapse:collapse;font-size:13px">
+          <tbody>
+            <tr><td style="padding:3px 6px;width:26%;color:#6b7280">作品ID</td><td><input type="text" id="so-vid" style="width:100%;padding:5px 8px;border:1px solid #d1d5db;border-radius:6px;font-size:13px"></td></tr>
+            <tr><td style="padding:3px 6px;color:#6b7280">视频名称</td><td><input type="text" id="so-name" style="width:100%;padding:5px 8px;border:1px solid #d1d5db;border-radius:6px;font-size:13px"></td></tr>
+            <tr><td style="padding:3px 6px;color:#6b7280">消耗（元）</td><td><input type="text" id="so-cost" style="width:100%;padding:5px 8px;border:1px solid #d1d5db;border-radius:6px;font-size:13px"></td></tr>
+            <tr><td style="padding:3px 6px;color:#6b7280">成交金额（元）</td><td><input type="text" id="so-gmv" style="width:100%;padding:5px 8px;border:1px solid #d1d5db;border-radius:6px;font-size:13px"></td></tr>
+            <tr><td style="padding:3px 6px;color:#6b7280">支付 ROI</td><td><input type="text" id="so-roi" style="width:100%;padding:5px 8px;border:1px solid #d1d5db;border-radius:6px;font-size:13px"></td></tr>
+            <tr><td style="padding:3px 6px;color:#6b7280">展现 / 播放</td><td><input type="text" id="so-play" style="width:100%;padding:5px 8px;border:1px solid #d1d5db;border-radius:6px;font-size:13px"></td></tr>
+            <tr><td style="padding:3px 6px;color:#6b7280">点击率 %</td><td><input type="text" id="so-ctr" style="width:100%;padding:5px 8px;border:1px solid #d1d5db;border-radius:6px;font-size:13px"></td></tr>
+            <tr><td style="padding:3px 6px;color:#6b7280">完播率 %（卡片没有可留空）</td><td><input type="text" id="so-finish" style="width:100%;padding:5px 8px;border:1px solid #d1d5db;border-radius:6px;font-size:13px"></td></tr>
+          </tbody>
+        </table>
+        <div class="wd" style="margin-top:6px">识别完先核对一遍数字，不对的直接在框里改，再点「用识别结果导入」。</div>
+      </div>
+      <details style="margin-top:6px"><summary style="font-size:12px;color:#6b7280;cursor:pointer">识别原文（需要时可手动修）</summary><textarea id="statOcrText" style="min-height:110px;margin-top:6px;font-family:Consolas,'Microsoft YaHei',monospace;font-size:12px"></textarea></details>
+      <div class="mbtns" style="margin-top:8px">
+        <button class="ghost" onclick="doStatOcrRecognize()">🔍 识别截图</button>
+        <button class="add" onclick="doStatOcrImport()">✅ 用识别结果导入</button>
+      </div>
+    </div>
     <div class="mbtns">
       <button class="add" onclick="doStatImport()">✅ 导入并保存</button>
       <button class="ghost" onclick="closeStat()">关闭</button>
@@ -4031,6 +4061,16 @@ function openStatImport(resId) {
   $("statDate").value = localStorage.getItem(KEY_STAT_DATE) || today();
   $("statText").value = "";
   $("statMsg").innerHTML = "把千川/罗盘后台那张表整块复制粘进来（一行一条视频，表头自动跳过）。只挂到「对标」并且作品ID/名称对得上的成片。";
+  window.__statOcrImg = null;
+  statOcrParsed = null;
+  $("statOcrText").value = "";
+  $("statOcrPreview").style.display = "none";
+  $("statOcrStatus").textContent = "识别在本机浏览器里跑，图片不上传；第一次需联网下载识别引擎，之后会快很多。";
+  refreshStatOcrTargets();
+  if (resId) {
+    var hit = bgItems().filter(function (c) { return String(c.r.id) === String(resId); })[0];
+    if (hit) $("statOcrTarget").value = hit.r.id + "|" + hit.i;
+  }
   $("statModal").style.display = "block";
 }
 function closeStat() { $("statModal").style.display = "none"; }
@@ -4102,6 +4142,139 @@ function doStatImport() {
   var html = '<b style="color:#16a34a">已导入 ' + okN + ' 条到 ' + date + '</b>';
   if (missRows.length) html += '<div style="color:#b45309;margin-top:4px">没对上（这些视频还没勾「对标」或作品ID/名称不一致）：' + esc(missRows.slice(0, 8).join("、")) + (missRows.length > 8 ? " 等 " + missRows.length + " 条" : "") + "</div>";
   $("statMsg").innerHTML = html;
+}
+
+/* ===== 对标截图 OCR：贴千川/罗盘详情截图 → 识别 → 核对后挂到对标成片 ===== */
+var statOcrBusy = false;
+window.__statOcrImg = null;
+var statOcrParsed = null;
+
+function statOcrPickFile(file) {
+  if (!file) return;
+  var img = new Image(), fr = new FileReader();
+  fr.onload = function () {
+    img.onload = function () {
+      $("statOcrStatus").textContent = "已载入截图（" + img.width + "×" + img.height + "），点「🔍 识别截图」。";
+      window.__statOcrImg = img;
+    };
+    img.src = fr.result;
+  };
+  fr.readAsDataURL(file);
+}
+function statNumAfter(labelRe, text) {
+  var m = text.match(labelRe);
+  return m ? statNum(m[m.length - 1]) : null;
+}
+function parseStatOcr(text) {
+  var t = String(text || "");
+  var flat = t.replace(/\r?\n/g, " ");
+  var out = { vid: "", name: "", cost: null, gmv: null, roi: null, play: null, finish: null, ctr: null };
+  var vm = flat.match(/(\d{10,})/);
+  if (vm) out.vid = vm[1];
+  var lines = t.split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean);
+  for (var i = 0; i < lines.length; i++) {
+    if (/\.mov|\.mp4|\.avi|口播|对话|切片|混剪|展示|测评|开箱|随拍/i.test(lines[i])) { out.name = lines[i]; break; }
+  }
+  out.cost = statNumAfter(/(?:消耗|花费|投放金额|消耗金额|直接消耗)[^\d]{0,10}([\d,]+(?:\.\d+)?)/, flat);
+  out.gmv = statNumAfter(/(?:成交金额|支付金额|销售额|直接成交|净成交金额)[^\d]{0,10}([\d,]+(?:\.\d+)?)/, flat);
+  out.roi = statNumAfter(/(?:支付ROI|整体ROI|综合营销ROI|综合成本ROI|净成交ROI|ROI|投产|投入产出)[^\d]{0,10}([\d.]+)/i, flat);
+  out.play = statNumAfter(/(?:展现次数|展现量|播放量|播放次数|曝光量|展现)[^\d]{0,10}([\d,]+)/, flat);
+  out.finish = statNumAfter(/(?:完播率|完播)[^\d]{0,10}([\d.]+)/, flat);
+  out.ctr = statNumAfter(/(?:点击率|CTR)[^\d]{0,10}([\d.]+)/i, flat);
+  return out;
+}
+function refreshStatOcrTargets(preset) {
+  var sel = $("statOcrTarget");
+  if (!sel) return;
+  var cand = bgItems();
+  sel.innerHTML = "";
+  if (!cand.length) {
+    var o0 = document.createElement("option");
+    o0.value = ""; o0.textContent = "（还没有勾「对标」的成片）";
+    sel.appendChild(o0); return;
+  }
+  cand.forEach(function (c) {
+    var o = document.createElement("option");
+    o.value = c.r.id + "|" + c.i;
+    o.textContent = (c.it.note || c.it.vid || "第 " + (c.i + 1) + " 条") + " · " + c.r.date;
+    sel.appendChild(o);
+  });
+  if (preset) sel.value = preset;
+}
+function renderStatOcrPreview(p) {
+  $("so-vid").value = p.vid || "";
+  $("so-name").value = p.name || "";
+  $("so-cost").value = p.cost != null ? p.cost : "";
+  $("so-gmv").value = p.gmv != null ? p.gmv : "";
+  $("so-roi").value = p.roi != null ? p.roi : "";
+  $("so-play").value = p.play != null ? p.play : "";
+  $("so-ctr").value = p.ctr != null ? p.ctr : "";
+  $("so-finish").value = p.finish != null ? p.finish : "";
+  $("statOcrPreview").style.display = "block";
+}
+function doStatOcrRecognize() {
+  if (statOcrBusy) return;
+  if (!window.__statOcrImg) { alert("先贴一张截图进来（Ctrl+V）或点虚线框选择图片。"); return; }
+  statOcrBusy = true;
+  $("statOcrStatus").textContent = "正在准备识别引擎…";
+  loadTesseract(function (ok) {
+    if (!ok) {
+      statOcrBusy = false;
+      $("statOcrStatus").textContent = "识别引擎加载失败（多半是没联网）。可以直接用上面的表格粘贴，或者把截图发我。";
+      return;
+    }
+    $("statOcrStatus").textContent = "正在识别，单条详情截图大概需要 10~30 秒…";
+    var src = preprocessForOcr(window.__statOcrImg);
+    Tesseract.recognize(src, "chi_sim", {
+      tessedit_pageseg_mode: "6",
+      logger: function (m) {
+        if (m.status === "recognizing text") {
+          $("statOcrStatus").textContent = "正在识别… " + Math.round((m.progress || 0) * 100) + "%";
+        }
+      }
+    }).then(function (res) {
+      statOcrBusy = false;
+      var txt = String(res.data.text || "").split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean).join("\n");
+      $("statOcrText").value = txt;
+      statOcrParsed = parseStatOcr(txt);
+      renderStatOcrPreview(statOcrParsed);
+      refreshStatOcrTargets();
+      var tg = findBgTarget(statOcrParsed);
+      if (tg) $("statOcrTarget").value = tg.r.id + "|" + tg.i;
+      $("statOcrStatus").textContent = "识别完成，先核对上面的数字和挂到哪条，没问题点「✅ 用识别结果导入」。";
+    }).catch(function (e) {
+      statOcrBusy = false;
+      $("statOcrStatus").textContent = "识别失败：" + (e && e.message ? e.message : "未知错误") + "（可改用表格粘贴）";
+    });
+  });
+}
+function doStatOcrImport() {
+  var p = {
+    vid: $("so-vid").value.trim(),
+    name: $("so-name").value.trim(),
+    cost: statNum($("so-cost").value),
+    gmv: statNum($("so-gmv").value),
+    roi: statNum($("so-roi").value),
+    play: statNum($("so-play").value),
+    finish: statNum($("so-finish").value),
+    ctr: statNum($("so-ctr").value)
+  };
+  var sel = $("statOcrTarget").value;
+  if (!sel) { $("statMsg").innerHTML = '<b style="color:#dc2626">还没有可挂的对标成片：先在成片编辑里勾「对标」、填作品ID。</b>'; return; }
+  var parts = sel.split("|");
+  var rid = parts[0], idx = parseInt(parts[1], 10);
+  var r = results.find(function (x) { return String(x.id) === String(rid); });
+  if (!r || !r.items || !r.items[idx]) { $("statMsg").innerHTML = '<b style="color:#dc2626">选中的成片找不到了，刷新后再试。</b>'; return; }
+  var it = r.items[idx];
+  if (p.vid && !it.vid) it.vid = p.vid;
+  if (p.name && !it.note) it.note = p.name;
+  var date = $("statDate").value || today();
+  if (!it.stats) it.stats = {};
+  it.stats[date] = { cost: p.cost, gmv: p.gmv, roi: p.roi, play: p.play, finish: p.finish, ctr: p.ctr };
+  saveResults();
+  localStorage.setItem(KEY_STAT_DATE, date);
+  renderResults();
+  $("statMsg").innerHTML = '<b style="color:#16a34a">已挂到「' + esc(it.note || it.vid || "未命名") + '」的 ' + date + '：消耗 ' + (p.cost == null ? "—" : p.cost) + " / 成交 " + (p.gmv == null ? "—" : p.gmv) + " / ROI " + (p.roi == null ? "—" : p.roi) + "</b>";
 }
 function statAlerts(it) {
   var ds = statDates(it), out = [];
@@ -6564,11 +6737,22 @@ document.addEventListener("paste", function (e) {
   var inField = /^(INPUT|TEXTAREA)$/.test(tgt.tagName || "");
   var items = (e.clipboardData || {}).items || [];
   var ocrOpen = $("shootOcrModal").style.display === "block";
+  var statOpen = $("statModal") && $("statModal").style.display === "block";
   /* 截图识别弹窗里：贴图直接载入 */
   if (ocrOpen) {
     for (var i = 0; i < items.length; i++) {
       if (items[i].type && items[i].type.indexOf("image") > -1) {
         ocrPickFile(items[i].getAsFile());
+        e.preventDefault();
+        return;
+      }
+    }
+  }
+  /* 对标数据弹窗里：贴后台截图直接载入识别 */
+  if (statOpen) {
+    for (var si = 0; si < items.length; si++) {
+      if (items[si].type && items[si].type.indexOf("image") > -1) {
+        statOcrPickFile(items[si].getAsFile());
         e.preventDefault();
         return;
       }
@@ -6605,6 +6789,18 @@ document.addEventListener("DOMContentLoaded", function () {
     e.preventDefault(); drop.style.background = "#f8faff";
     if (e.dataTransfer.files && e.dataTransfer.files[0]) ocrPickFile(e.dataTransfer.files[0]);
   });
+
+  var sDrop = $("statOcrDrop"), sFile = $("statOcrFile");
+  if (sDrop && sFile) {
+    sDrop.addEventListener("click", function () { sFile.click(); });
+    sFile.addEventListener("change", function () { if (sFile.files[0]) statOcrPickFile(sFile.files[0]); });
+    sDrop.addEventListener("dragover", function (e) { e.preventDefault(); sDrop.style.background = "#eef2ff"; });
+    sDrop.addEventListener("dragleave", function () { sDrop.style.background = "#f8faff"; });
+    sDrop.addEventListener("drop", function (e) {
+      e.preventDefault(); sDrop.style.background = "#f8faff";
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) statOcrPickFile(e.dataTransfer.files[0]);
+    });
+  }
 });
 
 /* 口径标签：本期 = 15 日～次月 14 日，固定按今天算 */
