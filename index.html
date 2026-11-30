@@ -67,7 +67,7 @@ button:active{transform:scale(.98)}
 .listhead input{min-width:200px}
 .rec th{font-size:12px;color:#6b7280;font-weight:600;padding:9px 6px;background:#fbfcfd;border-bottom:1px solid #eef1f4;text-align:center;white-space:nowrap}
 .rec th:first-child{text-align:left}
-.rec td{padding:9px 6px;border-bottom:1px solid #f5f7f9;text-align:center;vertical-align:middle}
+.rec td{padding:9px 6px;border-bottom:1px solid #f5f7f9;text-align:center;vertical-align:middle;overflow-wrap:break-word;word-break:break-word}
 #planBody td:nth-child(2),#planBody td:nth-child(3),#planBody td:nth-child(5),#planBody td:nth-child(6),#planBody td:nth-child(7),#planBody td:nth-child(8),#planBody td:nth-child(13),#planBody td:nth-child(14){white-space:nowrap}
 .prepcell{text-align:left;font-size:11px;color:#374151;line-height:1.5;max-width:170px;white-space:normal}
 .wkweek button{vertical-align:middle}
@@ -191,8 +191,11 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
 .imgrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px}
 .imgwrap{position:relative;display:inline-block;line-height:0}
 .imgwrap .del{position:absolute;top:-7px;right:-7px;width:18px;height:18px;border-radius:50%;background:#dc2626;color:#fff;border:none;font-size:11px;line-height:18px;cursor:pointer;padding:0;z-index:2}
-.copycell{text-align:left;white-space:normal;max-width:320px;font-size:12px;color:#4b5563;line-height:1.6}
+.copycell{text-align:left;white-space:normal;width:360px;max-width:360px;font-size:12px;color:#4b5563;line-height:1.6}
 .copycell .rv{font-size:12px;line-height:1.75;color:#4b5563}
+.copycell .rv-body.collapsed{max-height:96px;overflow:hidden;position:relative}
+.copycell .rv-body.collapsed::after{content:"";position:absolute;left:0;right:0;bottom:0;height:28px;background:linear-gradient(transparent,#fafafa)}
+.rv-toggle{margin-top:4px;font-size:12px;color:#2563eb;background:none;border:none;padding:0;cursor:pointer;text-decoration:underline}
 .copycell .rv-h{font-weight:700;color:#111827;margin:8px 0 3px;font-size:12.5px}
 .copycell .rv-h:first-child{margin-top:0}
 .copycell .rv-li{padding-left:13px;position:relative;margin:3px 0}
@@ -1343,7 +1346,8 @@ body.mode-a h1 { font-size: 22px; }
   <div class="box">
     <div class="listhead"><h2>执行结果列表</h2><div style="display:flex;gap:6px;align-items:center"><input id="rKw" placeholder="搜计划 / 复盘" oninput="renderResults()"><button class="mini blue" onclick="openStatImport()">📥 导入对标数据</button><button class="mini" onclick="openTrend()">📈 趋势与提醒</button></div></div>
     <div class="scroll">
-      <table class="rec">
+      <table class="rec" style="min-width:1080px;table-layout:fixed">
+        <colgroup><col style="width:88px"><col style="width:120px"><col style="width:64px"><col style="width:180px"><col style="width:92px"><col style="width:360px"><col style="width:112px"></colgroup>
         <thead><tr><th>执行日期</th><th>关联计划</th><th>实际数量</th><th>成片链接</th><th>结果图</th><th>复盘</th><th>操作</th></tr></thead>
         <tbody id="resBody"></tbody>
       </table>
@@ -1584,6 +1588,18 @@ function fmtReview(s) {
   });
   out.push("</div>");
   return out.join("");
+}
+function reviewHtml(review) {
+  var html = fmtReview(review);
+  if (String(review || "").length <= 160) return html;
+  return '<div class="rv-body collapsed">' + html + '</div>'
+    + '<button class="rv-toggle" onclick="toggleReview(this)">展开全文 ▾</button>';
+}
+function toggleReview(btn) {
+  var body = btn.previousElementSibling;
+  if (!body) return;
+  var collapsed = body.classList.toggle("collapsed");
+  btn.textContent = collapsed ? "展开全文 ▾" : "收起 ▴";
 }
 function pad(n) { return (n < 10 ? "0" : "") + n; }
 function ymd(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -4376,14 +4392,14 @@ function renderResults() {
     $("resBody").innerHTML = '<tr><td colspan="7"><div class="empty">还没有执行结果，先在上面记一条</div></td></tr>';
     return;
   }
-  $("resBody").innerHTML = list.map(function (r) {
-    var cnt = (r.items || []).length;
-    return "<tr><td>" + r.date + wdHtml(r.date) + "</td>"
-      + "<td>" + esc(planName(r.planId)) + "</td>"
-      + "<td><b>" + (r.qty || 0) + "</b>" + (cnt > 1 ? '<div class="wd">' + cnt + " 条成片</div>" : "") + "</td>"
-      + "<td>" + resCell(r) + "</td>"
-      + "<td>" + imgCell(r.items, 3) + "</td>"
-      + '<td class="copycell">' + fmtReview(r.review) + "</td>"
+$("resBody").innerHTML = list.map(function (r) {
+  var cnt = (r.items || []).length;
+  return "<tr><td>" + r.date + wdHtml(r.date) + "</td>"
+    + "<td>" + esc(planName(r.planId)) + "</td>"
+    + "<td><b>" + (r.qty || 0) + "</b>" + (cnt > 1 ? '<div class="wd">' + cnt + " 条成片</div>" : "") + "</td>"
+    + "<td>" + resCell(r) + "</td>"
+    + "<td>" + imgCell(r.items, 3) + "</td>"
+    + '<td class="copycell">' + reviewHtml(r.review) + "</td>"
       + '<td><div class="ops"><button class="mini" onclick="editResult(' + r.id + ')">编辑</button>'
       + '<button class="mini" onclick="openTrend(' + r.id + ')" title="看这条对标视频的每日数据与提醒">📈</button>'
       + '<button class="mini red" onclick="delResult(' + r.id + ')">删除</button></div></td></tr>';
