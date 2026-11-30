@@ -192,6 +192,8 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
 .imgwrap{position:relative;display:inline-block;line-height:0}
 .imgwrap .del{position:absolute;top:-7px;right:-7px;width:18px;height:18px;border-radius:50%;background:#dc2626;color:#fff;border:none;font-size:11px;line-height:18px;cursor:pointer;padding:0;z-index:2}
 .copycell{text-align:left;white-space:normal;width:360px;max-width:360px;font-size:12px;color:#4b5563;line-height:1.6}
+.copycell.rv-wide{width:auto;max-width:none;padding:10px 12px;border-top:1px dashed #e5e7eb}
+.copycell.rv-wide .rv-tbl{margin:0}
 .copycell .rv{font-size:12px;line-height:1.75;color:#4b5563}
 .copycell .rv-tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:12px;line-height:1.7;color:#4b5563;border:1px solid #eef0f3;border-radius:8px;overflow:hidden}
 .copycell .rv-tbl th.rv-tag{width:50px;vertical-align:top;text-align:center;font-weight:700;font-size:11px;line-height:1.5;padding:8px 4px;border-bottom:1px solid #eef0f3}
@@ -4486,10 +4488,11 @@ $("resBody").innerHTML = list.map(function (r) {
     + "<td><b>" + (r.qty || 0) + "</b>" + (cnt > 1 ? '<div class="wd">' + cnt + " 条成片</div>" : "") + "</td>"
     + "<td>" + resCell(r) + "</td>"
     + "<td>" + imgCell(r.items, 3) + "</td>"
-    + '<td class="copycell">' + reviewHtml(r.review) + "</td>"
+    + "<td></td>"
       + '<td><div class="ops"><button class="mini" onclick="editResult(' + r.id + ')">编辑</button>'
       + '<button class="mini" onclick="openTrend(' + r.id + ')" title="看这条对标视频的每日数据与提醒">📈</button>'
-      + '<button class="mini red" onclick="delResult(' + r.id + ')">删除</button></div></td></tr>';
+      + '<button class="mini red" onclick="delResult(' + r.id + ')">删除</button></div></td></tr>'
+    + '<tr><td colspan="7" class="copycell rv-wide">' + reviewHtml(r.review) + "</td></tr>";
   }).join("");
 }
 
