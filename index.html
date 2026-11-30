@@ -1334,7 +1334,13 @@ body.mode-a h1 { font-size: 22px; }
     <div id="rItems"></div>
 
     <div class="flds" style="margin-top:12px">
-      <div class="fld grow"><label>整体复盘</label><textarea id="rReview" placeholder="哪条完播最高、哪个镜头要补、下次怎么改…"></textarea></div>
+      <div class="fld grow">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <label>整体复盘</label>
+          <button type="button" class="mini blue" id="rReviewAiBtn" onclick="genReviewAI()">✨ AI 生成复盘</button>
+        </div>
+        <textarea id="rReview" placeholder="哪条完播最高、哪个镜头要补、下次怎么改…"></textarea>
+      </div>
     </div>
 
     <div class="btns">
@@ -3991,6 +3997,43 @@ function fillPlanSelect() {
   sel.innerHTML = sorted.map(function (p) {
     return '<option value="' + p.id + '">' + esc(p.date + " " + wd(p.date) + " · " + p.name) + "</option>";
   }).join("");
+}
+function genReviewAI() {
+  var btn = $("rReviewAiBtn");
+  var planId = parseInt($("rPlan").value, 10);
+  var items = collectItems("result", blankRes());
+  var notes = items.map(function (it) { return (it.note || "").trim(); }).filter(Boolean);
+  var images = [];
+  items.forEach(function (it) { (it.imgs || []).forEach(function (s) { if (s) images.push(s); }); });
+  var latest = {};
+  items.forEach(function (it) {
+    var ds = statDates(it);
+    if (ds.length) { var s = it.stats[ds[ds.length - 1]]; if (s) latest = s; }
+  });
+  var payload = {
+    plan: planId ? planName(planId) : "",
+    date: $("rDate").value,
+    notes: notes,
+    images: images,
+    stats: latest,
+    current: $("rReview").value.trim()
+  };
+  if (!payload.plan && !notes.length && !images.length) { alert("请先选关联计划、填成片名称或加上千川截图，再生成复盘"); return; }
+  var sess = null;
+  try { sess = JSON.parse(localStorage.getItem("clipCloudAuthV1") || "null"); } catch (e) { }
+  var headers = { "Content-Type": "application/json", apikey: WK_KEY };
+  if (sess && sess.access_token) headers.Authorization = "Bearer " + sess.access_token;
+  btn.disabled = true; btn.textContent = "✨ 生成中…";
+  fetch(WK_SB + "/functions/v1/review-ai", {
+    method: "POST", headers: headers, body: JSON.stringify(payload)
+  })
+    .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+    .then(function (res) {
+      if (!res.ok || res.j.error) { alert(res.j.error || "生成失败"); return; }
+      if (res.j.review) { $("rReview").value = res.j.review; }
+    })
+    .catch(function (e) { alert("生成失败：" + e.message); })
+    .finally(function () { btn.disabled = false; btn.textContent = "✨ AI 生成复盘"; });
 }
 function saveResult() {
   var planId = parseInt($("rPlan").value, 10);
