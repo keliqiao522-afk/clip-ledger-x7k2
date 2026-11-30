@@ -1004,12 +1004,12 @@ body.mode-a h1 { font-size: 22px; }
     </div>
     <div class="scroll">
       <table class="sum">
-        <thead><tr><th>内容类型</th><th style="width:118px">拍摄目标<br><span class="tgt" style="font-weight:400">（我拍）</span></th><th style="width:112px">挂链<br><span class="tgt" style="font-weight:400">（我剪）</span></th><th style="width:112px">不挂链<br><span class="tgt" style="font-weight:400">（我剪）</span></th><th style="width:100px">我剪小计</th><th style="width:118px">剪辑目标<br><span class="tgt" style="font-weight:400">（下属剪）</span></th><th style="width:104px">YH 目标<br><span class="tgt" style="font-weight:400">（我剪＋下属）</span></th><th style="width:104px">XC 目标<br><span class="tgt" style="font-weight:400">（我剪＋下属）</span></th></tr></thead>
+        <thead><tr><th>内容类型</th><th style="width:118px">拍摄目标<br><span class="tgt" style="font-weight:400">（我拍）</span></th><th style="width:112px">挂链<br><span class="tgt" style="font-weight:400">（我剪）</span></th><th style="width:112px">不挂链<br><span class="tgt" style="font-weight:400">（我剪）</span></th><th style="width:100px">我剪小计</th><th style="width:112px">挂链<br><span class="tgt" style="font-weight:400">（剪辑）</span></th><th style="width:118px">剪辑目标<br><span class="tgt" style="font-weight:400">（下属剪）</span></th><th style="width:104px">YH 目标<br><span class="tgt" style="font-weight:400">（我剪＋下属）</span></th><th style="width:104px">XC 目标<br><span class="tgt" style="font-weight:400">（我剪＋下属）</span></th></tr></thead>
         <tbody id="mtBody"></tbody>
-        <tr class="tot"><td>合计</td><td id="mtShootT">0</td><td id="mtL">0</td><td id="mtN">0</td><td id="mtT">0</td><td id="mtSubT">0</td><td id="mtYHT">0</td><td id="mtXCT">0</td></tr>
+        <tr class="tot"><td>合计</td><td id="mtShootT">0</td><td id="mtL">0</td><td id="mtN">0</td><td id="mtT">0</td><td id="mtLS">0</td><td id="mtSubT">0</td><td id="mtYHT">0</td><td id="mtXCT">0</td></tr>
       </table>
     </div>
-    <p class="legend" id="mtSplitHint" style="margin:8px 0 0">YH / XC 两列填两个项目分别要做多少条，两者加起来对得上「我剪小计＋下属剪」就行。</p>
+    <p class="legend" id="mtSplitHint" style="margin:8px 0 0">「挂链（剪辑）」填下属剪里挂链的条数；YH / XC 两列填两个项目分别要做多少条，两者加起来对得上「我剪小计＋下属剪」就行。</p>
     <div class="btns" style="margin-top:10px">
       <button class="add" onclick="saveMonthTgt()">保存本月目标</button>
 
@@ -1756,6 +1756,7 @@ function monthTgtData(k) {
       shoot: SHOOT_TYPES.indexOf(t) === -1 ? 0 : (s && typeof s.shoot === "number" ? s.shoot : num(d.tShoot)),
       link: s && typeof s.link === "number" ? s.link : num(d.tLink),
       nolink: s && typeof s.nolink === "number" ? s.nolink : num(d.tNoLink),
+      linkSub: s && typeof s.linkSub === "number" ? s.linkSub : 0,
       sub: s && typeof s.sub === "number" ? s.sub : num(d.tSub),
       yh: s && typeof s.yh === "number" ? s.yh : num((targets[t] || {}).yh),
       xc: s && typeof s.xc === "number" ? s.xc : num((targets[t] || {}).xc)
@@ -1781,6 +1782,7 @@ function renderMonthTgt() {
       + '<td><input type="number" min="0" step="1" id="mtL' + i + '" value="' + (r.link || "") + '" oninput="calcMonthTgt()"></td>'
       + '<td><input type="number" min="0" step="1" id="mtN' + i + '" value="' + (r.nolink || "") + '" oninput="calcMonthTgt()"></td>'
       + '<td id="mtS' + i + '">' + (r.link + r.nolink) + "</td>"
+      + '<td><input type="number" min="0" step="1" id="mtLS' + i + '" value="' + (r.linkSub || "") + '" oninput="calcMonthTgt()"></td>'
       + '<td><input type="number" min="0" step="1" id="mtSub' + i + '" value="' + (r.sub || "") + '" oninput="calcMonthTgt()"></td>'
       + '<td><input type="number" min="0" step="1" id="mtYH' + i + '" value="' + (r.yh || "") + '" oninput="calcMonthTgt()" placeholder="YH"></td>'
       + '<td><input type="number" min="0" step="1" id="mtXC' + i + '" value="' + (r.xc || "") + '" oninput="calcMonthTgt()" placeholder="XC"></td></tr>';
@@ -1793,13 +1795,13 @@ function renderMonthTgt() {
   calcMonthTgt();
 }
 function calcMonthTgt() {
-  var sh = 0, l = 0, n = 0, sb = 0;
+  var sh = 0, l = 0, n = 0, ls = 0, sb = 0;
   for (var i = 0; i < TYPES.length; i++) {
-    var a = num($("mtL" + i).value), b = num($("mtN" + i).value);
+    var a = num($("mtL" + i).value), b = num($("mtN" + i).value), c = num($("mtLS" + i).value);
     var sel = $("mtSh" + i);
     var s1 = sel ? num(sel.value) : 0, s2 = num($("mtSub" + i).value);
     $("mtS" + i).textContent = a + b;
-    sh += s1; l += a; n += b; sb += s2;
+    sh += s1; l += a; n += b; ls += c; sb += s2;
   }
   var yh = 0, xc = 0;
   for (var j = 0; j < TYPES.length; j++) {
@@ -1808,7 +1810,7 @@ function calcMonthTgt() {
     xc += ex ? num(ex.value) : 0;
   }
   $("mtShootT").textContent = sh; $("mtL").textContent = l; $("mtN").textContent = n;
-  $("mtT").textContent = l + n; $("mtSubT").textContent = sb;
+  $("mtT").textContent = l + n; if ($("mtLS")) $("mtLS").textContent = ls; $("mtSubT").textContent = sb;
   if ($("mtYHT")) $("mtYHT").textContent = yh;
   if ($("mtXCT")) $("mtXCT").textContent = xc;
   var splitTot = l + n + sb;
@@ -1827,9 +1829,9 @@ function calcMonthTgt() {
 function readMonthTgtForm() {
   var obj = {};
   for (var i = 0; i < TYPES.length; i++) {
-    var a = num($("mtL" + i).value), b = num($("mtN" + i).value);
+    var a = num($("mtL" + i).value), b = num($("mtN" + i).value), c = num($("mtLS" + i).value);
     var sel = $("mtSh" + i);
-    obj[TYPES[i]] = { shoot: sel ? num(sel.value) : 0, link: a, nolink: b, sub: num($("mtSub" + i).value), yh: num($("mtYH" + i) ? $("mtYH" + i).value : 0), xc: num($("mtXC" + i) ? $("mtXC" + i).value : 0) };
+    obj[TYPES[i]] = { shoot: sel ? num(sel.value) : 0, link: a, nolink: b, linkSub: c, sub: num($("mtSub" + i).value), yh: num($("mtYH" + i) ? $("mtYH" + i).value : 0), xc: num($("mtXC" + i) ? $("mtXC" + i).value : 0) };
   }
   return obj;
 }
@@ -1856,6 +1858,7 @@ function copyMonthTgtFromPeriod() {
     if (sel) sel.value = t.tShoot || "";
     $("mtL" + i).value = t.tLink || "";
     $("mtN" + i).value = t.tNoLink || "";
+    $("mtLS" + i).value = "";
     $("mtSub" + i).value = t.tSub || "";
   }
   calcMonthTgt();
@@ -1874,6 +1877,7 @@ function copyMonthTgtPrev() {
     if (sel) sel.value = SHOOT_TYPES.indexOf(t) === -1 ? "" : (r.shoot || "");
     $("mtL" + i).value = r.link || "";
     $("mtN" + i).value = r.nolink || "";
+    $("mtLS" + i).value = r.linkSub || "";
     $("mtSub" + i).value = r.sub || "";
   }
   calcMonthTgt();
@@ -1881,32 +1885,32 @@ function copyMonthTgtPrev() {
 }
 function exportMonthTgtCsv() {
   var k = monthTgtCurKey(), d = monthTgtData(k);
-  var rows = [["周期", "内容类型", "拍摄目标", "挂链", "不挂链", "YH", "XC", "剪辑总数"]];
-  var sh = 0, l = 0, n = 0, sb = 0, yh = 0, xc = 0;
+  var rows = [["周期", "内容类型", "拍摄目标", "挂链(我剪)", "挂链(剪辑)", "不挂链(我剪)", "下属剪", "YH", "XC", "剪辑总数"]];
+  var sh = 0, l = 0, ls = 0, n = 0, sb = 0, yh = 0, xc = 0;
   TYPES.forEach(function (t) {
     var r = d[t], sub = r.link + r.nolink + r.sub;
-    sh += r.shoot; l += r.link; n += r.nolink; sb += r.sub;
+    sh += r.shoot; l += r.link; ls += num(r.linkSub); n += r.nolink; sb += r.sub;
     yh += num(r.yh); xc += num(r.xc);
-    rows.push([mtRangeLabelOf(k), t, r.shoot, r.link, r.nolink, num(r.yh), num(r.xc), sub]);
+    rows.push([mtRangeLabelOf(k), t, r.shoot, r.link, num(r.linkSub), r.nolink, r.sub, num(r.yh), num(r.xc), sub]);
   });
-  rows.push([mtRangeLabelOf(k), "合计", sh, l, n, yh, xc, l + n + sb]);
+  rows.push([mtRangeLabelOf(k), "合计", sh, l, ls, n, sb, yh, xc, l + n + sb]);
   csvDownload(rows, "月度目标_" + mtBaseOf(k) + (mtMode() === "half" ? "_半月" : "") + ".csv");
 }
 function exportMonthTgtImage() {
   var k = monthTgtCurKey(), d = monthTgtData(k);
   var FONT = "'Microsoft YaHei','PingFang SC','Hiragino Sans GB',sans-serif";
-  var W = 1100, S = 2, HDR = 60, RH = 50, TOP = 84;
-  var cols = [240, 130, 130, 130, 150, 150, 170];
-  var heads = ["内容类型", "拍摄目标", "挂链", "不挂链", "YH 目标", "XC 目标", "剪辑总数"];
-  var rows = [], sh = 0, l = 0, n = 0, sb = 0, yh = 0, xc = 0;
+  var W = 1280, S = 2, HDR = 60, RH = 50, TOP = 84;
+  var cols = [210, 120, 130, 130, 130, 120, 130, 130, 180];
+  var heads = ["内容类型", "拍摄目标", "挂链(我剪)", "挂链(剪辑)", "不挂链(我剪)", "下属剪", "YH 目标", "XC 目标", "剪辑总数"];
+  var rows = [], sh = 0, l = 0, ls = 0, n = 0, sb = 0, yh = 0, xc = 0;
   TYPES.forEach(function (t) {
     var r = d[t];
     var tot = r.link + r.nolink + r.sub;
-    sh += r.shoot; l += r.link; n += r.nolink; sb += r.sub;
+    sh += r.shoot; l += r.link; ls += num(r.linkSub); n += r.nolink; sb += r.sub;
     yh += num(r.yh); xc += num(r.xc);
-    rows.push([t, SHOOT_TYPES.indexOf(t) === -1 ? "—" : String(r.shoot), String(r.link), String(r.nolink), String(num(r.yh)), String(num(r.xc)), String(tot)]);
+    rows.push([t, SHOOT_TYPES.indexOf(t) === -1 ? "—" : String(r.shoot), String(r.link), String(num(r.linkSub)), String(r.nolink), String(r.sub), String(num(r.yh)), String(num(r.xc)), String(tot)]);
   });
-  rows.push(["合计", String(sh), String(l), String(n), String(yh), String(xc), String(l + n + sb)]);
+  rows.push(["合计", String(sh), String(l), String(ls), String(n), String(sb), String(yh), String(xc), String(l + n + sb)]);
   var H = TOP + HDR + RH * rows.length + 22;
   var cv = document.createElement("canvas");
   cv.width = W * S; cv.height = H * S;
@@ -1918,7 +1922,7 @@ function exportMonthTgtImage() {
   ctx.fillStyle = "#111827"; ctx.font = "bold 26px " + FONT; ctx.textAlign = "left";
   ctx.fillText("月度目标 · " + mtRangeLabelOf(k), 16, 28);
   ctx.fillStyle = "#6b7280"; ctx.font = "15px " + FONT;
-  ctx.fillText("剪辑总数＝挂链＋不挂链＋下属剪；YH＋XC 为两个项目分别要做的条数", 16, 56);
+  ctx.fillText("挂链分「我剪 / 剪辑」两列；剪辑总数＝挂链＋不挂链＋下属剪；YH＋XC 为两个项目分别要做的条数", 16, 56);
   var y = TOP, xs = [], acc = 0;
   cols.forEach(function (c) { xs.push(acc); acc += c; });
   /* 表头 */
@@ -1935,8 +1939,8 @@ function exportMonthTgtImage() {
     ctx.textAlign = "left"; ctx.fillText(row[0], xs[0] + 16, y + RH / 2);
     ctx.textAlign = "center";
     for (var i = 1; i < row.length; i++) {
-      ctx.fillStyle = i === 6 ? "#111827" : "#374151";
-      ctx.font = (last ? "bold " : "") + (i === 6 ? "bold " : "") + "20px " + FONT;
+      ctx.fillStyle = i === 8 ? "#111827" : "#374151";
+      ctx.font = (last ? "bold " : "") + (i === 8 ? "bold " : "") + "20px " + FONT;
       ctx.fillText(row[i], xs[i] + cols[i] / 2, y + RH / 2);
     }
     ctx.strokeStyle = "#e5e7eb"; ctx.lineWidth = 1;
