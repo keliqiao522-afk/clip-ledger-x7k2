@@ -1385,6 +1385,11 @@ body.mode-a h1 { font-size: 22px; }
 
     <div style="margin-top:12px;border-top:1px dashed #d1d5db;padding-top:10px">
       <div style="font-weight:600;font-size:13px;margin-bottom:6px">📝 单条录入（照后台截图填这几条数就行）</div>
+      <div class="wd" style="margin-bottom:8px">📷 把千川 / 罗盘截图贴进来（页面按 Ctrl+V，或点下方选择文件），再点「AI 截图识别填数」，消耗 / 成交 / ROI / 播放 / 点击率会自动读出；填完仍需核对一遍数字。</div>
+      <div class="mbtns" style="margin-bottom:8px">
+        <button class="add" onclick="doStatAiExtract()">📷 AI 截图识别填数</button>
+        <button class="ghost" onclick="var f=$('statOcrFile');f.click()">📂 选择截图</button>
+      </div>
       <div id="statOcrPreview" style="border:1px solid #e5e7eb;border-radius:10px;padding:10px;background:#fafafa">
         <div class="flds" style="margin-bottom:8px">
           <div class="fld grow"><label>挂到哪条对标成片</label><select id="statOcrTarget" style="font-size:13px;padding:6px 8px;border:1px solid #d1d5db;border-radius:6px;background:#fff;font-weight:600"></select></div>
@@ -1407,10 +1412,10 @@ body.mode-a h1 { font-size: 22px; }
         <button class="add" onclick="doStatOcrImport()">✅ 挂到这条成片</button>
       </div>
       <details style="margin-top:8px">
-        <summary style="font-size:12px;color:#6b7280;cursor:pointer">🖼 贴截图让它先试填（浏览器免费引擎，小字 / 小数点可能认错，导入前务必核对框里的数）</summary>
+        <summary style="font-size:12px;color:#6b7280;cursor:pointer">备用：浏览器本地免费引擎识别（小字 / 小数点可能认错，优先用上面的 AI 识别）</summary>
         <div id="statOcrDrop" style="border:2px dashed #c7d2fe;border-radius:10px;padding:16px;margin-top:8px;text-align:center;color:#6b7280;font-size:13px;cursor:pointer;background:#f8faff">点这里选择截图，或在页面按 Ctrl+V 粘贴千川 / 罗盘详情截图</div>
         <input type="file" id="statOcrFile" accept="image/*" style="display:none">
-        <div id="statOcrStatus" style="margin:8px 0;font-size:12px;color:#6b7280">识别在本机浏览器里跑，图片不上传；第一次需联网下载识别引擎，之后会快很多。</div>
+        <div id="statOcrStatus" style="margin:8px 0;font-size:12px;color:#6b7280">选好截图后，点上面的「AI 截图识别填数」；识别走云端方舟视觉模型。</div>
         <details><summary style="font-size:12px;color:#6b7280;cursor:pointer">识别原文（需要时可手动修）</summary><textarea id="statOcrText" style="min-height:110px;margin-top:6px;font-family:Consolas,'Microsoft YaHei',monospace;font-size:12px"></textarea></details>
         <div class="mbtns" style="margin-top:8px">
           <button class="ghost" onclick="doStatOcrRecognize()">🔍 识别截图试填</button>
@@ -4172,6 +4177,7 @@ function openStatImport(resId) {
   $("statText").value = "";
   $("statMsg").innerHTML = "把千川/罗盘后台那张表整块复制粘进来（一行一条视频，表头自动跳过）。只挂到「对标」并且作品ID/名称对得上的成片。";
   window.__statOcrImg = null;
+  window.__statOcrDataUrl = null;
   statOcrParsed = null;
   $("statOcrText").value = "";
   ["so-vid", "so-name", "so-cost", "so-gmv", "so-roi", "so-play", "so-ctr", "so-finish"].forEach(function (id) { $("" + id).value = ""; });
@@ -4264,8 +4270,9 @@ function statOcrPickFile(file) {
   if (!file) return;
   var img = new Image(), fr = new FileReader();
   fr.onload = function () {
+    window.__statOcrDataUrl = fr.result;
     img.onload = function () {
-      $("statOcrStatus").textContent = "已载入截图（" + img.width + "×" + img.height + "），点「🔍 识别截图」。";
+      $("statOcrStatus").textContent = "已载入截图（" + img.width + "×" + img.height + "），点「📷 AI 截图识别填数」。";
       window.__statOcrImg = img;
     };
     img.src = fr.result;
@@ -4358,6 +4365,38 @@ function doStatOcrRecognize() {
       $("statOcrStatus").textContent = "识别失败：" + (e && e.message ? e.message : "未知错误") + "（可改用表格粘贴）";
     });
   });
+}
+function doStatAiExtract() {
+  if (statOcrBusy) return;
+  if (!window.__statOcrDataUrl) {
+    var f = $("statOcrFile"); if (f) f.click();
+    $("statOcrStatus").textContent = "先选一张千川 / 罗盘截图（或直接 Ctrl+V 粘贴），再点 AI 识别。";
+    return;
+  }
+  statOcrBusy = true;
+  var statusEl = $("statOcrStatus");
+  statusEl.textContent = "AI 正在读图取数，大概 10~20 秒…";
+  var sess = null;
+  try { sess = JSON.parse(localStorage.getItem("clipCloudAuthV1") || "null"); } catch (e) {}
+  var headers = { "Content-Type": "application/json", apikey: WK_KEY };
+  if (sess && sess.access_token) headers.Authorization = "Bearer " + sess.access_token;
+  fetch(WK_SB + "/functions/v1/review-ai", {
+    method: "POST", headers: headers,
+    body: JSON.stringify({ action: "extract", images: [window.__statOcrDataUrl], stats: {} })
+  })
+    .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+    .then(function (res) {
+      if (!res.ok || res.j.error) { statusEl.textContent = "识别失败：" + (res.j.error || "未知错误"); return; }
+      var d = res.j.data || {};
+      statOcrParsed = d;
+      renderStatOcrPreview(d);
+      refreshStatOcrTargets();
+      var tg = findBgTarget(d);
+      if (tg) $("statOcrTarget").value = tg.r.id + "|" + tg.i;
+      statusEl.textContent = "AI 识别完成，先核对上面的数字和挂到哪条，没问题点「✅ 挂到这条成片」。";
+    })
+    .catch(function (e) { statusEl.textContent = "识别失败：" + e.message; })
+    .finally(function () { statOcrBusy = false; });
 }
 function doStatOcrImport() {
   var p = {
