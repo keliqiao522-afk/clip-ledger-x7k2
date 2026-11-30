@@ -191,7 +191,15 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
 .imgrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px}
 .imgwrap{position:relative;display:inline-block;line-height:0}
 .imgwrap .del{position:absolute;top:-7px;right:-7px;width:18px;height:18px;border-radius:50%;background:#dc2626;color:#fff;border:none;font-size:11px;line-height:18px;cursor:pointer;padding:0;z-index:2}
-.copycell{text-align:left;white-space:normal;max-width:260px;font-size:12px;color:#4b5563;line-height:1.6}
+.copycell{text-align:left;white-space:normal;max-width:320px;font-size:12px;color:#4b5563;line-height:1.6}
+.copycell .rv{font-size:12px;line-height:1.75;color:#4b5563}
+.copycell .rv-h{font-weight:700;color:#111827;margin:8px 0 3px;font-size:12.5px}
+.copycell .rv-h:first-child{margin-top:0}
+.copycell .rv-li{padding-left:13px;position:relative;margin:3px 0}
+.copycell .rv-li::before{content:"";position:absolute;left:2px;top:10px;width:4px;height:4px;border-radius:50%;background:#94a3b8}
+.copycell .rv-p{margin:3px 0}
+.copycell .rv-sp{height:5px}
+.copycell .rv b{color:#111827}
 .linkcell{font-size:12px;word-break:break-all;max-width:160px;display:flex;flex-wrap:wrap;gap:4px}
 .linkcell a,.urlnk a{color:#2563eb;text-decoration:none;background:#eff4ff;border:1px solid #dbe6ff;padding:2px 7px;border-radius:6px;white-space:nowrap;line-height:1.6}
 .linkcell a:hover,.urlnk a:hover{background:#e0ecff;text-decoration:underline}
@@ -1519,6 +1527,26 @@ function esc(s) {
   return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
     return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
   });
+}
+/* 复盘文案：保留换行分段，## 标题加粗、- 列表缩进、**加粗** 高亮，先转义再套格式，避免注入 */
+function fmtReview(s) {
+  var raw = String(s == null ? "" : s);
+  if (!raw.trim()) return "—";
+  function inline(t) { return t.replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>"); }
+  var out = ['<div class="rv">'];
+  raw.split(/\r?\n/).forEach(function (ln) {
+    var t = esc(ln);
+    if (!t.trim()) { out.push('<div class="rv-sp"></div>'); return; }
+    var hm = t.match(/^\s*(#{1,4})\s+(.*)$/);
+    if (hm) { out.push('<div class="rv-h">' + inline(hm[2]) + "</div>"); return; }
+    var bm = t.match(/^\s*[-•·]\s+(.*)$/);
+    if (bm) { out.push('<div class="rv-li">' + inline(bm[1]) + "</div>"); return; }
+    var nm = t.match(/^\s*(\d+[.、)]\s*)\s*(.*)$/);
+    if (nm) { out.push('<div class="rv-li">' + inline(nm[1] + nm[2]) + "</div>"); return; }
+    out.push('<div class="rv-p">' + inline(t) + "</div>");
+  });
+  out.push("</div>");
+  return out.join("");
 }
 function pad(n) { return (n < 10 ? "0" : "") + n; }
 function ymd(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
@@ -4172,7 +4200,7 @@ function renderResults() {
       + "<td><b>" + (r.qty || 0) + "</b>" + (cnt > 1 ? '<div class="wd">' + cnt + " 条成片</div>" : "") + "</td>"
       + "<td>" + resCell(r) + "</td>"
       + "<td>" + imgCell(r.items, 3) + "</td>"
-      + '<td class="copycell">' + (esc(r.review) || "—") + "</td>"
+      + '<td class="copycell">' + fmtReview(r.review) + "</td>"
       + '<td><div class="ops"><button class="mini" onclick="editResult(' + r.id + ')">编辑</button>'
       + '<button class="mini" onclick="openTrend(' + r.id + ')" title="看这条对标视频的每日数据与提醒">📈</button>'
       + '<button class="mini red" onclick="delResult(' + r.id + ')">删除</button></div></td></tr>';
