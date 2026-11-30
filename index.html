@@ -1885,32 +1885,41 @@ function copyMonthTgtPrev() {
 }
 function exportMonthTgtCsv() {
   var k = monthTgtCurKey(), d = monthTgtData(k);
-  var rows = [["周期", "内容类型", "拍摄目标", "挂链(我剪)", "挂链(剪辑)", "不挂链(我剪)", "下属剪", "YH", "XC", "剪辑总数"]];
-  var sh = 0, l = 0, ls = 0, n = 0, sb = 0, yh = 0, xc = 0;
+  var rows = [["周期", "内容类型", "挂链", "不挂链", "总数"]];
+  var L = 0, N = 0, T = 0, yh = 0, xc = 0;
   TYPES.forEach(function (t) {
-    var r = d[t], sub = r.link + r.nolink + r.sub;
-    sh += r.shoot; l += r.link; ls += num(r.linkSub); n += r.nolink; sb += r.sub;
+    var r = d[t], ls = num(r.linkSub);
+    var linkAll = r.link + ls;
+    var nolinkAll = r.nolink + Math.max(0, r.sub - ls);
+    var tot = r.link + r.nolink + r.sub;
+    L += linkAll; N += nolinkAll; T += tot;
     yh += num(r.yh); xc += num(r.xc);
-    rows.push([mtRangeLabelOf(k), t, r.shoot, r.link, num(r.linkSub), r.nolink, r.sub, num(r.yh), num(r.xc), sub]);
+    rows.push([mtRangeLabelOf(k), t, linkAll, nolinkAll, tot]);
   });
-  rows.push([mtRangeLabelOf(k), "合计", sh, l, ls, n, sb, yh, xc, l + n + sb]);
+  rows.push([mtRangeLabelOf(k), "合计", L, N, T]);
+  rows.push([mtRangeLabelOf(k), "YH（项目）", "—", "—", yh]);
+  rows.push([mtRangeLabelOf(k), "XC（项目）", "—", "—", xc]);
   csvDownload(rows, "月度目标_" + mtBaseOf(k) + (mtMode() === "half" ? "_半月" : "") + ".csv");
 }
 function exportMonthTgtImage() {
   var k = monthTgtCurKey(), d = monthTgtData(k);
   var FONT = "'Microsoft YaHei','PingFang SC','Hiragino Sans GB',sans-serif";
-  var W = 1280, S = 2, HDR = 60, RH = 50, TOP = 84;
-  var cols = [210, 120, 130, 130, 130, 120, 130, 130, 180];
-  var heads = ["内容类型", "拍摄目标", "挂链(我剪)", "挂链(剪辑)", "不挂链(我剪)", "下属剪", "YH 目标", "XC 目标", "剪辑总数"];
-  var rows = [], sh = 0, l = 0, ls = 0, n = 0, sb = 0, yh = 0, xc = 0;
+  var W = 920, S = 2, HDR = 60, RH = 50, TOP = 84;
+  var cols = [300, 200, 200, 220];
+  var heads = ["内容类型", "挂链", "不挂链", "总数"];
+  var rows = [], kinds = [], L = 0, N = 0, T = 0, yh = 0, xc = 0;
   TYPES.forEach(function (t) {
-    var r = d[t];
+    var r = d[t], ls = num(r.linkSub);
+    var linkAll = r.link + ls;
+    var nolinkAll = r.nolink + Math.max(0, r.sub - ls);
     var tot = r.link + r.nolink + r.sub;
-    sh += r.shoot; l += r.link; ls += num(r.linkSub); n += r.nolink; sb += r.sub;
+    L += linkAll; N += nolinkAll; T += tot;
     yh += num(r.yh); xc += num(r.xc);
-    rows.push([t, SHOOT_TYPES.indexOf(t) === -1 ? "—" : String(r.shoot), String(r.link), String(num(r.linkSub)), String(r.nolink), String(r.sub), String(num(r.yh)), String(num(r.xc)), String(tot)]);
+    rows.push([t, String(linkAll), String(nolinkAll), String(tot)]); kinds.push("type");
   });
-  rows.push(["合计", String(sh), String(l), String(ls), String(n), String(sb), String(yh), String(xc), String(l + n + sb)]);
+  rows.push(["合计", String(L), String(N), String(T)]); kinds.push("tot");
+  rows.push(["YH（项目）", "—", "—", String(yh)]); kinds.push("proj");
+  rows.push(["XC（项目）", "—", "—", String(xc)]); kinds.push("proj");
   var H = TOP + HDR + RH * rows.length + 22;
   var cv = document.createElement("canvas");
   cv.width = W * S; cv.height = H * S;
@@ -1922,7 +1931,7 @@ function exportMonthTgtImage() {
   ctx.fillStyle = "#111827"; ctx.font = "bold 26px " + FONT; ctx.textAlign = "left";
   ctx.fillText("月度目标 · " + mtRangeLabelOf(k), 16, 28);
   ctx.fillStyle = "#6b7280"; ctx.font = "15px " + FONT;
-  ctx.fillText("挂链分「我剪 / 剪辑」两列；剪辑总数＝挂链＋不挂链＋下属剪；YH＋XC 为两个项目分别要做的条数", 16, 56);
+  ctx.fillText("挂链＝我剪挂链＋剪辑挂链；不挂链＝其余条数；YH / XC 为两个项目总数（目标未按项目拆挂链）", 16, 56);
   var y = TOP, xs = [], acc = 0;
   cols.forEach(function (c) { xs.push(acc); acc += c; });
   /* 表头 */
@@ -1931,16 +1940,16 @@ function exportMonthTgtImage() {
   heads.forEach(function (t, i) { ctx.fillText(t, xs[i] + cols[i] / 2, y + HDR / 2); });
   y += HDR;
   rows.forEach(function (row, ri) {
-    var last = ri === rows.length - 1;
-    ctx.fillStyle = last ? "#f1f5f9" : (ri % 2 ? "#fafafa" : "#ffffff");
+    var kind = kinds[ri], strong = (kind !== "type");
+    ctx.fillStyle = kind === "tot" ? "#f1f5f9" : (kind === "proj" ? "#eff6ff" : (ri % 2 ? "#fafafa" : "#ffffff"));
     ctx.fillRect(0, y, W, RH);
     ctx.fillStyle = "#111827";
-    ctx.font = (last ? "bold " : "") + "20px " + FONT;
+    ctx.font = (strong ? "bold " : "") + "20px " + FONT;
     ctx.textAlign = "left"; ctx.fillText(row[0], xs[0] + 16, y + RH / 2);
     ctx.textAlign = "center";
     for (var i = 1; i < row.length; i++) {
-      ctx.fillStyle = i === 8 ? "#111827" : "#374151";
-      ctx.font = (last ? "bold " : "") + (i === 8 ? "bold " : "") + "20px " + FONT;
+      ctx.fillStyle = i === 3 ? "#111827" : "#374151";
+      ctx.font = (strong || i === 3 ? "bold " : "") + "20px " + FONT;
       ctx.fillText(row[i], xs[i] + cols[i] / 2, y + RH / 2);
     }
     ctx.strokeStyle = "#e5e7eb"; ctx.lineWidth = 1;
