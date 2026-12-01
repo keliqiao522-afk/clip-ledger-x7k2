@@ -4584,11 +4584,11 @@ function resCell(r) {
     html += '<div class="wd" style="margin-top:4px">';
     bgs.forEach(function (it) {
       var ds = statDates(it), last = ds.length ? ds[ds.length - 1] : "";
-      var label = (it.note || "").trim() || "对标视频";
+      var label = (it.note || "").trim();
       var us = pullUrls((it.vid || "") + " " + (it.link || ""));
       var tail = last ? "（" + last.slice(5) + " 有数据）" : "（无数据）";
       var cls = "display:inline-block;background:#eef2ff;color:#3730a3;border-radius:6px;padding:1px 6px;margin:2px 4px 0 0;text-decoration:none";
-      var body = "对标·" + esc(label) + tail;
+      var body = label ? "对标·" + esc(label) + tail : "对标视频" + tail;
       if (us.length) {
         html += '<a href="' + esc(us[0]) + '" target="_blank" rel="noopener noreferrer" style="' + cls + '">' + body + "</a> ";
       } else {
