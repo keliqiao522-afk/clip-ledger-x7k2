@@ -243,7 +243,7 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
   var FULL   = SB_URL + "/rest/v1/app_state";
   var AUTHK  = "clipCloudAuthV1";
   var LASTEM = "cloudLastEmail";
-  var LOCAL_ONLY = { "clipBackupV1": 1, "clipUndoV1": 1, "clipCloudAuthV1": 1, "clipDeviceV1": 1, "clipWkSnapV1": 1 };
+  var LOCAL_ONLY = { "clipBackupV1": 1, "clipUndoV1": 1, "clipCloudAuthV1": 1, "clipDeviceV1": 1, "clipWkSnapV1": 1, "clipAWeekV1": 1, "clipAPushAtV1": 1 };
   var DEVID = "";
   try { DEVID = localStorage.getItem("clipDeviceV1") || ""; } catch (e) { DEVID = ""; }
   if (!DEVID) { DEVID = "d" + Math.random().toString(36).slice(2, 8); try { localStorage.setItem("clipDeviceV1", DEVID); } catch (e) { } }
@@ -318,6 +318,8 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
   isFirstUpload = (pulledOK && rows.length === 0);
   var prevWkRaw = null;
   try { prevWkRaw = localStorage.getItem("clipWeekTablesV1"); } catch (e) { prevWkRaw = null; }
+  var prevALogRaw = null;
+  try { prevALogRaw = localStorage.getItem("clipALogV1"); } catch (e) { prevALogRaw = null; }
   var mergedWk = false;
   if (pulledOK && (forcePull || !isFirstUpload)) {
     if (forcePull) {
@@ -333,6 +335,8 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
       if (!Object.prototype.hasOwnProperty.call(cloud, key)) continue;
       /* 周表不整张盖：交给下面的逐条/逐格合并，谁后改听谁的 */
       if (key === "clipWeekTablesV1" && !forcePull && prevWkRaw) continue;
+      /* A 登记同样逐条合并，整键盖会把本机还没推上去的新登记清空 */
+      if (key === "clipALogV1") continue;
       localStorage.setItem(key, cloud[key]);
     }
     /* 拉下来的云端数据如果缺你手填的「我 / 我·YH / A·YH」，用本机上一份补回去再推上去，免得一刷新就没了 */
@@ -385,9 +389,21 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
         if (mergedWk) { try { setTimeout(function () { try { renderSheetList(); refreshProg(); } catch (e) { } }, 0); } catch (e) { } }
       } catch (e) { }
     }
+    /* A 登记：本机上一份跟云端逐条合并，保留本机还没推上去的新登记，别整键盖掉 */
+    try {
+      var prevA = null; try { prevA = JSON.parse(prevALogRaw || "null") || {}; } catch (eA) { prevA = {}; }
+      var cloudA = null; try { cloudA = JSON.parse(cloud["clipALogV1"] || "null") || {}; } catch (eB) { cloudA = {}; }
+      var mgA = aLogMerge(prevA, cloudA);
+      localStorage.setItem("clipALogV1", JSON.stringify(mgA));
+    } catch (e) { }
   }
   hydrating = false;
   if (mergedWk) { try { queue("clipWeekTablesV1", localStorage.getItem("clipWeekTablesV1")); } catch (e) { } }
+  try {
+    var curA = localStorage.getItem("clipALogV1");
+    var isAMode = /(?:^|[?&])a=1(?:&|$)/.test(location.search || "");
+    if (curA && !isAMode && curA !== (cloud["clipALogV1"] || "")) queue("clipALogV1", curA);
+  } catch (e) { }
 
   /* ---------- 2) 写入自动推云端（必须登录） ---------- */
   var origSet = Storage.prototype.setItem;
@@ -500,6 +516,40 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
       out[idx[k]] = m;
     });
     return out;
+  }
+
+  /* A 登记逐条合并：按 id 对齐，改得晚（at 时间戳）的赢；del / notes 取并集；顺手把写错的 ws 归到本周一 */
+  function aLogMerge(L, C) {
+    L = L || {}; C = C || {};
+    function pad2(n) { return String(n < 10 ? "0" + n : n); }
+    function fixWs(it) {
+      if (it && it.date) {
+        var d = new Date(it.date + "T00:00:00");
+        if (!isNaN(d.getTime())) {
+          var day = d.getDay() || 7;
+          d.setDate(d.getDate() - day + 1);
+          it.ws = d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+        }
+      }
+      return it;
+    }
+    var items = [], idx = {}, i;
+    (C.items || []).forEach(function (it) { if (!it) return; fixWs(it); idx[String(it.id)] = items.length; items.push(it); });
+    (L.items || []).forEach(function (it) {
+      if (!it) return; fixWs(it);
+      var k = String(it.id);
+      if (idx[k] === undefined) { idx[k] = items.length; items.push(it); return; }
+      var cur = items[idx[k]];
+      if (String(it.at || "") > String(cur.at || "")) items[idx[k]] = it;
+    });
+    var del = {};
+    (C.del || []).forEach(function (x) { del[String(x)] = 1; });
+    (L.del || []).forEach(function (x) { del[String(x)] = 1; });
+    var dl = []; for (var d in del) dl.push(d);
+    var notes = {};
+    for (i in (C.notes || {})) { if (Object.prototype.hasOwnProperty.call(C.notes, i)) notes[i] = C.notes[i]; }
+    for (i in (L.notes || {})) { if (Object.prototype.hasOwnProperty.call(L.notes, i)) notes[i] = L.notes[i]; }
+    return { items: items, notes: notes, del: dl };
   }
 
   function flush() {
@@ -1470,7 +1520,7 @@ body.mode-a h1 { font-size: 22px; }
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         <span id="aTip" class="legend" style="margin:0"></span>
         <select id="aWeekSel" onchange="aPickWeek(this.value)" style="padding:7px 10px;font-size:13px;border:1px solid #d5dbe2;border-radius:8px"></select>
-        <button class="mini" onclick="renderA()">刷新</button>
+        <button class="mini" onclick="aRefreshNow()">刷新</button>
       </div>
     </div>
     <div id="aBody"></div>
@@ -8010,6 +8060,10 @@ function aPullCloud() {
       try { toast("已同步 A 剪辑交上来的登记"); } catch (e) { }
     }
   }).catch(function () { });
+}
+function aRefreshNow() {
+  try { aPullCloud(); } catch (e) { }
+  setTimeout(function () { try { renderA(); } catch (e) { } }, 600);
 }
 
 function renderA() {
