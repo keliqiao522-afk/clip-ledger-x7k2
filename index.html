@@ -1389,7 +1389,8 @@ body.mode-a h1 { font-size: 22px; }
           <label>整体复盘</label>
           <button type="button" class="mini blue" id="rReviewAiBtn" onclick="genReviewAI()">✨ AI 生成复盘</button>
         </div>
-        <textarea id="rReview" placeholder="哪条完播最高、哪个镜头要补、下次怎么改…"></textarea>
+        <textarea id="rReview" style="min-height:120px" oninput="autoGrow(this)" placeholder="哪条完播最高、哪个镜头要补、下次怎么改…"></textarea>
+        <span class="wd" style="white-space:normal;line-height:1.6;margin-top:4px">AI 复盘依据：上方关联计划、每条成片的说明名称、已录入的对标数据，以及各成片「+ 加图片」里传的千川 / 罗盘截图（截图会直接读图取数）。没填说明、没传截图和数据时，只能给通用建议；数据截图就加在对应那条成片里。</span>
       </div>
     </div>
 
@@ -3186,7 +3187,7 @@ function renderItems(kind) {
     it.imgs.forEach(function (src, j) {
       html += '<span class="imgwrap"><img class="thumb2 thumb" src="' + esc(src) + '" onclick="previewImg(this.src)" title="点这里放大看"><button class="del" onclick="removeImg(\'' + kind + '\',' + i + ',' + j + ')">×</button></span>';
     });
-    html += '<span class="wd">' + (it.imgs.length ? "已加 " + it.imgs.length + " 张（最多 " + MAX_IMGS + " 张）" : "还没有图片，点「+ 加图片」可一次选多张") + "</span>";
+    html += '<span class="wd">' + (it.imgs.length ? "已加 " + it.imgs.length + " 张（最多 " + MAX_IMGS + " 张，千川/罗盘截图会给 AI 复盘参考）" : "还没有图片，点「+ 加图片」可一次选多张；千川/罗盘数据截图传这里，AI 复盘会读图取数") + "</span>";
     html += "</div></div>";
   });
   host.innerHTML = html;
@@ -4112,7 +4113,11 @@ function genReviewAI() {
     stats: latest,
     current: $("rReview").value.trim()
   };
-  if (!payload.plan && !notes.length && !images.length) { alert("请先选关联计划、填成片名称或加上千川截图，再生成复盘"); return; }
+  var hasStats = latest && Object.keys(latest).some(function (k) { return latest[k] != null && latest[k] !== ""; });
+  if (!payload.plan && !notes.length && !images.length && !hasStats) {
+    alert("现在还没有可参考的内容：请先选关联计划，或在成片那条里填说明名称、加千川/罗盘截图、录入对标数据，再生成复盘。");
+    return;
+  }
   var sess = null;
   try { sess = JSON.parse(localStorage.getItem("clipCloudAuthV1") || "null"); } catch (e) { }
   var headers = { "Content-Type": "application/json", apikey: WK_KEY };
@@ -4124,7 +4129,7 @@ function genReviewAI() {
     .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
     .then(function (res) {
       if (!res.ok || res.j.error) { alert(res.j.error || "生成失败"); return; }
-      if (res.j.review) { $("rReview").value = res.j.review; }
+      if (res.j.review) { $("rReview").value = res.j.review; autoGrow($("rReview")); }
     })
     .catch(function (e) { alert("生成失败：" + e.message); })
     .finally(function () { btn.disabled = false; btn.textContent = "✨ AI 生成复盘"; });
@@ -4158,7 +4163,7 @@ function saveResult() {
   alert("已保存执行结果（" + items.length + " 条成片）");
 }
 function resetResultForm(all) {
-  $("rQty").value = ""; $("rReview").value = "";
+  $("rQty").value = ""; $("rReview").value = ""; autoGrow($("rReview"));
   fillResShots({});
   if (all) { $("rDate").value = today(); }
   showResWd();
@@ -4174,7 +4179,7 @@ function editResult(id) {
   $("rPlan").value = String(r.planId);
   $("rDate").value = r.date; $("rQty").value = r.qty;
   showResWd();
-  $("rReview").value = r.review || "";
+  $("rReview").value = r.review || ""; autoGrow($("rReview"));
   fillResShots(r.shots || {});
   resItems = (r.items && r.items.length ? JSON.parse(JSON.stringify(r.items)) : [blankRes()]);
   renderItems("result");
