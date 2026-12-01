@@ -3284,7 +3284,9 @@ function collectItems(kind, blank) {
       if (rows.length || link || imgs.length) out.push({ link: link, imgs: imgs, rows: rows });
     } else {
       var note = (it.note || "").trim();
-      if (link || note || imgs.length) out.push({ link: link, note: note, imgs: imgs });
+      var hasStats = it.stats && Object.keys(it.stats).length > 0;
+      if (link || note || imgs.length || it.bg || it.vid || hasStats)
+        out.push({ link: link, note: note, imgs: imgs, bg: !!it.bg, vid: it.vid || "", stats: it.stats || {} });
     }
   });
   if (!out.length) out.push(blank);
@@ -4418,6 +4420,7 @@ function doStatOcrImport() {
   var r = results.find(function (x) { return String(x.id) === String(rid); });
   if (!r || !r.items || !r.items[idx]) { $("statMsg").innerHTML = '<b style="color:#dc2626">选中的成片找不到了，刷新后再试。</b>'; return; }
   var it = r.items[idx];
+  it.bg = true;
   if (p.vid && !it.vid) it.vid = p.vid;
   if (p.name && !it.note) it.note = p.name;
   var date = $("statDate").value || today();
