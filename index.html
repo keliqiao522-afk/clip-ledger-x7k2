@@ -1422,6 +1422,9 @@ body.mode-a h1 { font-size: 22px; }
       <div class="fld grow"><label>（可选）只挂到某一条执行结果</label><input type="text" id="statRes" placeholder="留空＝全部对标成片里自动找" readonly></div>
     </div>
     <textarea id="statText" placeholder="视频名称	作品ID	消耗	成交金额	ROI	播放量	完播率&#10;通勤针织衫	7345xxxxx	320.5	1260	3.93	15200	26%"></textarea>
+    <div class="mbtns" style="margin-top:8px">
+      <button class="ghost" onclick="doStatImport()">📋 导入上面表格的数据</button>
+    </div>
     <div id="statMsg" style="font-size:12px;color:#4b5563;margin-top:8px;line-height:1.6"></div>
 
     <div style="margin-top:12px;border-top:1px dashed #d1d5db;padding-top:10px">
@@ -1430,7 +1433,8 @@ body.mode-a h1 { font-size: 22px; }
       <div id="statOcrDrop2" style="border:2px dashed #c7d2fe;border-radius:10px;padding:16px;margin-bottom:8px;text-align:center;color:#6b7280;font-size:13px;cursor:pointer;background:#f8faff">📂 点这里选截图，或直接 Ctrl+V 粘贴截图</div>
       <input type="file" id="statOcrFile" accept="image/*" style="display:none">
       <div id="statOcrPreviewImg" style="display:none;margin-bottom:8px;text-align:center">
-        <img id="statOcrThumb" style="max-width:100%;max-height:180px;border-radius:8px;border:1px solid #e5e7eb">
+        <img id="statOcrThumb" onclick="previewImg(window.__statOcrDataUrl)" title="点图片放大查看" style="max-width:100%;max-height:180px;border-radius:8px;border:1px solid #e5e7eb;cursor:zoom-in">
+        <div class="wd" style="margin-top:4px">点图片可放大核对原图</div>
       </div>
       <div id="statOcrStatus" style="margin:4px 0 8px;font-size:12px;color:#6b7280">选好截图后会自动 AI 识别；没识别出来可点「🔄 重新识别」。</div>
       <div id="statOcrPreview" style="border:1px solid #e5e7eb;border-radius:10px;padding:10px;background:#fafafa">
@@ -1449,10 +1453,10 @@ body.mode-a h1 { font-size: 22px; }
             <tr><td style="padding:3px 6px;color:#6b7280">完播率 %（卡片没有就留空）</td><td><input type="text" id="so-finish" style="width:100%;padding:5px 8px;border:1px solid #d1d5db;border-radius:6px;font-size:13px"></td></tr>
           </tbody>
         </table>
-        <div class="wd" style="margin-top:6px">数字照截图核对，填好点「✅ 挂到这条成片」；日期用上面选的那天。</div>
+        <div class="wd" style="margin-top:6px">数字照截图核对，填好点「✅ 保存到这条成片」；日期用上面选的那天。</div>
       </div>
       <div class="mbtns" style="margin-top:8px">
-        <button class="add" onclick="doStatOcrImport()">✅ 挂到这条成片</button>
+        <button class="add" onclick="doStatOcrImport()">✅ 保存到这条成片</button>
         <button class="ghost" onclick="doStatAiExtract()">🔄 重新识别</button>
       </div>
       <details style="margin-top:8px">
@@ -1465,7 +1469,6 @@ body.mode-a h1 { font-size: 22px; }
       </details>
     </div>
     <div class="mbtns">
-      <button class="add" onclick="doStatImport()">✅ 导入并保存</button>
       <button class="ghost" onclick="closeStat()">关闭</button>
     </div>
   </div>
@@ -4275,7 +4278,7 @@ function findBgTarget(row) {
 function doStatImport() {
   var txt = $("statText").value || "";
   var lines = txt.split("\n").filter(function (x) { return String(x).trim(); });
-  if (!lines.length) { $("statMsg").innerHTML = '<b style="color:#dc2626">没有内容，先粘表格</b>'; return; }
+  if (!lines.length) { $("statMsg").innerHTML = '<b style="color:#dc2626">表格里还没有内容：这条是整块复制后台表格用的。若你是用截图识别的，不用粘表格，直接在下面截图区点「✅ 挂到这条成片」保存即可。</b>'; return; }
   var rows = lines.map(function (ln) { return ln.split("\t").map(function (c) { return c.trim(); }); });
   var headIdx = -1, i;
   for (i = 0; i < Math.min(3, rows.length); i++) {
