@@ -1357,7 +1357,7 @@ body.mode-a h1 { font-size: 22px; }
       <span class="legend" style="margin:0" id="pSelHint">先在上面勾选要导出的计划</span>
     </div>
     <div class="scroll">
-      <table class="rec" style="min-width:1000px">
+      <table class="rec" style="min-width:920px">
         <thead><tr><th style="width:30px"><input type="checkbox" id="pAllChk" onchange="planSelAllChk(this.checked)"></th><th>日期</th><th>周次</th><th>计划</th><th>类型</th><th>数量</th><th>A剪辑</th><th>状态</th><th>文案</th><th>图片</th><th>链接</th><th>准备</th><th>产出</th><th>操作</th></tr></thead>
         <tbody id="planBody"></tbody>
       </table>
@@ -3579,7 +3579,7 @@ function renderPlans() {
       html.push('<tr><td><input type="checkbox" class="pchk" value="' + p.id + '"' + (planSelSet[p.id] ? ' checked' : '') + ' onchange="planIdOn(' + p.id + ',this.checked)"></td>'
         + "<td>" + p.date + wdHtml(p.date) + "</td>"
         + "<td>" + esc(p.week) + "</td>"
-        + "<td>" + esc(p.name) + "</td>"
+        + '<td><a href="javascript:void(0)" onclick="editPlan(' + p.id + ')" title="点此编辑这条计划" style="color:#2563eb;font-weight:600;cursor:pointer;text-decoration:none">' + esc(p.name) + "</a></td>"
         + "<td>" + esc(p.type) + "</td>"
         + "<td>" + (p.qty || 0) + "</td>"
         + "<td>" + (p.subEdit ? String(p.subEdit) : '<span class="zero">—</span>') + "</td>"
@@ -3589,10 +3589,10 @@ function renderPlans() {
         + "<td>" + linkCell(p.items) + "</td>"
         + "<td>" + prepCell(p) + "</td>"
         + "<td>" + (rs.length ? rs.length + " 次 · " + rq + " 条" : '<span class="zero">—</span>') + "</td>"
-        + '<td><div class="ops"><button class="mini blue" onclick="exportScripts(' + p.id + ')">导文案</button>'
+        + '<td><div class="ops"><button class="mini blue" onclick="editPlan(' + p.id + ')">✏️ 编辑</button>'
+        + '<button class="mini" onclick="exportScripts(' + p.id + ')">导文案</button>'
         + '<button class="mini green" onclick="exportScriptImage(' + p.id + ')">导图</button>'
         + '<button class="mini" onclick="prepOnly(' + p.id + ')">准备单</button>'
-        + '<button class="mini" onclick="editPlan(' + p.id + ')">编辑</button>'
         + '<button class="mini red" onclick="delPlan(' + p.id + ')">删除</button></div></td></tr>');
     });
   });
