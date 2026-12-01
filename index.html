@@ -7837,8 +7837,8 @@ function aWeekOfLog() {
   var q = {};
   try { (location.search || "").replace(/^\?/, "").split("&").forEach(function (kv) { var a = kv.split("="); q[a[0]] = decodeURIComponent(a[1] || ""); }); } catch (e) { }
   if (q.ws) { aWeekKey = q.ws; return q.ws; }
-  /* 选中过的那一周还在就用它 */
-  if (aWeekKey && weekTables.some(function (r) { return r.ws === aWeekKey; })) return aWeekKey;
+  /* 选中过的那一周还在、且不是已经过去的周，就用它；跨周后默认回到本周 */
+  if (aWeekKey && aWeekKey >= mondayOf(today()) && weekTables.some(function (r) { return r.ws === aWeekKey; })) return aWeekKey;
   /* 否则默认：本周（这周一）→ 若没有则取最近已过去的周 → 再没有就取最新一周 */
   /* 默认：哪条周记录的区间盖住今天就用哪条；都没有就用最新的一条周记录 */
   var t0 = today(), hit = "";
