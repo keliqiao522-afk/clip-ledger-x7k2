@@ -4521,13 +4521,35 @@ function resultOfPlan(pid) {
   for (var i = 0; i < results.length; i++) if (String(results[i].planId) === String(pid)) return results[i];
   return null;
 }
+function planFirstLink(p) {
+  if (!p || !p.items || !p.items.length) return "";
+  return (p.items[0].link || "").trim();
+}
 function autoResultOf(p) {
   if (!p || p.status !== "已完成") return null;
   if (resultOfPlan(p.id)) return null;
+  var blank = blankRes();
+  var pl = planFirstLink(p);
+  if (pl) blank.link = pl;
   var rec = { id: Date.now() + Math.floor(Math.random() * 997), date: p.date, planId: p.id, qty: p.qty || 1,
-    review: "自动同步", items: [blankRes()], autoDone: 1 };
+    review: "自动同步", items: [blank], autoDone: 1 };
   results.push(rec);
   return rec;
+}
+/* 已有结果里成片链接为空的，从关联计划补过来；已手填的不动 */
+function reconcilePlanLinks() {
+  var changed = false;
+  results.forEach(function (r) {
+    var p = null;
+    for (var i = 0; i < plans.length; i++) if (String(plans[i].id) === String(r.planId)) { p = plans[i]; break; }
+    var pl = planFirstLink(p);
+    if (!pl) return;
+    (r.items || []).forEach(function (it) {
+      if (!(it.link || "").trim()) { it.link = pl; changed = true; }
+    });
+  });
+  if (changed) saveResults();
+  return changed;
 }
 function dropAutoResult(p) {
   if (!p) return false;
@@ -4544,6 +4566,7 @@ function syncDoneAll() {
     if (p.status === "已完成") { if (autoResultOf(p)) added++; }
     else if (dropAutoResult(p)) removed++;
   });
+  reconcilePlanLinks();
   if (added || removed) { saveResults(); renderResults(); renderPlans(); }
   return added;
 }
