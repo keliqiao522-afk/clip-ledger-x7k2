@@ -3363,6 +3363,7 @@ function savePlan() {
     plans.push(obj);
   }
   if (!savePlans()) return;
+  syncPlanToResults(obj);
   resetPlanForm(false);
   renderPlans();
   try { syncDoneAll(); } catch (eSync) { }
@@ -3413,36 +3414,7 @@ function statusBadge(s) {
   else cls += " o";
   return '<span class="' + cls + '">' + esc(s) + "</span>";
 }
-/* 列表就地编辑用的内联控件 */
-var PLAN_INL = 'style="width:100%;font-size:13px;padding:4px 6px;border:1px solid #d1d5db;border-radius:6px;background:#fff"';
-function planTypeOpts(cur) { return TYPES.map(function (t) { return '<option' + (t === cur ? " selected" : "") + ">" + esc(t) + "</option>"; }).join(""); }
-function planStatusOpts(cur) { return ["未开始", "进行中", "已完成", "延期"].map(function (t) { return '<option' + (t === cur ? " selected" : "") + ">" + esc(t) + "</option>"; }).join(""); }
-/* 计划列表就地修改：改完即存，并把结果里同样呈现的日期同步过去 */
-function planInlineEdit(pid, field, raw) {
-  var p = null;
-  for (var i = 0; i < plans.length; i++) if (plans[i].id === pid) { p = plans[i]; break; }
-  if (!p) return;
-  if (field === "name") {
-    var v = String(raw == null ? "" : raw).trim();
-    if (!v) { alert("计划名称不能为空"); renderPlans(); return; }
-    p.name = v;
-  } else if (field === "type") {
-    p.type = raw;
-  } else if (field === "qty") {
-    p.qty = num(raw);
-  } else if (field === "subEdit") {
-    p.subEdit = num(raw);
-  } else if (field === "status") {
-    p.status = raw;
-  } else if (field === "date") {
-    if (!raw) { renderPlans(); return; }
-    p.date = raw; p.week = weekLabel(raw);
-  }
-  if (!savePlans()) return;
-  syncPlanToResults(p);
-  renderPlans();
-  try { syncDoneAll(); } catch (eSync) { }
-}
+/* 计划改动后，把结果里同样呈现的日期同步到关联执行结果 */
 function syncPlanToResults(p) {
   var touched = false;
   results.forEach(function (r) {
@@ -3605,13 +3577,13 @@ function renderPlans() {
           + '<span class="wd">共 ' + lines.length + " 句台词</span>"
         : '<span class="zero">—</span>';
       html.push('<tr><td><input type="checkbox" class="pchk" value="' + p.id + '"' + (planSelSet[p.id] ? ' checked' : '') + ' onchange="planIdOn(' + p.id + ',this.checked)"></td>'
-        + '<td><input type="date" ' + PLAN_INL + ' value="' + p.date + '" onchange="planInlineEdit(' + p.id + ',\'date\',this.value)"></td>'
+        + "<td>" + p.date + wdHtml(p.date) + "</td>"
         + "<td>" + esc(p.week) + "</td>"
-        + '<td><input type="text" ' + PLAN_INL + ' value="' + esc(p.name) + '" onchange="planInlineEdit(' + p.id + ',\'name\',this.value)"></td>'
-        + '<td><select ' + PLAN_INL + ' onchange="planInlineEdit(' + p.id + ',\'type\',this.value)">' + planTypeOpts(p.type) + "</select></td>"
-        + '<td><input type="number" min="0" ' + PLAN_INL + ' value="' + (p.qty || 0) + '" onchange="planInlineEdit(' + p.id + ',\'qty\',this.value)"></td>'
-        + '<td><input type="number" min="0" ' + PLAN_INL + ' value="' + (p.subEdit || 0) + '" onchange="planInlineEdit(' + p.id + ',\'subEdit\',this.value)"></td>'
-        + '<td><select ' + PLAN_INL + ' onchange="planInlineEdit(' + p.id + ',\'status\',this.value)">' + planStatusOpts(p.status) + "</select></td>"
+        + "<td>" + esc(p.name) + "</td>"
+        + "<td>" + esc(p.type) + "</td>"
+        + "<td>" + (p.qty || 0) + "</td>"
+        + "<td>" + (p.subEdit ? String(p.subEdit) : '<span class="zero">—</span>') + "</td>"
+        + "<td>" + statusBadge(p.status) + "</td>"
         + "<td>" + copyCell + "</td>"
         + "<td>" + imgCell(p.items, 3) + "</td>"
         + "<td>" + linkCell(p.items) + "</td>"
