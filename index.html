@@ -4097,6 +4097,21 @@ function planName(id) {
   for (var i = 0; i < plans.length; i++) if (plans[i].id === id) return plans[i].name;
   return "（计划已删除）";
 }
+function planLines(p) {
+  var lines = [];
+  (p.items || []).forEach(function (it) {
+    (it.rows || []).forEach(function (r) { if ((r.line || "").trim()) lines.push(r.line.trim()); });
+  });
+  return lines;
+}
+/* 关联计划在结果里优先显示台词第一句（文案开头），没有台词时回退计划名称 */
+function planOpening(id) {
+  var p = null;
+  for (var i = 0; i < plans.length; i++) if (plans[i].id === id) p = plans[i];
+  if (!p) return "（计划已删除）";
+  var lines = planLines(p);
+  return lines.length ? lines[0] : p.name;
+}
 function showResWd() {
   $("rWd").textContent = wd($("rDate").value);
 }
@@ -4629,7 +4644,7 @@ function renderResults() {
   var kw = $("rKw").value.trim().toLowerCase();
   var list = results.filter(function (r) {
     if (!kw) return true;
-    var hay = planName(r.planId) + " " + (r.review || "");
+    var hay = planOpening(r.planId) + " " + planName(r.planId) + " " + (r.review || "");
     (r.items || []).forEach(function (it) { hay += " " + (it.note || ""); });
     return hay.toLowerCase().indexOf(kw) > -1;
   }).sort(function (a, b) { return b.date.localeCompare(a.date); });
@@ -4640,7 +4655,7 @@ function renderResults() {
 $("resBody").innerHTML = list.map(function (r) {
   var cnt = (r.items || []).length;
   return "<tr><td>" + r.date + wdHtml(r.date) + "</td>"
-    + "<td>" + esc(planName(r.planId)) + "</td>"
+    + "<td>" + esc(planOpening(r.planId)) + "</td>"
     + "<td><b>" + (r.qty || 0) + "</b>" + (cnt > 1 ? '<div class="wd">' + cnt + " 条成片</div>" : "") + "</td>"
     + "<td>" + resCell(r) + "</td>"
     + "<td>" + imgCell(r.items, 3) + "</td>"
