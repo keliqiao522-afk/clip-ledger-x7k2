@@ -3460,17 +3460,18 @@ function urlChips(urls, prefix) {
   return h;
 }
 function linkCell(items) {
-  var urls = [];
+  var urls = [], raw = "";
   (items || []).forEach(function (it) {
-    var got = pullUrls(it.link);
-    for (var i = 0; i < got.length; i++) if (urls.indexOf(got[i]) < 0) urls.push(got[i]);
+    [it.link, it.vid, it.note].forEach(function (f) {
+      var got = pullUrls(f);
+      for (var i = 0; i < got.length; i++) if (urls.indexOf(got[i]) < 0) urls.push(got[i]);
+    });
+    if ((it.link || "").trim()) raw = it.link.trim();
   });
   if (!urls.length) {
-    var raw = "";
-    (items || []).forEach(function (it) { if ((it.link || "").trim()) raw = it.link.trim(); });
     return raw ? '<span class="zero" title="' + esc(raw) + '">文字，无链接</span>' : '<span class="zero">—</span>';
   }
-  return '<div class="linkcell">' + urlChips(urls, "打开") + "</div>";
+  return '<div class="linkcell">' + urlChips(urls, "🔗 打开") + "</div>";
 }
 function updatePlanCards(wr) {
   wr = wr || weekRange();
@@ -4583,8 +4584,16 @@ function resCell(r) {
     html += '<div class="wd" style="margin-top:4px">';
     bgs.forEach(function (it) {
       var ds = statDates(it), last = ds.length ? ds[ds.length - 1] : "";
-      html += '<span style="display:inline-block;background:#eef2ff;color:#3730a3;border-radius:6px;padding:1px 6px;margin:2px 4px 0 0">对标·'
-        + esc(it.note || it.vid || "未命名") + (last ? "（" + last.slice(5) + " 有数据）" : "（无数据）") + "</span>";
+      var label = (it.note || "").trim() || "对标视频";
+      var us = pullUrls((it.vid || "") + " " + (it.link || ""));
+      var tail = last ? "（" + last.slice(5) + " 有数据）" : "（无数据）";
+      var cls = "display:inline-block;background:#eef2ff;color:#3730a3;border-radius:6px;padding:1px 6px;margin:2px 4px 0 0;text-decoration:none";
+      var body = "对标·" + esc(label) + tail;
+      if (us.length) {
+        html += '<a href="' + esc(us[0]) + '" target="_blank" rel="noopener noreferrer" style="' + cls + '">' + body + "</a> ";
+      } else {
+        html += '<span style="' + cls + '">' + body + "</span> ";
+      }
     });
     html += "</div>";
   }
