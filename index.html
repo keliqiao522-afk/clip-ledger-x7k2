@@ -1390,7 +1390,7 @@ body.mode-a h1 { font-size: 22px; }
           <button type="button" class="mini blue" id="rReviewAiBtn" onclick="genReviewAI()">✨ AI 生成复盘</button>
         </div>
         <textarea id="rReview" style="min-height:120px" oninput="autoGrow(this)" placeholder="哪条完播最高、哪个镜头要补、下次怎么改…"></textarea>
-        <span class="wd" style="white-space:normal;line-height:1.6;margin-top:4px">AI 复盘依据：上方关联计划、每条成片的说明名称、已录入的对标数据，以及各成片「+ 加图片」里传的千川 / 罗盘截图（截图会直接读图取数）。没填说明、没传截图和数据时，只能给通用建议；数据截图就加在对应那条成片里。</span>
+        <span class="wd" style="white-space:normal;line-height:1.6;margin-top:4px">AI 复盘只针对我们自己发的成片：依据上方关联计划、未勾「对标」成片的说明名称、其录入的投放数据，以及这些成片「+ 加图片」里传的千川 / 罗盘截图（截图会直接读图取数）。勾了「对标」的是竞品参考，不计入复盘。没填说明、没传截图和数据时，只能给通用建议；自己视频的数据截图就加在对应那条成片里。</span>
       </div>
     </div>
 
@@ -4098,7 +4098,9 @@ function fillPlanSelect() {
 function genReviewAI() {
   var btn = $("rReviewAiBtn");
   var planId = parseInt($("rPlan").value, 10);
-  var items = collectItems("result", blankRes());
+  var allItems = collectItems("result", blankRes());
+  /* 复盘只看我们自己发的成片；勾了「对标」的是竞品参考，不计入复盘数据 */
+  var items = allItems.filter(function (it) { return !it.bg; });
   var notes = items.map(function (it) { return (it.note || "").trim(); }).filter(Boolean);
   var images = [];
   items.forEach(function (it) { (it.imgs || []).forEach(function (s) { if (s) images.push(s); }); });
@@ -4117,7 +4119,7 @@ function genReviewAI() {
   };
   var hasStats = latest && Object.keys(latest).some(function (k) { return latest[k] != null && latest[k] !== ""; });
   if (!payload.plan && !notes.length && !images.length && !hasStats) {
-    alert("现在还没有可参考的内容：请先选关联计划，或在成片那条里填说明名称、加千川/罗盘截图、录入对标数据，再生成复盘。");
+    alert("现在还没有可参考的自己成片：请先选关联计划，或在未勾「对标」的成片那条里填说明名称、加千川/罗盘截图、录入自己视频的数据；勾了「对标」的竞品成片不计入复盘。");
     return;
   }
   var sess = null;
