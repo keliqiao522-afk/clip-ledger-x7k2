@@ -4530,14 +4530,20 @@ function autoResultOf(p) {
   if (resultOfPlan(p.id)) return null;
   var blank = blankRes();
   var pl = planFirstLink(p);
-  if (pl) blank.link = pl;
+  if (pl) { blank.vid = pl; blank.bg = true; }
   var rec = { id: Date.now() + Math.floor(Math.random() * 997), date: p.date, planId: p.id, qty: p.qty || 1,
     review: "自动同步", items: [blank], autoDone: 1 };
   results.push(rec);
   return rec;
 }
-/* 已有结果里成片链接为空的，从关联计划补过来；已手填的不动 */
-function reconcilePlanLinks() {
+/* 计划里的「参考链接」属于对标参考，进结果的对标字段（作品ID/链接 + 勾对标），不放进成片链接 */
+function sameRef(a, b) {
+  var ua = (typeof pullUrls === "function") ? pullUrls(a).join(" ") : "";
+  var ub = (typeof pullUrls === "function") ? pullUrls(b).join(" ") : "";
+  if (ua || ub) return ua === ub;
+  return String(a || "").trim() === String(b || "").trim();
+}
+function reconcilePlanBench() {
   var changed = false;
   results.forEach(function (r) {
     var p = null;
@@ -4545,7 +4551,11 @@ function reconcilePlanLinks() {
     var pl = planFirstLink(p);
     if (!pl) return;
     (r.items || []).forEach(function (it) {
-      if (!(it.link || "").trim()) { it.link = pl; changed = true; }
+      var ln = (it.link || "").trim(), vd = (it.vid || "").trim();
+      /* 历史误填：计划参考链接被放进了成片链接 → 挪到对标字段 */
+      if (ln && !vd && sameRef(ln, pl)) { it.vid = pl; it.link = ""; it.bg = true; changed = true; return; }
+      /* 对标字段空着就补上计划参考链接，并勾对标；已手填的不动 */
+      if (!vd) { it.vid = pl; it.bg = true; changed = true; }
     });
   });
   if (changed) saveResults();
@@ -4566,7 +4576,7 @@ function syncDoneAll() {
     if (p.status === "已完成") { if (autoResultOf(p)) added++; }
     else if (dropAutoResult(p)) removed++;
   });
-  reconcilePlanLinks();
+  reconcilePlanBench();
   if (added || removed) { saveResults(); renderResults(); renderPlans(); }
   return added;
 }
