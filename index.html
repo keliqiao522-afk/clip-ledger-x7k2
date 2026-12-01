@@ -1376,16 +1376,6 @@ body.mode-a h1 { font-size: 22px; }
       <div class="fld"><label>实际数量</label><input type="number" min="0" id="rQty" placeholder="0"></div>
     </div>
 
-    <div class="listhead" style="margin:6px 0 6px">
-      <h3 style="margin:0;font-size:13.5px;color:#374151">本次拍摄完成量（按类型填条数，自动同步到进度总览）</h3>
-      <span class="legend" style="margin:0" id="resShotTotal">已拍 0 条</span>
-    </div>
-    <div class="scroll" style="margin-bottom:8px">
-      <table class="sum">
-        <thead><tr id="rShotHead"></tr></thead>
-        <tbody><tr id="rShotRow"></tr></tbody>
-      </table>
-    </div>
 
     <div style="display:flex;justify-content:space-between;align-items:center;margin:4px 0 10px">
       <h2>成片 / 结果图</h2>
@@ -4065,6 +4055,7 @@ function calcResShot() {
   if ($("resShotTotal")) $("resShotTotal").textContent = "已拍 " + total + " 条";
 }
 function readResShots() {
+  if (!$("rShotHead")) return resShotBase || {};
   var obj = {}, any = false;
   SHOOT_TYPES.forEach(function (t, i) {
     var el = $("rsN" + i);
