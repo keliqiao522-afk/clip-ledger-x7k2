@@ -189,6 +189,16 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
 .script td.dur{width:74px}
 .script td.dur input{text-align:center}
 .imgrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px}
+/* 投放数据条（编辑表单）与精简数据标签（列表预览） */
+.statstrip{display:flex;flex-wrap:wrap;gap:10px 18px;margin:2px 0 10px;padding:9px 12px;background:#f6f8fb;border:1px solid #eef1f5;border-radius:8px}
+.statstrip.empty{color:#9ca3af;font-size:12px;line-height:1.6;background:#fafbfc;border-style:dashed}
+.statstrip .scell{display:flex;flex-direction:column;gap:2px}
+.statstrip .sl{font-size:11px;color:#94a3b8}
+.statstrip .sv{font-size:13px;font-weight:700;color:#1f2937}
+.statmini{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.statmini .sm{font-size:11.5px;background:#f1f5f9;color:#334155;border-radius:6px;padding:1px 7px;white-space:nowrap}
+.statmini .sm-cost{background:#fff7ed;color:#c2410c}
+.statmini .sm-roi{background:#ecfdf3;color:#059669}
 .imgwrap{position:relative;display:inline-block;line-height:0}
 .imgwrap .del{position:absolute;top:-7px;right:-7px;width:18px;height:18px;border-radius:50%;background:#dc2626;color:#fff;border:none;font-size:11px;line-height:18px;cursor:pointer;padding:0;z-index:2}
 .copycell{text-align:left;white-space:normal;width:360px;max-width:360px;font-size:12px;color:#4b5563;line-height:1.6}
@@ -3207,6 +3217,7 @@ function renderItems(kind) {
         + '<div style="flex:0 0 auto;display:flex;align-items:center;gap:5px;font-size:13px"><input type="checkbox" class="i-bg"' + (it.bg ? " checked" : "") + ' title="对标视频才需要挂千川/罗盘数据"><span>对标</span></div>'
         + '<div class="fld grow"><label>作品ID / 作品链接（对标必填，用来对数据）</label><input type="text" class="i-vid" value="' + esc(it.vid || "") + '" placeholder="作品ID 或 v.douyin.com/xxxx"></div>'
         + "</div>";
+      html += statStrip(it);
     }
     html += '<div class="imgrow">';
     it.imgs.forEach(function (src, j) {
@@ -4274,6 +4285,49 @@ function statNum(v) {
   var n = parseFloat(s);
   return isNaN(n) ? null : n;
 }
+/* 取一条成片最新一期投放数据；没有录入过返回 null */
+function latestStat(it) {
+  var ds = statDates(it);
+  if (!ds.length) return null;
+  return { date: ds[ds.length - 1], s: it.stats[ds[ds.length - 1]] };
+}
+function fmtStatVal(v, suffix) {
+  if (v == null || v === "") return "—";
+  return v + (suffix || "");
+}
+function moneyStatVal(v) {
+  if (v == null || v === "") return "—";
+  return "¥" + v;
+}
+/* 编辑表单里的整条数据条：日期 / 消耗 / 成交 / ROI / 播放 / 点击率 / 完播 */
+function statStrip(it) {
+  var ls = latestStat(it);
+  if (!ls) {
+    return '<div class="statstrip empty">未录入投放数据：点「📥 导入对标数据」粘后台表格，或贴千川 / 罗盘截图让 AI 识别，消耗 / 成交 / ROI 会挂到这条成片。</div>';
+  }
+  var s = ls.s;
+  var cell = function (label, val) { return '<div class="scell"><span class="sl">' + label + "</span><span class=\"sv\">" + val + "</span></div>"; };
+  return '<div class="statstrip">'
+    + cell("数据日期", ls.date.slice(5))
+    + cell("消耗", moneyStatVal(s.cost))
+    + cell("成交", moneyStatVal(s.gmv))
+    + cell("ROI", fmtStatVal(s.roi))
+    + cell("播放", fmtStatVal(s.play))
+    + cell("点击率", fmtStatVal(s.ctr, "%"))
+    + cell("完播率", fmtStatVal(s.finish, "%"))
+    + "</div>";
+}
+/* 列表预览里的精简数据标签：消耗 + ROI（成交附上） */
+function statMini(it) {
+  var ls = latestStat(it);
+  if (!ls) return "";
+  var s = ls.s, parts = [];
+  if (s.cost != null) parts.push('<span class="sm sm-cost">消耗 ¥' + s.cost + "</span>");
+  if (s.roi != null) parts.push('<span class="sm sm-roi">ROI ' + s.roi + "</span>");
+  if (s.gmv != null) parts.push('<span class="sm">成交 ¥' + s.gmv + "</span>");
+  if (!parts.length) return "";
+  return '<div class="statmini">' + parts.join("") + "</div>";
+}
 function openStatImport(resId) {
   $("statRes").value = resId || "";
   $("statDate").value = localStorage.getItem(KEY_STAT_DATE) || today();
@@ -4685,6 +4739,7 @@ function syncDoneAll() {
 }
 function resCell(r) {
   var html = linkCell(r.items);
+  (r.items || []).forEach(function (it) { var m = statMini(it); if (m) html += m; });
   var bgs = (r.items || []).filter(function (it) { return it.bg; });
   if (bgs.length) {
     html += '<div class="wd" style="margin-top:4px">';
