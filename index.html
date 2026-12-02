@@ -243,7 +243,8 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
   var FULL   = SB_URL + "/rest/v1/app_state";
   var AUTHK  = "clipCloudAuthV1";
   var LASTEM = "cloudLastEmail";
-  var LOCAL_ONLY = { "clipBackupV1": 1, "clipUndoV1": 1, "clipCloudAuthV1": 1, "clipDeviceV1": 1, "clipWkSnapV1": 1, "clipAWeekV1": 1, "clipAPushAtV1": 1 };
+  var CREDK  = "clipCloudCredV1";
+  var LOCAL_ONLY = { "clipBackupV1": 1, "clipUndoV1": 1, "clipCloudAuthV1": 1, "clipCloudCredV1": 1, "clipDeviceV1": 1, "clipWkSnapV1": 1, "clipAWeekV1": 1, "clipAPushAtV1": 1 };
   var DEVID = "";
   try { DEVID = localStorage.getItem("clipDeviceV1") || ""; } catch (e) { DEVID = ""; }
   if (!DEVID) { DEVID = "d" + Math.random().toString(36).slice(2, 8); try { localStorage.setItem("clipDeviceV1", DEVID); } catch (e) { } }
@@ -257,6 +258,9 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
 
   function obf(s) { try { return btoa(unescape(encodeURIComponent(s || ""))); } catch (e) { return ""; } }
   function deobf(s) { try { return decodeURIComponent(escape(atob(s || ""))); } catch (e) { return ""; } }
+  /* 账号密码留一份在本地（混淆存储），Cookie 被清理 / 换设备后也能静默补登录，避免掉进只读预览 */
+  function saveCred(email, pw) { try { localStorage.setItem(CREDK, JSON.stringify({ em: email || "", pw: obf(pw || "") })); } catch (e) {} }
+  function readCred() { try { return JSON.parse(localStorage.getItem(CREDK) || "null"); } catch (e) { return null; } }
   function setCookie(name, val, days) {
     try {
       var exp = "; max-age=" + (days * 86400);
@@ -667,6 +671,7 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
       return r.json().then(function (j) { if (!r.ok) throw new Error(j.error_description || j.msg || ("HTTP " + r.status)); return j; });
     }).then(function (j) {
       saveSess({ access_token: j.access_token, refresh_token: j.refresh_token, email: (j.user && j.user.email) || email, pw: obf(pwd), expires_at: Date.now() + ((j.expires_in || 3600) * 1000) });
+      saveCred(email, pwd);
       try { localStorage.setItem(LASTEM, email); } catch (e) {}
       location.reload();
     }).catch(function (err) {
@@ -684,6 +689,7 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
       return r.json().then(function (j) { if (!r.ok) throw new Error(j.msg || "FAIL"); return j; });
     }).then(function (j) {
       saveSess({ access_token: j.access_token, refresh_token: j.refresh_token, email: (j.user && j.user.email) || email, pw: obf(pwd), expires_at: Date.now() + ((j.expires_in || 3600) * 1000) });
+      saveCred(email, pwd);
       if (done) done(true);
     }).catch(function () { if (done) done(false); });
   }
@@ -707,6 +713,9 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
       });
     } else if (ck && ck.em && ck.pw) {
       pwdLogin(ck.em, deobf(ck.pw), function (ok) { if (ok) enableEditing(); });
+    } else {
+      var cr = readCred();
+      if (cr && cr.em && cr.pw) pwdLogin(cr.em, deobf(cr.pw), function (ok) { if (ok) enableEditing(); });
     }
   }
 
@@ -3338,6 +3347,7 @@ function collectItems(kind, blank) {
   return out;
 }
 function savePlan() {
+  if (!aLoggedIn()) { alert("当前是只读预览（未登录），保存不会同步到云端：请先在右上角登录，再保存。"); return; }
   var date = $("pDate").value;
   if (!date) { alert("请选计划日期"); return; }
   var name = $("pName").value.trim();
@@ -4167,6 +4177,7 @@ function genReviewAI() {
     .finally(function () { btn.disabled = false; btn.textContent = "✨ AI 生成复盘"; });
 }
 function saveResult() {
+  if (!aLoggedIn()) { alert("当前是只读预览（未登录），保存不会同步到云端：请先在右上角登录，再保存。"); return; }
   var planId = parseInt($("rPlan").value, 10);
   if (!planId) { alert("请先选关联的周计划"); return; }
   var date = $("rDate").value;
@@ -4489,6 +4500,7 @@ function doStatAiExtract() {
     .finally(function () { statOcrBusy = false; });
 }
 function doStatOcrImport() {
+  if (!aLoggedIn()) { $("statMsg").innerHTML = '<b style="color:#dc2626">当前是只读预览（未登录），保存不会同步到云端：请先在右上角登录，再回来保存。</b>'; return; }
   var p = {
     vid: $("so-vid").value.trim(),
     name: $("so-name").value.trim(),
