@@ -592,7 +592,8 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
       ["link", "note", "vid"].forEach(function (f) { if (!(m[f] && String(m[f]).trim()) && l[f]) m[f] = l[f]; });
       m.bg = !!(c.bg || l.bg);
       var cImgs = c.imgs || [], lImgs = l.imgs || [];
-      m.imgs = cImgs.concat(lImgs.filter(function (x) { return cImgs.indexOf(x) < 0; }));
+      m.imgs = cImgs.concat(lImgs.filter(function (x) { return cImgs.indexOf(x) < 0; }))
+        .filter(function (x) { return typeof imgLooksTiny === "function" ? !imgLooksTiny(x) : true; });
       m.stats = m.stats || {};
       var ls = l.stats || {};
       for (var d in ls) {
@@ -3019,7 +3020,7 @@ function onImportFile(input) {
 var KEY_PLAN = "clipPlansV1";
 var KEY_RES = "clipResultsV1";
 var plans = JSON.parse(localStorage.getItem(KEY_PLAN) || "[]");
-var results = JSON.parse(localStorage.getItem(KEY_RES) || "[]");
+var results = purgeTinyImgs(JSON.parse(localStorage.getItem(KEY_RES) || "[]"));
 var planEditingId = null, resEditingId = null;
 var MAX_IMGS = 9;
 
@@ -3164,6 +3165,7 @@ function savePlans() {
   catch (e) { alert("本地空间不足（图片太多）。点图片右上角 × 删掉几张，或把图片压小一点再存。"); return false; }
 }
 function saveResults() {
+  purgeTinyImgs(results);
   try { localStorage.setItem(KEY_RES, JSON.stringify(results)); autoBackup(); return true; }
   catch (e) { alert("本地空间不足（图片太多）。点图片右上角 × 删掉几张，或把图片压小一点再存。"); return false; }
 }
@@ -3380,6 +3382,7 @@ function compressFile(file, cb) {
     var im = new Image();
     im.onload = function () {
       var max = 800, w = im.width, h = im.height;
+      if (w < 14 || h < 14) { cb(null); return; }
       if (w > max || h > max) { var k = Math.min(max / w, max / h); w = Math.round(w * k); h = Math.round(h * k); }
       var c = document.createElement("canvas");
       c.width = w; c.height = h;
@@ -3390,6 +3393,45 @@ function compressFile(file, cb) {
     im.src = e.target.result;
   };
   fr.readAsDataURL(file);
+}
+/* 读文件头同步判断是否为极小/损坏占位图（方舟要求最小边长 14px） */
+function imgLooksTiny(src) {
+  try {
+    if (!src || String(src).indexOf("data:image/") !== 0) return true;
+    var m = /^data:image\/[^;]+;base64,(.*)$/.exec(String(src));
+    if (!m) return true;
+    var bin = atob(m[1]), b = [];
+    for (var i = 0; i < bin.length; i++) b.push(bin.charCodeAt(i));
+    var w = 0, h = 0, known = false;
+    if (b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46) { w = b[6] | (b[7] << 8); h = b[8] | (b[9] << 8); known = true; }
+    else if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) {
+      w = (b[16] << 24) | (b[17] << 16) | (b[18] << 8) | b[19];
+      h = (b[20] << 24) | (b[21] << 16) | (b[22] << 8) | b[23];
+      known = true;
+    }
+    if (known) return (w < 14 || h < 14);
+    return false;
+  } catch (e) { return true; }
+}
+function purgeTinyImgs(arr) {
+  (arr || []).forEach(function (r) {
+    (r.items || []).forEach(function (it) {
+      if (!Array.isArray(it.imgs)) return;
+      it.imgs = it.imgs.filter(function (s) { return !imgLooksTiny(s); });
+    });
+  });
+  return arr;
+}
+/* 解码每张图，丢弃小于 14px 或损坏的占位图（方舟要求最小边长 14px） */
+function filterValidImgs(srcs) {  return Promise.all((srcs || []).map(function (s) {
+    return new Promise(function (resolve) {
+      if (!s || String(s).indexOf("data:image/") !== 0) { resolve(null); return; }
+      var im = new Image();
+      im.onload = function () { resolve((im.width >= 14 && im.height >= 14) ? s : null); };
+      im.onerror = function () { resolve(null); };
+      im.src = s;
+    });
+  })).then(function (arr) { return arr.filter(Boolean); });
 }
 function onMultiPick(input) {
   var t = pickTarget;
@@ -4229,8 +4271,8 @@ function genReviewAI() {
      文字数字以录入值为准，截图作补充 */
   var items = allItems.slice();
   var notes = items.map(function (it) { return (it.note || "").trim(); }).filter(Boolean);
-  var images = [];
-  items.forEach(function (it) { (it.imgs || []).forEach(function (s) { if (s) images.push(s); }); });
+  var candImages = [];
+  items.forEach(function (it) { (it.imgs || []).forEach(function (s) { if (s) candImages.push(s); }); });
   var latest = {}, statsList = [];
   var NUM_KEYS = ["cost", "gmv", "roi", "play", "finish", "ctr"];
   items.forEach(function (it) {
@@ -4243,6 +4285,8 @@ function genReviewAI() {
     statsList.push({ note: (it.note || "").trim(), bg: !!it.bg, date: d, stats: s });
     if (!Object.keys(latest).length) latest = s;
   });
+  var hasStats = latest && Object.keys(latest).some(function (k) { return latest[k] != null && latest[k] !== ""; });
+  filterValidImgs(candImages).then(function (images) {
   var payload = {
     plan: planId ? planName(planId) : "",
     date: $("rDate").value,
@@ -4252,7 +4296,6 @@ function genReviewAI() {
     statsList: statsList,
     current: $("rReview").value.trim()
   };
-  var hasStats = latest && Object.keys(latest).some(function (k) { return latest[k] != null && latest[k] !== ""; });
   if (!payload.plan && !notes.length && !images.length && !hasStats) {
     alert("现在还没有可参考的成片：请先选关联计划，或在成片那条里填说明名称、加千川/罗盘截图、录入投放数据；没填说明、没传截图和数据时，只能给通用建议。");
     return;
@@ -4272,6 +4315,7 @@ function genReviewAI() {
     })
     .catch(function (e) { alert("生成失败：" + e.message); })
     .finally(function () { btn.disabled = false; btn.textContent = "✨ AI 生成复盘"; });
+  });
 }
 function saveResult() {
   if (!aLoggedIn()) { alert("当前是只读预览（未登录），保存不会同步到云端：请先在右上角登录，再保存。"); return; }
