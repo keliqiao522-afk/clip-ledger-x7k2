@@ -1461,7 +1461,7 @@ body.mode-a h1 { font-size: 22px; }
         <img id="statOcrThumb" onclick="previewImg(window.__statOcrDataUrl)" title="点图片放大查看" style="max-width:100%;max-height:180px;border-radius:8px;border:1px solid #e5e7eb;cursor:zoom-in">
         <div class="wd" style="margin-top:4px">数据截图，点图片可放大核对原图</div>
       </div>
-      <div id="statTrendDrop" style="border:2px dashed #c7d2fe;border-radius:10px;padding:14px;margin-bottom:8px;text-align:center;color:#6b7280;font-size:13px;cursor:pointer;background:#f8faff">📈 ② 播放波动图（可选）：再选一张播放 / 流量波动截图，随数据一起存给复盘参考</div>
+      <div id="statTrendDrop" style="border:2px dashed #c7d2fe;border-radius:10px;padding:14px;margin-bottom:8px;text-align:center;color:#6b7280;font-size:13px;cursor:pointer;background:#f8faff">📈 ② 播放波动图（可选）：点这里选图，或直接 Ctrl+V 粘贴一张播放 / 流量波动截图，随数据一起存给复盘参考</div>
       <input type="file" id="statTrendFile" accept="image/*" style="display:none">
       <div id="statTrendPreviewImg" style="display:none;margin-bottom:8px;text-align:center">
         <img id="statTrendThumb" onclick="previewImg(window.__statOcrTrendUrl)" title="点图片放大查看" style="max-width:100%;max-height:180px;border-radius:8px;border:1px solid #e5e7eb;cursor:zoom-in">
@@ -4421,11 +4421,12 @@ function doStatImport() {
     var tg = findBgTarget(row);
     if (!tg) { missRows.push((row.name || row.vid)); continue; }
     if (!tg.it.stats) tg.it.stats = {};
-    tg.it.stats[date] = { cost: row.cost, gmv: row.gmv, roi: row.roi, play: row.play, finish: row.finish, ctr: row.ctr };
+    tg.it.stats[date] = mergeStatSlot(tg.it.stats[date], row);
     okN++;
   }
   saveResults();
   localStorage.setItem(KEY_STAT_DATE, date);
+  syncResultFormCopy();
   renderResults();
   var html = '<b style="color:#16a34a">已导入 ' + okN + ' 条到 ' + date + '</b>';
   if (missRows.length) html += '<div style="color:#b45309;margin-top:4px">没对上（这些视频还没勾「对标」或作品ID/名称不一致）：' + esc(missRows.slice(0, 8).join("、")) + (missRows.length > 8 ? " 等 " + missRows.length + " 条" : "") + "</div>";
@@ -4477,12 +4478,29 @@ function statOcrPickTrendFile(file) {
   });
 }
 function statAttachImg(it, url) {
-  if (!url) return false;
+  if (!url) return "none";
   if (!Array.isArray(it.imgs)) it.imgs = [];
-  if (it.imgs.indexOf(url) >= 0) return false;
-  if (it.imgs.length >= MAX_IMGS) return false;
+  if (it.imgs.indexOf(url) >= 0) return "dup";
+  if (it.imgs.length >= MAX_IMGS) return "full";
   it.imgs.push(url);
-  return true;
+  return "added";
+}
+/* 按字段合并一期投放数据：新值非空才覆盖，空值保留旧值，避免整槽清空 */
+function mergeStatSlot(old, incoming) {
+  var base = old && typeof old === "object" ? JSON.parse(JSON.stringify(old)) : {};
+  ["cost", "gmv", "roi", "play", "finish", "ctr"].forEach(function (k) {
+    if (incoming[k] != null) base[k] = incoming[k];
+  });
+  return base;
+}
+/* 弹窗直写 results 后，若该条正在编辑表单里打开，同步表单副本，避免后续点更新把新截图/数据冲掉 */
+function syncResultFormCopy() {
+  if (!resEditingId) return;
+  var r = results.find(function (x) { return String(x.id) === String(resEditingId); });
+  if (r) {
+    resItems = (r.items && r.items.length ? JSON.parse(JSON.stringify(r.items)) : [blankRes()]);
+    renderItems("result");
+  }
 }
 function statSetMsg(kind, html, plain) {
   var color = kind === "ok" ? "#16a34a" : kind === "warn" ? "#b45309" : "#dc2626";
@@ -4634,17 +4652,23 @@ function doStatOcrImport() {
   if (p.name && !it.note) it.note = p.name;
   var date = $("statDate").value || today();
   if (!it.stats) it.stats = {};
-  it.stats[date] = { cost: p.cost, gmv: p.gmv, roi: p.roi, play: p.play, finish: p.finish, ctr: p.ctr };
-  var addedData = statAttachImg(it, window.__statOcrDataUrl);
-  var addedTrend = statAttachImg(it, window.__statOcrTrendUrl);
+  it.stats[date] = mergeStatSlot(it.stats[date], p);
+  var stData = statAttachImg(it, window.__statOcrDataUrl);
+  var stTrend = statAttachImg(it, window.__statOcrTrendUrl);
   if (!saveResults()) return;
   localStorage.setItem(KEY_STAT_DATE, date);
+  syncResultFormCopy();
   renderResults();
+  var skipTxt = "";
+  var skipped = [];
+  if (stData === "full" || stTrend === "full") skipped.push("截图最多 " + MAX_IMGS + " 张，已满，多出的没存上");
+  if (stData === "dup" || stTrend === "dup") skipped.push("有一张和已存截图重复，未重复存档");
+  if (skipped.length) skipTxt = "；注意：" + skipped.join("；");
   var imgTxt = "；已存档 " + it.imgs.length + " 张截图";
-  if (addedData && addedTrend) imgTxt = "；数据图 + 波动图共 " + it.imgs.length + " 张已存档";
-  else if (addedData) imgTxt = "；数据截图已存档（共 " + it.imgs.length + " 张）";
-  else if (addedTrend) imgTxt = "；波动图已存档（共 " + it.imgs.length + " 张）";
-  statSetMsg("ok", "已挂到「" + esc(it.note || it.vid || "未命名") + "」的 " + date + "：消耗 " + (p.cost == null ? "—" : p.cost) + " / 成交 " + (p.gmv == null ? "—" : p.gmv) + " / ROI " + (p.roi == null ? "—" : p.roi) + imgTxt, "保存成功，数据和截图已存档，窗口马上关闭…");
+  if (stData === "added" && stTrend === "added") imgTxt = "；数据图 + 波动图共 " + it.imgs.length + " 张已存档";
+  else if (stData === "added") imgTxt = "；数据截图已存档（共 " + it.imgs.length + " 张）";
+  else if (stTrend === "added") imgTxt = "；波动图已存档（共 " + it.imgs.length + " 张）";
+  statSetMsg("ok", "已挂到「" + esc(it.note || it.vid || "未命名") + "」的 " + date + "：消耗 " + (p.cost == null ? "—" : p.cost) + " / 成交 " + (p.gmv == null ? "—" : p.gmv) + " / ROI " + (p.roi == null ? "—" : p.roi) + imgTxt + skipTxt, "保存成功，数据和截图已存档，窗口马上关闭…");
   setTimeout(function () { closeStat(); }, 900);
 }
 function statAlerts(it) {
@@ -7168,11 +7192,14 @@ document.addEventListener("paste", function (e) {
       }
     }
   }
-  /* 对标数据弹窗里：贴后台截图直接载入识别 */
+  /* 对标数据弹窗里：贴后台截图直接载入识别。第一张进数据截图，数据槽已有再贴的进波动图 */
   if (statOpen) {
     for (var si = 0; si < items.length; si++) {
       if (items[si].type && items[si].type.indexOf("image") > -1) {
-        statOcrPickFile(items[si].getAsFile());
+        var pf = items[si].getAsFile();
+        if (!window.__statOcrDataUrl) statOcrPickFile(pf);
+        else if (!window.__statOcrTrendUrl) statOcrPickTrendFile(pf);
+        else statOcrPickFile(pf);
         e.preventDefault();
         return;
       }
