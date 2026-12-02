@@ -192,8 +192,14 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
 .imgwrap{position:relative;display:inline-block;line-height:0}
 .imgwrap .del{position:absolute;top:-7px;right:-7px;width:18px;height:18px;border-radius:50%;background:#dc2626;color:#fff;border:none;font-size:11px;line-height:18px;cursor:pointer;padding:0;z-index:2}
 .copycell{text-align:left;white-space:normal;width:360px;max-width:360px;font-size:12px;color:#4b5563;line-height:1.6}
-.copycell.rv-wide{width:auto;max-width:none;padding:10px 12px;border-top:1px dashed #e5e7eb;text-align:left}
+.copycell.rv-wide{width:auto;max-width:none;padding:10px 12px;text-align:left}
 .copycell.rv-wide .rv-tbl{margin:0}
+/* 结果分组：一条成片 + 其复盘 视为一组，上下界限划清，避免对错归属 */
+#resBody tr.res-main td{background:#fff;border-top:1px solid #eef1f4;border-bottom:1px solid #eef1f4;padding-top:13px}
+#resBody tr.res-main:first-child td{border-top:none}
+#resBody tr.res-review td.copycell{background:#f8fafc;border-top:1px solid #e2e8f0;border-bottom:2px solid #dbe3ec;padding:10px 12px}
+#resBody tr.res-review .rv-owner{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:#64748b;margin-bottom:8px;letter-spacing:.2px}
+#resBody tr.res-review .rv-owner::before{content:"";flex:none;width:3px;height:12px;border-radius:2px;background:#cbd5e1}
 .copycell .rv{font-size:12px;line-height:1.75;color:#4b5563}
 .copycell .rv-tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:12px;line-height:1.7;color:#4b5563;border:1px solid #eef0f3;border-radius:8px;overflow:hidden}
 .copycell .rv-tbl th.rv-tag{width:50px;vertical-align:top;text-align:center;font-weight:700;font-size:11px;line-height:1.5;padding:8px 4px;border-bottom:1px solid #eef0f3}
@@ -4713,7 +4719,13 @@ function renderResults() {
   }
 $("resBody").innerHTML = list.map(function (r) {
   var cnt = (r.items || []).length;
-  return "<tr><td>" + r.date + wdHtml(r.date) + "</td>"
+  var notes = (r.items || []).filter(function (it) { return !it.bg && (it.note || "").trim(); }).map(function (it) { return (it.note || "").trim(); });
+  var anchor = planOpening(r.planId);
+  var anchorTxt = anchor && anchor !== "（计划已删除）" ? anchor : "";
+  var ownerTxt = r.date + (anchorTxt ? " · " + anchorTxt : "") + (notes.length ? " · " + notes[0] : "");
+  var ownerTitle = notes.length > 1 ? notes.join(" / ") : "";
+  var owner = '<div class="rv-owner" title="' + esc(ownerTitle) + '">本条复盘 · ' + esc(ownerTxt) + '</div>';
+  return '<tr class="res-main"><td>' + r.date + wdHtml(r.date) + "</td>"
     + "<td>" + esc(planOpening(r.planId)) + "</td>"
     + "<td><b>" + (r.qty || 0) + "</b>" + (cnt > 1 ? '<div class="wd">' + cnt + " 条成片</div>" : "") + "</td>"
     + "<td>" + resCell(r) + "</td>"
@@ -4722,7 +4734,7 @@ $("resBody").innerHTML = list.map(function (r) {
       + '<td><div class="ops"><button class="mini" onclick="editResult(' + r.id + ')">编辑</button>'
       + '<button class="mini" onclick="openTrend(' + r.id + ')" title="看这条对标视频的每日数据与提醒">📈</button>'
       + '<button class="mini red" onclick="delResult(' + r.id + ')">删除</button></div></td></tr>'
-    + '<tr><td colspan="7" class="copycell rv-wide">' + reviewHtml(r.review) + "</td></tr>";
+    + '<tr class="res-review"><td colspan="7" class="copycell rv-wide">' + owner + reviewHtml(r.review) + "</td></tr>";
   }).join("");
 }
 
