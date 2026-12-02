@@ -357,6 +357,12 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
       if (key === "clipWeekTablesV1" && !forcePull && prevWkRaw) continue;
       /* A 登记同样逐条合并，整键盖会把本机还没推上去的新登记清空 */
       if (key === "clipALogV1") continue;
+      /* 结果成片按记录合并：本机还没推上去的对标数据/截图不被云端旧版清掉 */
+      if (key === "clipResultsV1" && !forcePull) {
+        var localRes = localStorage.getItem(key) || "[]";
+        localStorage.setItem(key, mergeResultsRaw(localRes, cloud[key]));
+        continue;
+      }
       localStorage.setItem(key, cloud[key]);
     }
     /* 拉下来的云端数据如果缺你手填的「我 / 我·YH / A·YH」，用本机上一份补回去再推上去，免得一刷新就没了 */
@@ -423,6 +429,10 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
     var curA = localStorage.getItem("clipALogV1");
     var isAMode = /(?:^|[?&])a=1(?:&|$)/.test(location.search || "");
     if (curA && !isAMode && curA !== (cloud["clipALogV1"] || "")) queue("clipALogV1", curA);
+  } catch (e) { }
+  try {
+    var curR = localStorage.getItem("clipResultsV1");
+    if (curR && curR !== (cloud["clipResultsV1"] || "")) queue("clipResultsV1", curR);
   } catch (e) { }
 
   /* ---------- 2) 写入自动推云端（必须登录） ---------- */
@@ -572,6 +582,52 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
     return { items: items, notes: notes, del: dl };
   }
 
+  /* 结果成片按记录 id 对齐合并：同一条记录的 items 按索引补字段、并图片、按日期并数据，避免旧标签页整张盖掉新录入的对标数据 */
+  function mergeResItems(C, L) {
+    C = C || []; L = L || [];
+    var n = Math.max(C.length, L.length), out = [];
+    for (var i = 0; i < n; i++) {
+      var c = C[i] || {}, l = L[i] || {};
+      var m = JSON.parse(JSON.stringify(c));
+      ["link", "note", "vid"].forEach(function (f) { if (!(m[f] && String(m[f]).trim()) && l[f]) m[f] = l[f]; });
+      m.bg = !!(c.bg || l.bg);
+      var cImgs = c.imgs || [], lImgs = l.imgs || [];
+      m.imgs = cImgs.concat(lImgs.filter(function (x) { return cImgs.indexOf(x) < 0; }));
+      m.stats = m.stats || {};
+      var ls = l.stats || {};
+      for (var d in ls) {
+        if (!ls.hasOwnProperty(d)) continue;
+        if (!m.stats[d]) m.stats[d] = ls[d];
+        else if (typeof mergeStatSlot === "function") m.stats[d] = mergeStatSlot(m.stats[d], ls[d]);
+        else m.stats[d] = Object.assign({}, m.stats[d], ls[d]);
+      }
+      out.push(m);
+    }
+    return out;
+  }
+  function resultsMerge(L, C) {
+    L = L || []; C = C || [];
+    var out = [], idx = {};
+    (C).forEach(function (r) { if (!r) return; idx[String(r.id)] = out.length; out.push(JSON.parse(JSON.stringify(r))); });
+    L.forEach(function (r) {
+      if (!r) return;
+      var k = String(r.id);
+      if (idx[k] === undefined) { out.push(JSON.parse(JSON.stringify(r))); return; }
+      var ci = idx[k], c = out[ci];
+      if ((!c.review) && r.review) c.review = r.review;
+      if ((!c.date) && r.date) c.date = r.date;
+      if (r.qty) c.qty = r.qty;
+      c.items = mergeResItems(c.items, r.items);
+    });
+    return out;
+  }
+  function mergeResultsRaw(localRaw, cloudRaw) {
+    var L = [], C = [];
+    try { L = JSON.parse(localRaw || "[]") || []; } catch (e) { }
+    try { C = JSON.parse(cloudRaw || "[]") || []; } catch (e) { }
+    return JSON.stringify(resultsMerge(L, C));
+  }
+
   function flush() {
     if (aMode()) { pending = {}; savePending(); setChip("☁ A 端 · 免登录登记，自动同步给号主", "ok"); return; }
     timer = null;
@@ -608,13 +664,22 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
       keys = [];
       for (k in pending) { if (Object.prototype.hasOwnProperty.call(pending, k)) keys.push(k); }
     }
+    /* 推结果成片前先跟云端按记录 id 合并，防止旧标签页把别处新录的对标数据/截图整张盖掉 */
+    if (pending["clipResultsV1"]) {
+      try {
+        var rC = cloudGet("clipResultsV1");
+        pending["clipResultsV1"] = mergeResultsRaw(pending["clipResultsV1"], rC);
+        try { origSet.call(localStorage, "clipResultsV1", pending["clipResultsV1"]); } catch (eR) { }
+      } catch (eR2) { }
+    }
     var payload = [], sending = {};
     for (i = 0; i < keys.length; i++) { payload.push({ key: keys[i], value: pending[keys[i]] }); sending[keys[i]] = pending[keys[i]]; }
-    pending = {};
-    savePending();
+    /* 待发快照先留着，等上传成功再清；失败保留到下次补推，避免一关页面就丢 */
     setChip("☁ 同步中…", "doing");
     postKeys(payload, 0, function (ok) {
       if (ok) {
+        for (var kd in sending) { if (Object.prototype.hasOwnProperty.call(pending, kd)) delete pending[kd]; }
+        savePending();
         setChip("☁ 已同步 " + hm(), "ok");
         lastStamp = null;
         tellOthers();
