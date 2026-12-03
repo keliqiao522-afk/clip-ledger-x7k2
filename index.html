@@ -260,7 +260,7 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
   var AUTHK  = "clipCloudAuthV1";
   var LASTEM = "cloudLastEmail";
   var CREDK  = "clipCloudCredV1";
-  var LOCAL_ONLY = { "clipBackupV1": 1, "clipUndoV1": 1, "clipCloudAuthV1": 1, "clipCloudCredV1": 1, "clipDeviceV1": 1, "clipWkSnapV1": 1, "clipAWeekV1": 1, "clipAPushAtV1": 1 };
+  var LOCAL_ONLY = { "clipBackupV1": 1, "clipUndoV1": 1, "clipCloudAuthV1": 1, "clipCloudCredV1": 1, "clipDeviceV1": 1, "clipWkSnapV1": 1, "clipAWeekV1": 1, "clipAPushAtV1": 1, "clipHtmlTmp": 1, "clipWeekBakV1": 1 };
   var DEVID = "";
   try { DEVID = localStorage.getItem("clipDeviceV1") || ""; } catch (e) { DEVID = ""; }
   if (!DEVID) { DEVID = "d" + Math.random().toString(36).slice(2, 8); try { localStorage.setItem("clipDeviceV1", DEVID); } catch (e) { } }
@@ -367,6 +367,18 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
       if (key === "clipDailyLogV1" && !forcePull) {
         var localD = localStorage.getItem(key) || "[]";
         localStorage.setItem(key, dailyLogMerge(localD, cloud[key]));
+        continue;
+      }
+      /* 计划列表按 id 合并：补云端有、本机没有的计划，同 id 保留本机 */
+      if (key === "clipPlansV1" && !forcePull) {
+        var localP = localStorage.getItem(key) || "[]";
+        localStorage.setItem(key, plansMergeRaw(localP, cloud[key]));
+        continue;
+      }
+      /* 拍摄计划按日期合并：补云端有、本机没有的那天 */
+      if (key === "clipShootPlanV1" && !forcePull) {
+        var localS = localStorage.getItem(key) || "{}";
+        localStorage.setItem(key, shootPlanMergeRaw(localS, cloud[key]));
         continue;
       }
       localStorage.setItem(key, cloud[key]);
@@ -635,6 +647,44 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
     return JSON.stringify(resultsMerge(L, C));
   }
 
+  /* 计划列表按 id 对齐合并：只补云端有、本机没有的计划；同 id 保留本机，避免把本机刚编辑的台词/链接盖掉 */
+  function plansMerge(L, C) {
+    L = L || []; C = C || [];
+    var idx = {}, out = [];
+    (L || []).forEach(function (r) { if (!r) return; idx[String(r.id)] = out.length; out.push(JSON.parse(JSON.stringify(r))); });
+    (C || []).forEach(function (r) { if (!r) return; if (idx[String(r.id)] === undefined) { idx[String(r.id)] = out.length; out.push(JSON.parse(JSON.stringify(r))); } });
+    return out;
+  }
+  function plansMergeRaw(localRaw, cloudRaw) {
+    var L = [], C = [];
+    try { L = JSON.parse(localRaw || "[]") || []; } catch (e) { }
+    try { C = JSON.parse(cloudRaw || "[]") || []; } catch (e) { }
+    return JSON.stringify(plansMerge(L, C));
+  }
+
+  /* 拍摄计划按日期合并：补云端有、本机没有的那天；同一天保留本机，空字段用云端补 */
+  function shootPlanMerge(L, C) {
+    L = L || {}; C = C || {};
+    var out = JSON.parse(JSON.stringify(L || {}));
+    for (var d in C) {
+      if (!Object.prototype.hasOwnProperty.call(C, d)) continue;
+      if (!out[d]) { out[d] = JSON.parse(JSON.stringify(C[d])); continue; }
+      var a = out[d], b = C[d] || {};
+      for (var f in b) {
+        if (!Object.prototype.hasOwnProperty.call(b, f)) continue;
+        var av = a[f];
+        if ((av === undefined || av === null || av === "") && b[f] !== undefined && b[f] !== null) a[f] = b[f];
+      }
+    }
+    return out;
+  }
+  function shootPlanMergeRaw(localRaw, cloudRaw) {
+    var L = {}, C = {};
+    try { L = JSON.parse(localRaw || "{}") || {}; } catch (e) { }
+    try { C = JSON.parse(cloudRaw || "{}") || {}; } catch (e) { }
+    return JSON.stringify(shootPlanMerge(L, C));
+  }
+
   /* 台账按记录 id 对齐合并：本机还没推上去的新记录保留；同 id 取较新（id 为时间戳，大者新） */
   function dailyLogMerge(localRaw, cloudRaw) {
     var L = [], C = [];
@@ -695,6 +745,30 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
         pending["clipResultsV1"] = mergeResultsRaw(pending["clipResultsV1"], rC);
         try { origSet.call(localStorage, "clipResultsV1", pending["clipResultsV1"]); } catch (eR) { }
       } catch (eR2) { }
+    }
+    /* 推台账前先跟云端按记录 id 合并，防止旧标签页把别处新登记（含下属剪）整张盖掉 */
+    if (pending["clipDailyLogV1"]) {
+      try {
+        var dC = cloudGet("clipDailyLogV1");
+        pending["clipDailyLogV1"] = dailyLogMerge(pending["clipDailyLogV1"], dC);
+        try { origSet.call(localStorage, "clipDailyLogV1", pending["clipDailyLogV1"]); } catch (eD) { }
+      } catch (eD2) { }
+    }
+    /* 推计划列表前先跟云端按 id 合并，补云端有、本机没有的计划 */
+    if (pending["clipPlansV1"]) {
+      try {
+        var pC = cloudGet("clipPlansV1");
+        pending["clipPlansV1"] = plansMergeRaw(pending["clipPlansV1"], pC);
+        try { origSet.call(localStorage, "clipPlansV1", pending["clipPlansV1"]); } catch (eP) { }
+      } catch (eP2) { }
+    }
+    /* 推拍摄计划前先跟云端按日期合并，补云端有、本机没有的那天 */
+    if (pending["clipShootPlanV1"]) {
+      try {
+        var sC = cloudGet("clipShootPlanV1");
+        pending["clipShootPlanV1"] = shootPlanMergeRaw(pending["clipShootPlanV1"], sC);
+        try { origSet.call(localStorage, "clipShootPlanV1", pending["clipShootPlanV1"]); } catch (eS) { }
+      } catch (eS2) { }
     }
     var payload = [], sending = {};
     for (i = 0; i < keys.length; i++) { payload.push({ key: keys[i], value: pending[keys[i]] }); sending[keys[i]] = pending[keys[i]]; }
@@ -8395,12 +8469,32 @@ function aPushState(s) { try { var e = $("aSyncChip"); if (e) { e.textContent = 
 function aPushCloud() {
   try {
     var o = aStore();
-    var txt = JSON.stringify({ items: o.items, notes: o.notes, del: o.del || [], at: new Date().toISOString() });
+    var base = { notes: o.notes || {}, del: o.del || [], at: new Date().toISOString() };
+    var items = o.items || [];
     aPushState("ing");
-    fetch(A_RELAY, { method: "POST", headers: { "Content-Type": "text/plain" }, body: txt }).then(function (r) {
-      if (r && r.ok) { try { localStorage.setItem(A_PUSH_T, String(Date.now())); } catch (e1) { } }
-      aPushState(r && r.ok ? "ok" : "fail");
-    }).catch(function () { aPushState("fail"); });
+    var LIMIT = 1600; /* 单条消息字节上限，避开 ntfy 把大报文自动转成会过期的文件附件 */
+    var chunks = [], cur = [], curLen = JSON.stringify(base).length;
+    items.forEach(function (it) {
+      var b = JSON.stringify(it).length;
+      if (cur.length && curLen + b > LIMIT) { chunks.push(cur); cur = []; curLen = JSON.stringify(base).length; }
+      cur.push(it); curLen += b;
+    });
+    if (cur.length || !chunks.length) chunks.push(cur);
+    var idx = 0, okAll = true;
+    function next() {
+      if (idx >= chunks.length) {
+        if (okAll) { try { localStorage.setItem(A_PUSH_T, String(Date.now())); } catch (e1) { } }
+        aPushState(okAll ? "ok" : "fail");
+        return;
+      }
+      var chunk = chunks[idx++], payload = {};
+      for (var k in base) payload[k] = base[k];
+      payload.items = chunk; payload.chunked = chunks.length > 1;
+      fetch(A_RELAY, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(payload) })
+        .then(function (r) { if (!(r && r.ok)) okAll = false; next(); })
+        .catch(function () { okAll = false; next(); });
+    }
+    next();
   } catch (e) { }
 }
 /* 把 A 端登记自动并进「剪辑登记」：按「日期 + 项目」拆开，账号写 YH / XC，谁剪=剪辑 */
@@ -8466,34 +8560,59 @@ function aMergeIntoData() {
 function aPullCloud() {
   if (aMode()) return;
   fetch(A_RELAY + "/json?poll=1&since=all").then(function (r) { return r.text(); }).then(function (txt) {
-    var last = null;
+    var evs = [];
     (txt || "").split("\n").forEach(function (ln) {
       if (!ln) return;
-      try { var ev = JSON.parse(ln); if (ev && ev.event === "message" && ev.message) last = ev; } catch (e0) { }
+      try { var ev = JSON.parse(ln); if (ev && ev.event === "message") evs.push(ev); } catch (e0) { }
     });
-    if (!last) return;
-    var j = null; try { j = JSON.parse(last.message); } catch (e1) { return; }
-    var d = j; if (!d || (!d.items && !d.del)) return;
-    var o = aStore(), changed = false, i, k;
-    (d.del || []).forEach(function (id) {
-      var before = o.items.length;
-      o.items = o.items.filter(function (it) { return String(it.id) !== String(id); });
-      if (o.items.length !== before) changed = true;
+    if (!evs.length) return;
+    var texts = [], attFetches = [];
+    evs.forEach(function (ev) {
+      if (ev.message) texts.push(ev.message);
+      /* 大报文被 ntfy 转成文件附件时，正文只是一句提示，必须去拉附件链接里的真实内容 */
+      if (ev.attachment && ev.attachment.url) {
+        attFetches.push(fetch(ev.attachment.url).then(function (r) { return r.ok ? r.text() : ""; }).catch(function () { return ""; }));
+      }
     });
-    (d.items || []).forEach(function (it) {
-      i = -1;
-      for (k = 0; k < o.items.length; k++) if (String(o.items[k].id) === String(it.id)) { i = k; break; }
-      if (i < 0) { o.items.push(it); changed = true; }
-      else if (String(it.at || "") > String(o.items[i].at || "")) { o.items[i] = it; changed = true; }
+    return Promise.all(attFetches).then(function (atts) {
+      atts.forEach(function (t) { if (t) texts.push(t); });
+      var acc = { items: [], notes: {}, del: [] };
+      texts.forEach(function (t) {
+        var j = null; try { j = JSON.parse(t); } catch (e1) { return; }
+        if (!j || (!j.items && !j.del && !j.notes)) return;
+        (j.items || []).forEach(function (it) {
+          var i = -1;
+          for (var k = 0; k < acc.items.length; k++) if (String(acc.items[k].id) === String(it.id)) { i = k; break; }
+          if (i < 0) acc.items.push(it);
+          else if (String(it.at || "") > String(acc.items[i].at || "")) acc.items[i] = it;
+        });
+        (j.del || []).forEach(function (id) { if (acc.del.indexOf(String(id)) < 0) acc.del.push(String(id)); });
+        if (j.notes) for (var k2 in j.notes) acc.notes[k2] = j.notes[k2];
+      });
+      if (!acc.items.length && !acc.del.length && !Object.keys(acc.notes).length) return;
+      var o = aStore(), changed = false, i, k;
+      acc.del.forEach(function (id) {
+        var before = o.items.length;
+        o.items = o.items.filter(function (it) { return String(it.id) !== String(id); });
+        if (o.items.length !== before) changed = true;
+      });
+      acc.items.forEach(function (it) {
+        i = -1;
+        for (k = 0; k < o.items.length; k++) if (String(o.items[k].id) === String(it.id)) { i = k; break; }
+        if (i < 0) { o.items.push(it); changed = true; }
+        else if (String(it.at || "") > String(o.items[i].at || "")) { o.items[i] = it; changed = true; }
+      });
+      if (acc.notes) { o.notes = o.notes || {}; for (k in acc.notes) { if (o.notes[k] !== acc.notes[k]) { o.notes[k] = acc.notes[k]; changed = true; } } }
+      /* 先把新收到的 A 登记写回本地，再并入台账，避免台账读到旧缓存 */
+      try { localStorage.setItem(KEY_A, JSON.stringify(o)); } catch (eA) { }
+      var dataChanged = false;
+      try { dataChanged = aMergeIntoData(); } catch (e9) { }
+      if (changed || dataChanged) {
+        aSaveStore(o, true);
+        try { renderSheetList(); renderWeekDone(); refreshProg(); } catch (e) { }
+        try { toast("已同步 A 剪辑交上来的登记"); } catch (e) { }
+      }
     });
-    if (d.notes) { o.notes = o.notes || {}; for (k in d.notes) { if (o.notes[k] !== d.notes[k]) { o.notes[k] = d.notes[k]; changed = true; } } }
-    var dataChanged = false;
-    try { dataChanged = aMergeIntoData(); } catch (e9) { }
-    if (changed) {
-      aSaveStore(o, true);
-      try { renderSheetList(); renderWeekDone(); refreshProg(); } catch (e) { }
-      try { toast("已同步 A 剪辑交上来的登记"); } catch (e) { }
-    }
   }).catch(function () { });
 }
 function aRefreshNow() {
