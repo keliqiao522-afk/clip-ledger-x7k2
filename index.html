@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>剪辑素材登记 · 周计划</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%232563eb'/%3E%3C/svg%3E">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:#f4f6f9;color:#1f2937;padding:18px;max-width:1180px;margin:0 auto}
@@ -535,6 +536,21 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
     return null;
   }
 
+  /* 一次性取全部云端键，避免保存时为每个键各发一个同步请求卡住界面 */
+  function cloudGetAll() {
+    var map = {};
+    try {
+      var x = new XMLHttpRequest();
+      x.open("GET", FULL + "?select=key,value&apikey=" + encodeURIComponent(SB_KEY), false);
+      x.send(null);
+      if (x.status >= 200 && x.status < 300) {
+        var rows = JSON.parse(x.responseText || "[]") || [];
+        rows.forEach(function (r) { if (r && r.key) map[r.key] = (r.value == null ? "" : r.value); });
+      }
+    } catch (e) { }
+    return map;
+  }
+
   /* ---- 两台设备的周表按「记录 + 格子」合并：谁新听谁的，空的地方用另一台补 ---- */
   function wkMerge(L, C) {
     var out = [], idx = {};
@@ -709,15 +725,18 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
     for (k in pending) { if (Object.prototype.hasOwnProperty.call(pending, k)) keys.push(k); }
     if (!keys.length) return;
     if (!logged() && !aMode()) { setChip("🔒 只读预览", "fail"); return; }
+    /* 一次性取云端快照，下面各表都基于这份快照合并，避免每个键各发一个同步请求卡住界面 */
+    var cloudMap = {};
+    try { cloudMap = cloudGetAll(); } catch (eM) { }
     /* 推周表之前先跟云端合并 + 把云端旧版留档：防止这台电脑把另一台的记录整张盖掉 */
     if (pending["clipWeekTablesV1"]) {
       try {
-        var cRaw = cloudGet("clipWeekTablesV1"), cArr = [];
+        var cRaw = cloudMap["clipWeekTablesV1"], cArr = [];
         try { cArr = JSON.parse(cRaw || "[]") || []; } catch (e2) { cArr = []; }
         var lArr = [];
         try { lArr = JSON.parse(pending["clipWeekTablesV1"] || "[]") || []; } catch (e3) { lArr = []; }
         if (cArr.length) {
-          var snapRaw = cloudGet("clipWkSnapV1"), list = [];
+          var snapRaw = cloudMap["clipWkSnapV1"], list = [];
           try { list = JSON.parse(snapRaw || "[]") || []; } catch (e6) { list = []; }
           var same = list[0] && list[0].wk && JSON.stringify(list[0].wk) === JSON.stringify(cArr);
           if (!same) {
@@ -741,7 +760,7 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
     /* 推结果成片前先跟云端按记录 id 合并，防止旧标签页把别处新录的对标数据/截图整张盖掉 */
     if (pending["clipResultsV1"]) {
       try {
-        var rC = cloudGet("clipResultsV1");
+        var rC = cloudMap["clipResultsV1"];
         pending["clipResultsV1"] = mergeResultsRaw(pending["clipResultsV1"], rC);
         try { origSet.call(localStorage, "clipResultsV1", pending["clipResultsV1"]); } catch (eR) { }
       } catch (eR2) { }
@@ -749,7 +768,7 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
     /* 推台账前先跟云端按记录 id 合并，防止旧标签页把别处新登记（含下属剪）整张盖掉 */
     if (pending["clipDailyLogV1"]) {
       try {
-        var dC = cloudGet("clipDailyLogV1");
+        var dC = cloudMap["clipDailyLogV1"];
         pending["clipDailyLogV1"] = dailyLogMerge(pending["clipDailyLogV1"], dC);
         try { origSet.call(localStorage, "clipDailyLogV1", pending["clipDailyLogV1"]); } catch (eD) { }
       } catch (eD2) { }
@@ -757,7 +776,7 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
     /* 推计划列表前先跟云端按 id 合并，补云端有、本机没有的计划 */
     if (pending["clipPlansV1"]) {
       try {
-        var pC = cloudGet("clipPlansV1");
+        var pC = cloudMap["clipPlansV1"];
         pending["clipPlansV1"] = plansMergeRaw(pending["clipPlansV1"], pC);
         try { origSet.call(localStorage, "clipPlansV1", pending["clipPlansV1"]); } catch (eP) { }
       } catch (eP2) { }
@@ -765,7 +784,7 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
     /* 推拍摄计划前先跟云端按日期合并，补云端有、本机没有的那天 */
     if (pending["clipShootPlanV1"]) {
       try {
-        var sC = cloudGet("clipShootPlanV1");
+        var sC = cloudMap["clipShootPlanV1"];
         pending["clipShootPlanV1"] = shootPlanMergeRaw(pending["clipShootPlanV1"], sC);
         try { origSet.call(localStorage, "clipShootPlanV1", pending["clipShootPlanV1"]); } catch (eS) { }
       } catch (eS2) { }
