@@ -348,7 +348,7 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
       for (var b = 0; b < ks.length; b++) localStorage.removeItem(ks[b]);
     } else {
       var dels = [];
-      for (var c = 0; c < localStorage.length; c++) { var k1 = localStorage.key(c); if (synced(k1) && !(k1 in cloud)) dels.push(k1); }
+      for (var c = 0; c < localStorage.length; c++) { var k1 = localStorage.key(c); if (synced(k1) && !(k1 in cloud) && k1 !== "clipDailyLogV1") dels.push(k1); }
       for (var d = 0; d < dels.length; d++) localStorage.removeItem(dels[d]);
     }
     for (var key in cloud) {
@@ -361,6 +361,12 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
       if (key === "clipResultsV1" && !forcePull) {
         var localRes = localStorage.getItem(key) || "[]";
         localStorage.setItem(key, mergeResultsRaw(localRes, cloud[key]));
+        continue;
+      }
+      /* 台账按记录 id 合并：本机没推上去的当天登记不被云端旧版冲掉 */
+      if (key === "clipDailyLogV1" && !forcePull) {
+        var localD = localStorage.getItem(key) || "[]";
+        localStorage.setItem(key, dailyLogMerge(localD, cloud[key]));
         continue;
       }
       localStorage.setItem(key, cloud[key]);
@@ -627,6 +633,23 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
     try { L = JSON.parse(localRaw || "[]") || []; } catch (e) { }
     try { C = JSON.parse(cloudRaw || "[]") || []; } catch (e) { }
     return JSON.stringify(resultsMerge(L, C));
+  }
+
+  /* 台账按记录 id 对齐合并：本机还没推上去的新记录保留；同 id 取较新（id 为时间戳，大者新） */
+  function dailyLogMerge(localRaw, cloudRaw) {
+    var L = [], C = [];
+    try { L = JSON.parse(localRaw || "[]") || []; } catch (e) { }
+    try { C = JSON.parse(cloudRaw || "[]") || []; } catch (e) { }
+    var idx = {}, out = [];
+    (C || []).forEach(function (r) { if (!r) return; idx[String(r.id)] = out.length; out.push(JSON.parse(JSON.stringify(r))); });
+    (L || []).forEach(function (r) {
+      if (!r) return;
+      var k = String(r.id);
+      if (idx[k] === undefined) { out.push(JSON.parse(JSON.stringify(r))); return; }
+      var cur = out[idx[k]];
+      if (Number(r.id) >= Number(cur.id)) out[idx[k]] = JSON.parse(JSON.stringify(r));
+    });
+    return JSON.stringify(out);
   }
 
   function flush() {
@@ -954,6 +977,8 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
   }
 
   function boot() {
+    /* 清掉旧版遗留的整页 HTML 死缓存（当前代码已无任何引用），减少本地解析体积 */
+    try { if (localStorage.getItem("clipHtmlTmp")) localStorage.removeItem("clipHtmlTmp"); } catch (e) { }
     buildAuthBar();
     buildChip();
     if (!logged()) { guardEdits(); tryRestore(); }
@@ -1267,7 +1292,7 @@ body.mode-a h1 { font-size: 22px; }
   </div>
 
   <div class="box">
-    <div class="listhead"><h2>已登记记录（一天一笔 · 自动进周/月统计）</h2><input id="kw" placeholder="搜日期 / 备注 / 素材" oninput="renderRecords()"></div>
+    <div class="listhead"><h2>已登记记录（一天一笔 · 自动进周/月统计）</h2><input id="kw" placeholder="搜日期 / 备注 / 素材" oninput="debInput('kw',renderRecords)"></div>
     <div class="scroll"><table class="rec"><thead id="recHead"></thead><tbody id="recBody"></tbody></table></div>
     <p class="legend">单元格为「挂链 / 不挂链」；点「明细」展开当天剪的具体素材。账号和款号也在列表里，导出 CSV 会带上。</p>
   </div>
@@ -1407,7 +1432,7 @@ body.mode-a h1 { font-size: 22px; }
   <div class="box">
     <div class="listhead"><h2>周计划列表</h2>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <input id="pKw" placeholder="搜名称 / 文案 / 周次" oninput="renderPlans()">
+        <input id="pKw" placeholder="搜名称 / 文案 / 周次" oninput="debInput('pKw',renderPlans)">
         <button class="mini blue" onclick="exportScripts()">批量导出全部文案</button>
         <button class="mini green" onclick="exportScriptImage()">批量导出文案图片</button>
       </div>
@@ -1492,7 +1517,7 @@ body.mode-a h1 { font-size: 22px; }
   </div>
 
   <div class="box">
-    <div class="listhead"><h2>执行结果列表</h2><div style="display:flex;gap:6px;align-items:center"><input id="rKw" placeholder="搜计划 / 复盘" oninput="renderResults()"><button class="mini blue" onclick="openStatImport()">📥 导入对标数据</button><button class="mini" onclick="openTrend()">📈 趋势与提醒</button></div></div>
+    <div class="listhead"><h2>执行结果列表</h2><div style="display:flex;gap:6px;align-items:center"><input id="rKw" placeholder="搜计划 / 复盘" oninput="debInput('rKw',renderResults)"><button class="mini blue" onclick="openStatImport()">📥 导入对标数据</button><button class="mini" onclick="openTrend()">📈 趋势与提醒</button></div></div>
     <div class="scroll">
       <table class="rec" style="min-width:1080px;table-layout:fixed">
         <colgroup><col style="width:88px"><col style="width:120px"><col style="width:64px"><col style="width:180px"><col style="width:92px"><col style="width:360px"><col style="width:112px"></colgroup>
@@ -1727,6 +1752,12 @@ body.mode-a h1 { font-size: 22px; }
 /* ================= 通用 ================= */
 var $ = function (id) { return document.getElementById(id); };
 var num = function (v) { var n = parseInt(v, 10); return (isNaN(n) || n < 0) ? 0 : n; };
+/* 搜索框输入防抖：停止输入 180ms 后再整块重绘，避免每敲一字都重建列表 */
+var __debTimers = {};
+function debInput(name, fn, ms) {
+  clearTimeout(__debTimers[name]);
+  __debTimers[name] = setTimeout(fn, ms || 180);
+}
 function esc(s) {
   return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
     return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
@@ -2493,8 +2524,9 @@ function saveDay() {
   }
   localStorage.setItem(KEY_DATA, JSON.stringify(data));
   autoBackup();
-  resetForm(false); render();
-  renderAccList();
+  resetForm(false);
+  try { render(); renderAccList(); } catch (e) { try { renderRecords(); renderAccList(); } catch (e2) { } }
+  try { toast("已保存当天记录"); } catch (e) { }
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 function editRec(id) {
@@ -2832,8 +2864,34 @@ function snapshot() {
     monthTgt: (typeof monthTgtAll === "function" ? monthTgtAll() : {})
   };
 }
+function stripImgs(o) {
+  if (Array.isArray(o)) return o.map(stripImgs);
+  if (o && typeof o === "object") {
+    var r = {};
+    for (var k in o) {
+      if (k === "imgs" || k === "img" || k === "shotImg" || k === "thumb") { r[k] = []; continue; }
+      r[k] = stripImgs(o[k]);
+    }
+    return r;
+  }
+  if (typeof o === "string" && o.indexOf("data:image") === 0) return "";
+  return o;
+}
+var __lastBackup = 0, __backupTimer = null;
 function autoBackup() {
-  try { localStorage.setItem("clipBackupV1", JSON.stringify({ t: Date.now(), s: snapshot() })); } catch (e) { }
+  var now = Date.now();
+  if (now - __lastBackup < 30000) {
+    clearTimeout(__backupTimer);
+    __backupTimer = setTimeout(autoBackup, 30000 - (now - __lastBackup));
+    return;
+  }
+  __lastBackup = now;
+  try {
+    var s = snapshot();
+    s.plans = stripImgs(s.plans);
+    s.results = stripImgs(s.results);
+    localStorage.setItem("clipBackupV1", JSON.stringify({ t: now, s: s }));
+  } catch (e) { }
 }
 /* 任何会覆盖/清空数据的操作之前，先留一份“后悔药” */
 function undoSnapshot(tag) {
@@ -3381,13 +3439,13 @@ function compressFile(file, cb) {
   fr.onload = function (e) {
     var im = new Image();
     im.onload = function () {
-      var max = 800, w = im.width, h = im.height;
+      var max = 560, w = im.width, h = im.height;
       if (w < 14 || h < 14) { cb(null); return; }
       if (w > max || h > max) { var k = Math.min(max / w, max / h); w = Math.round(w * k); h = Math.round(h * k); }
       var c = document.createElement("canvas");
       c.width = w; c.height = h;
       c.getContext("2d").drawImage(im, 0, 0, w, h);
-      cb(c.toDataURL("image/jpeg", 0.7));
+      cb(c.toDataURL("image/jpeg", 0.55));
     };
     im.onerror = function () { cb(null); };
     im.src = e.target.result;
@@ -3572,7 +3630,7 @@ function imgCell(items, n) {
   var imgs = allImgs(items);
   if (!imgs.length) return '<span class="zero">—</span>';
   var html = '<div class="imgrow" style="margin:0;gap:3px">';
-  imgs.slice(0, n).forEach(function (s) { html += '<img class="thumb s" src="' + esc(s) + '" onclick="previewImg(this.src)" title="点这里放大看">'; });
+  imgs.slice(0, n).forEach(function (s) { html += '<img class="thumb s" loading="lazy" decoding="async" src="' + esc(s) + '" onclick="previewImg(this.src)" title="点这里放大看">'; });
   if (imgs.length > n) html += '<span class="wd" onclick="previewImg(\'' + esc(imgs[0]) + '\')" style="cursor:zoom-in">+' + (imgs.length - n) + "</span>";
   return html + "</div>";
 }
@@ -4263,6 +4321,14 @@ function fillPlanSelect() {
     return '<option value="' + p.id + '">' + esc(p.date + " " + wd(p.date) + " · " + p.name) + "</option>";
   }).join("");
 }
+/* 把 AI 接口报错翻成大白话：欠费/余额不足单独提示，数据保存不受影响 */
+function aiErrText(j, fallback) {
+  var raw = String((j && j.error) || fallback || "");
+  if (/overdue|balance|欠费|余额|403|AccountOverdue/i.test(raw)) {
+    return "AI 账户余额不足或已欠费，暂时生成不了复盘/读图。请先到火山方舟控制台充值，再回来点生成；你录入的投放数据和截图照常保存，不受影响。";
+  }
+  return raw || fallback || "AI 服务暂时不可用，稍后再试。";
+}
 function genReviewAI() {
   var btn = $("rReviewAiBtn");
   var planId = parseInt($("rPlan").value, 10);
@@ -4310,7 +4376,7 @@ function genReviewAI() {
   })
     .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
     .then(function (res) {
-      if (!res.ok || res.j.error) { alert(res.j.error || "生成失败"); return; }
+      if (!res.ok || res.j.error) { alert(aiErrText(res.j, "生成失败")); return; }
       if (res.j.review) { $("rReview").value = res.j.review; autoGrow($("rReview")); }
     })
     .catch(function (e) { alert("生成失败：" + e.message); })
@@ -4723,7 +4789,7 @@ function doStatAiExtract() {
   })
     .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
     .then(function (res) {
-      if (!res.ok || res.j.error) { statusEl.textContent = "识别失败：" + (res.j.error || "未知错误"); return; }
+      if (!res.ok || res.j.error) { statusEl.textContent = "识别失败：" + aiErrText(res.j, "未知错误"); return; }
       var d = res.j.data || {};
       statOcrParsed = d;
       renderStatOcrPreview(d);
