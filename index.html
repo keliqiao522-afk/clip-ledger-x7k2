@@ -316,7 +316,7 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
       });
   }
 
-  var hydrating = true, pending = {}, timer = null, chip = null, pulledOK = false, isFirstUpload = false;
+  var hydrating = true, pending = {}, timer = null, chip = null, pulledOK = false, isFirstUpload = false, flushing = false;
 
   function setChip(text, cls) { if (chip) { chip.textContent = text; chip.className = "cloudChip " + (cls || ""); } }
   function hm() { var d = new Date(); return ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2); }
@@ -547,35 +547,6 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
     });
   }
 
-  /* ---- 读云端某个键（同步，仅用于推送前合并） ---- */
-  function cloudGet(k) {
-    try {
-      var x = new XMLHttpRequest();
-      x.open("GET", FULL + "?select=value&key=eq." + encodeURIComponent(k) + "&apikey=" + encodeURIComponent(SB_KEY), false);
-      x.send(null);
-      if (x.status >= 200 && x.status < 300) {
-        var a = JSON.parse(x.responseText || "[]");
-        return a.length ? a[0].value : null;
-      }
-    } catch (e) { }
-    return null;
-  }
-
-  /* 一次性取全部云端键，避免保存时为每个键各发一个同步请求卡住界面 */
-  function cloudGetAll() {
-    var map = {};
-    try {
-      var x = new XMLHttpRequest();
-      x.open("GET", FULL + "?select=key,value&apikey=" + encodeURIComponent(SB_KEY), false);
-      x.send(null);
-      if (x.status >= 200 && x.status < 300) {
-        var rows = JSON.parse(x.responseText || "[]") || [];
-        rows.forEach(function (r) { if (r && r.key) map[r.key] = (r.value == null ? "" : r.value); });
-      }
-    } catch (e) { }
-    return map;
-  }
-
   /* ---- 两台设备的周表按「记录 + 格子」合并：谁新听谁的，空的地方用另一台补 ---- */
   function wkMerge(L, C) {
     var out = [], idx = {};
@@ -746,13 +717,28 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
   function flush() {
     if (aMode()) { pending = {}; savePending(); setChip("☁ A 端 · 免登录登记，自动同步给号主", "ok"); return; }
     timer = null;
+    if (flushing) return; /* 上一次推送还在进行，新改动先留在 pending，收尾时一起带走 */
+    var keys0 = [], k;
+    for (k in pending) { if (Object.prototype.hasOwnProperty.call(pending, k)) keys0.push(k); }
+    if (!keys0.length) return;
+    if (!logged() && !aMode()) { setChip("🔒 只读预览", "fail"); return; }
+    flushing = true;
+    setChip("☁ 同步中…", "doing");
+    /* 后台异步取云端快照，不阻塞界面；回来后在 doFlush 里合并再推送 */
+    fetch(FULL + "?select=key,value&apikey=" + encodeURIComponent(SB_KEY))
+      .then(function (r) { return r.ok ? r.json() : []; })
+      .then(function (rows) {
+        var cloudMap = {};
+        (rows || []).forEach(function (r) { if (r && r.key) cloudMap[r.key] = (r.value == null ? "" : r.value); });
+        doFlush(cloudMap);
+      })
+      .catch(function () { doFlush({}); });
+  }
+
+  function doFlush(cloudMap) {
     var keys = [], k, i;
     for (k in pending) { if (Object.prototype.hasOwnProperty.call(pending, k)) keys.push(k); }
-    if (!keys.length) return;
-    if (!logged() && !aMode()) { setChip("🔒 只读预览", "fail"); return; }
-    /* 一次性取云端快照，下面各表都基于这份快照合并，避免每个键各发一个同步请求卡住界面 */
-    var cloudMap = {};
-    try { cloudMap = cloudGetAll(); } catch (eM) { }
+    if (!keys.length) { flushing = false; return; }
     /* 推周表之前先跟云端合并 + 把云端旧版留档：防止这台电脑把另一台的记录整张盖掉 */
     if (pending["clipWeekTablesV1"]) {
       try {
@@ -817,8 +803,8 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
     var payload = [], sending = {};
     for (i = 0; i < keys.length; i++) { payload.push({ key: keys[i], value: pending[keys[i]] }); sending[keys[i]] = pending[keys[i]]; }
     /* 待发快照先留着，等上传成功再清；失败保留到下次补推，避免一关页面就丢 */
-    setChip("☁ 同步中…", "doing");
     postKeys(payload, 0, function (ok) {
+      flushing = false;
       if (ok) {
         for (var kd in sending) { if (Object.prototype.hasOwnProperty.call(pending, kd)) delete pending[kd]; }
         savePending();
