@@ -261,7 +261,11 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
   var AUTHK  = "clipCloudAuthV1";
   var LASTEM = "cloudLastEmail";
   var CREDK  = "clipCloudCredV1";
-  var LOCAL_ONLY = { "clipBackupV1": 1, "clipUndoV1": 1, "clipCloudAuthV1": 1, "clipCloudCredV1": 1, "clipDeviceV1": 1, "clipWkSnapV1": 1, "clipAWeekV1": 1, "clipAPushAtV1": 1, "clipHtmlTmp": 1, "clipWeekBakV1": 1 };
+  var LOCAL_ONLY = { "clipBackupV1": 1, "clipUndoV1": 1, "clipCloudAuthV1": 1, "clipCloudCredV1": 1, "clipDeviceV1": 1, "clipWkSnapV1": 1, "clipAWeekV1": 1, "clipAPushAtV1": 1, "clipHtmlTmp": 1, "clipWeekBakV1": 1,
+    /* 以下是本机界面筛选/视图偏好，只存本机，不上云、不被别处旧值覆盖 */
+    "clipPlanFrom": 1, "clipPlanTo": 1, "clipPlanWeekDay": 1, "clipPlanWeekMode2": 1,
+    "clipShootMonthSel": 1, "clipShootDateSel": 1, "clipShootDateFrom": 1, "clipShootDateTo": 1, "clipShootExpWeek": 1,
+    "clipWeekDoneSel": 1, "clipOnlyWeekV1": 1, "clipMtModeV1": 1, "clipStatLastDate": 1, "clipNoJuqingV2": 1 };
   var DEVID = "";
   try { DEVID = localStorage.getItem("clipDeviceV1") || ""; } catch (e) { DEVID = ""; }
   if (!DEVID) { DEVID = "d" + Math.random().toString(36).slice(2, 8); try { localStorage.setItem("clipDeviceV1", DEVID); } catch (e) { } }
@@ -3277,6 +3281,13 @@ function weekRange() {
 }
 var planWeekMode = localStorage.getItem("clipPlanWeekMode2") || "all";
 var planWeekDay = localStorage.getItem("clipPlanWeekDay") || today();
+/* 存的是过去某一周就别再回到旧周，复位到今天（本周） */
+try {
+  if (planWeekDay && planWeekDay < mondayOf(today())) {
+    planWeekDay = today();
+    localStorage.setItem("clipPlanWeekDay", planWeekDay);
+  }
+} catch (eW) { }
 function shiftPlanWeek(d) {
   var base = new Date(mondayOf(planWeekDay) + "T00:00:00");
   base.setDate(base.getDate() + 7 * d);
@@ -5149,6 +5160,13 @@ var weekTables = JSON.parse(localStorage.getItem(KEY_WK) || "[]");
 })();
 var KEY_WEEK_SEL = "clipWeekDoneSel";
 var weekDoneDay = localStorage.getItem(KEY_WEEK_SEL) || today();
+/* 选中的是过去某周就复位到本周 */
+try {
+  if (weekDoneDay && weekDoneDay < mondayOf(today())) {
+    weekDoneDay = today();
+    localStorage.setItem(KEY_WEEK_SEL, weekDoneDay);
+  }
+} catch (eW) { }
 var wkTimer = null;
 
 function markWeekSaved() {
@@ -6193,12 +6211,20 @@ function weekSheetLegacy(mode, fmt, wsOpt) {
 var KEY_SHOOT = "clipShootPlanV1";
 var shootPlan = JSON.parse(localStorage.getItem(KEY_SHOOT) || "{}");
 var KEY_SHOOT_SEL = "clipShootMonthSel";
-var shootMonthStr = localStorage.getItem(KEY_SHOOT_SEL) || (function () { var d = new Date(); return d.getFullYear() + "-" + pad(d.getMonth() + 1); })();
+var shootMonthStr = localStorage.getItem(KEY_SHOOT_SEL) || "";
 var KEY_SHOOT_DAY = "clipShootDateSel";
 var KEY_SHOOT_FROM = "clipShootDateFrom";
 var KEY_SHOOT_TO = "clipShootDateTo";
 var shootFrom = localStorage.getItem(KEY_SHOOT_FROM) || localStorage.getItem(KEY_SHOOT_DAY) || "";
 var shootTo = localStorage.getItem(KEY_SHOOT_TO) || shootFrom;
+/* 存的是过去的月份/周次就复位到当前，刷新不再跳回旧日期 */
+try {
+  var _mon = mondayOf(today());
+  if (shootTo && shootTo < _mon) { shootFrom = ""; shootTo = ""; localStorage.removeItem(KEY_SHOOT_FROM); localStorage.removeItem(KEY_SHOOT_TO); localStorage.removeItem(KEY_SHOOT_DAY); }
+  var _curM = today().slice(0, 7);
+  if (!shootMonthStr || shootMonthStr < _curM) { shootMonthStr = _curM; }
+} catch (eS) { }
+if (!shootMonthStr) { var _d = new Date(); shootMonthStr = _d.getFullYear() + "-" + pad(_d.getMonth() + 1); }
 var shootTimer = null;
 var SHOOT_TPL = {
   1: { place: "公司室内", detail: "测评 1 ✅ 自剪 + 口播 2 ✅ 自剪", shot: 3, edit: "2 条实拍剪辑", editN: 2 },
