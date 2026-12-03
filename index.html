@@ -3235,6 +3235,13 @@ var KEY_PLAN_FROM = "clipPlanFrom";
 var KEY_PLAN_TO = "clipPlanTo";
 var planFrom = localStorage.getItem(KEY_PLAN_FROM) || "";
 var planTo = localStorage.getItem(KEY_PLAN_TO) || "";
+/* 存的是过去某段日期就清空，回到当前周/全部，刷新不再卡旧日期 */
+try {
+  if (planTo && planTo < mondayOf(today())) {
+    planFrom = ""; planTo = "";
+    localStorage.removeItem(KEY_PLAN_FROM); localStorage.removeItem(KEY_PLAN_TO);
+  }
+} catch (eR) { }
 function setPlanRange(which, v) {
   if (!v) return;
   if (which === "from") {
@@ -6222,7 +6229,7 @@ try {
   var _mon = mondayOf(today());
   if (shootTo && shootTo < _mon) { shootFrom = ""; shootTo = ""; localStorage.removeItem(KEY_SHOOT_FROM); localStorage.removeItem(KEY_SHOOT_TO); localStorage.removeItem(KEY_SHOOT_DAY); }
   var _curM = today().slice(0, 7);
-  if (!shootMonthStr || shootMonthStr < _curM) { shootMonthStr = _curM; }
+  if (!shootMonthStr || shootMonthStr < _curM) { shootMonthStr = _curM; localStorage.setItem(KEY_SHOOT_SEL, shootMonthStr); }
 } catch (eS) { }
 if (!shootMonthStr) { var _d = new Date(); shootMonthStr = _d.getFullYear() + "-" + pad(_d.getMonth() + 1); }
 var shootTimer = null;
