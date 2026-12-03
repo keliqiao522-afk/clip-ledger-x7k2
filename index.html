@@ -323,136 +323,161 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
 
   /* ---------- 1) 打开先拉云端（匿名可读） ---------- */
   var forcePull = false;
-  try { forcePull = sessionStorage.getItem("clipCloudForcePull") === "1"; sessionStorage.removeItem("clipCloudForcePull"); } catch (e) {}
-
-  var rows = [];
-  try {
-    var xhr = new XMLHttpRequest();
-    xhr.open("GET", FULL + "?select=key,value&apikey=" + encodeURIComponent(SB_KEY), false);
-    xhr.send(null);
-    if (xhr.status >= 200 && xhr.status < 300) { rows = JSON.parse(xhr.responseText || "[]") || []; pulledOK = true; }
-  } catch (e) { pulledOK = false; }
+  try { forcePull = sessionStorage.getItem("clipCloudForcePull") === "1"; sessionStorage.removeItem("clipCloudForcePull"); if (forcePull) sessionStorage.removeItem("clipAsyncHydrated"); } catch (e) {}
 
   var cloud = {};
-  for (var i = 0; i < rows.length; i++) if (synced(rows[i].key)) cloud[rows[i].key] = (rows[i].value == null ? "" : rows[i].value);
-
-  isFirstUpload = (pulledOK && rows.length === 0);
-  var prevWkRaw = null;
-  try { prevWkRaw = localStorage.getItem("clipWeekTablesV1"); } catch (e) { prevWkRaw = null; }
-  var prevALogRaw = null;
-  try { prevALogRaw = localStorage.getItem("clipALogV1"); } catch (e) { prevALogRaw = null; }
   var mergedWk = false;
-  if (pulledOK && (forcePull || !isFirstUpload)) {
-    if (forcePull) {
-      var ks = [];
-      for (var a = 0; a < localStorage.length; a++) { var k0 = localStorage.key(a); if (synced(k0)) ks.push(k0); }
-      for (var b = 0; b < ks.length; b++) localStorage.removeItem(ks[b]);
-    } else {
-      var dels = [];
-      for (var c = 0; c < localStorage.length; c++) { var k1 = localStorage.key(c); if (synced(k1) && !(k1 in cloud) && k1 !== "clipDailyLogV1") dels.push(k1); }
-      for (var d = 0; d < dels.length; d++) localStorage.removeItem(dels[d]);
-    }
-    for (var key in cloud) {
-      if (!Object.prototype.hasOwnProperty.call(cloud, key)) continue;
-      /* 周表不整张盖：交给下面的逐条/逐格合并，谁后改听谁的 */
-      if (key === "clipWeekTablesV1" && !forcePull && prevWkRaw) continue;
-      /* A 登记同样逐条合并，整键盖会把本机还没推上去的新登记清空 */
-      if (key === "clipALogV1") continue;
-      /* 结果成片按记录合并：本机还没推上去的对标数据/截图不被云端旧版清掉 */
-      if (key === "clipResultsV1" && !forcePull) {
-        var localRes = localStorage.getItem(key) || "[]";
-        localStorage.setItem(key, mergeResultsRaw(localRes, cloud[key]));
-        continue;
+
+  function snapshotLocalSynced() {
+    var o = {};
+    try { for (var z = 0; z < localStorage.length; z++) { var kz = localStorage.key(z); if (synced(kz)) o[kz] = localStorage.getItem(kz); } } catch (e) { }
+    return JSON.stringify(o);
+  }
+
+  /* 云端回来后合并进本地；返回本地数据是否被改动（决定要不要刷新一次页面让全局状态生效） */
+  function applyCloudRows(rows) {
+    var before = snapshotLocalSynced();
+    cloud = {};
+    for (var i = 0; i < rows.length; i++) if (synced(rows[i].key)) cloud[rows[i].key] = (rows[i].value == null ? "" : rows[i].value);
+    isFirstUpload = (pulledOK && rows.length === 0);
+    var prevWkRaw = null;
+    try { prevWkRaw = localStorage.getItem("clipWeekTablesV1"); } catch (e) { prevWkRaw = null; }
+    var prevALogRaw = null;
+    try { prevALogRaw = localStorage.getItem("clipALogV1"); } catch (e) { prevALogRaw = null; }
+    mergedWk = false;
+    if (pulledOK && (forcePull || !isFirstUpload)) {
+      if (forcePull) {
+        var ks = [];
+        for (var a = 0; a < localStorage.length; a++) { var k0 = localStorage.key(a); if (synced(k0)) ks.push(k0); }
+        for (var b = 0; b < ks.length; b++) localStorage.removeItem(ks[b]);
+      } else {
+        var dels = [];
+        for (var c = 0; c < localStorage.length; c++) { var k1 = localStorage.key(c); if (synced(k1) && !(k1 in cloud) && k1 !== "clipDailyLogV1") dels.push(k1); }
+        for (var d = 0; d < dels.length; d++) localStorage.removeItem(dels[d]);
       }
-      /* 台账按记录 id 合并：本机没推上去的当天登记不被云端旧版冲掉 */
-      if (key === "clipDailyLogV1" && !forcePull) {
-        var localD = localStorage.getItem(key) || "[]";
-        localStorage.setItem(key, dailyLogMerge(localD, cloud[key]));
-        continue;
+      for (var key in cloud) {
+        if (!Object.prototype.hasOwnProperty.call(cloud, key)) continue;
+        /* 周表不整张盖：交给下面的逐条/逐格合并，谁后改听谁的 */
+        if (key === "clipWeekTablesV1" && !forcePull && prevWkRaw) continue;
+        /* A 登记同样逐条合并，整键盖会把本机还没推上去的新登记清空 */
+        if (key === "clipALogV1") continue;
+        /* 结果成片按记录合并：本机还没推上去的对标数据/截图不被云端旧版清掉 */
+        if (key === "clipResultsV1" && !forcePull) {
+          var localRes = localStorage.getItem(key) || "[]";
+          localStorage.setItem(key, mergeResultsRaw(localRes, cloud[key]));
+          continue;
+        }
+        /* 台账按记录 id 合并：本机没推上去的当天登记不被云端旧版冲掉 */
+        if (key === "clipDailyLogV1" && !forcePull) {
+          var localD = localStorage.getItem(key) || "[]";
+          localStorage.setItem(key, dailyLogMerge(localD, cloud[key]));
+          continue;
+        }
+        /* 计划列表按 id 合并：补云端有、本机没有的计划，同 id 保留本机 */
+        if (key === "clipPlansV1" && !forcePull) {
+          var localP = localStorage.getItem(key) || "[]";
+          localStorage.setItem(key, plansMergeRaw(localP, cloud[key]));
+          continue;
+        }
+        /* 拍摄计划按日期合并：补云端有、本机没有的那天 */
+        if (key === "clipShootPlanV1" && !forcePull) {
+          var localS = localStorage.getItem(key) || "{}";
+          localStorage.setItem(key, shootPlanMergeRaw(localS, cloud[key]));
+          continue;
+        }
+        localStorage.setItem(key, cloud[key]);
       }
-      /* 计划列表按 id 合并：补云端有、本机没有的计划，同 id 保留本机 */
-      if (key === "clipPlansV1" && !forcePull) {
-        var localP = localStorage.getItem(key) || "[]";
-        localStorage.setItem(key, plansMergeRaw(localP, cloud[key]));
-        continue;
-      }
-      /* 拍摄计划按日期合并：补云端有、本机没有的那天 */
-      if (key === "clipShootPlanV1" && !forcePull) {
-        var localS = localStorage.getItem(key) || "{}";
-        localStorage.setItem(key, shootPlanMergeRaw(localS, cloud[key]));
-        continue;
-      }
-      localStorage.setItem(key, cloud[key]);
-    }
-    /* 拉下来的云端数据如果缺你手填的「我 / 我·YH / A·YH」，用本机上一份补回去再推上去，免得一刷新就没了 */
-    if (!forcePull && prevWkRaw) {
-      try {
-        var prevA = JSON.parse(prevWkRaw || "[]") || [];
-        var nowB = JSON.parse(localStorage.getItem("clipWeekTablesV1") || "[]") || [];
-        var byWs = {};
-        nowB.forEach(function (w) { if (w && w.ws) byWs[w.ws] = w; });
-        prevA.forEach(function (w0) {
-          if (!w0 || !w0.ws) return;
-          var w = byWs[w0.ws];
-          if (!w) { nowB.push(w0); mergedWk = true; return; }
-          if (!w.rows) w.rows = {};
-          var r0s = w0.rows || {};
-          for (var t in r0s) {
-            if (!Object.prototype.hasOwnProperty.call(r0s, t)) continue;
-            var r0 = r0s[t] || {}, r1 = w.rows[t] || {};
-            ["me", "sub", "subL", "yh", "xc", "meY", "subY", "meX", "subX"].forEach(function (k) {
-              if ((r1[k] === null || r1[k] === undefined) && r0[k] !== null && r0[k] !== undefined) { r1[k] = r0[k]; mergedWk = true; }
-            });
-            w.rows[t] = r1;
-          }
-        });
-        /* 同一条记录被云端和本机各存了一份（id 相同、周一起不同）时，只留最近改动的那条，避免一张卡变两张 */
-        var seenId = {}, uniq = [];
-        nowB.forEach(function (w) {
-          if (!w) return;
-          var kk = String(w.id || w.ws);
-          var at = num(w.upd) || 0;
-          if (seenId[kk] === undefined) { seenId[kk] = uniq.length; uniq.push(w); }
-          else {
-            var ix = seenId[kk], old = uniq[ix];
-            if (at >= (num(old.upd) || 0)) uniq[ix] = w;
-          }
-        });
-        if (uniq.length !== nowB.length) mergedWk = true;
-        nowB = uniq;
-        /* 本机这份再跟云端那份按记录合并：改得晚的赢，空的格子用另一份补 */
+      /* 拉下来的云端数据如果缺你手填的「我 / 我·YH / A·YH」，用本机上一份补回去再推上去，免得一刷新就没了 */
+      if (!forcePull && prevWkRaw) {
         try {
-          var cloudB = JSON.parse(cloud["clipWeekTablesV1"] || "[]") || [];
-          if (cloudB.length && typeof wkMerge === "function") { nowB = wkMerge(nowB, cloudB); mergedWk = true; }
-        } catch (e03) { }
-        try {
-          var po = prevA.map(function (w) { return String(w && w.id); }).join(",");
-          var no = nowB.map(function (w) { return String(w && w.id); }).join(",");
-          if (po !== no) mergedWk = true;
+          var prevA = JSON.parse(prevWkRaw || "[]") || [];
+          var nowB = JSON.parse(localStorage.getItem("clipWeekTablesV1") || "[]") || [];
+          var byWs = {};
+          nowB.forEach(function (w) { if (w && w.ws) byWs[w.ws] = w; });
+          prevA.forEach(function (w0) {
+            if (!w0 || !w0.ws) return;
+            var w = byWs[w0.ws];
+            if (!w) { nowB.push(w0); mergedWk = true; return; }
+            if (!w.rows) w.rows = {};
+            var r0s = w0.rows || {};
+            for (var t in r0s) {
+              if (!Object.prototype.hasOwnProperty.call(r0s, t)) continue;
+              var r0 = r0s[t] || {}, r1 = w.rows[t] || {};
+              ["me", "sub", "subL", "yh", "xc", "meY", "subY", "meX", "subX"].forEach(function (k) {
+                if ((r1[k] === null || r1[k] === undefined) && r0[k] !== null && r0[k] !== undefined) { r1[k] = r0[k]; mergedWk = true; }
+              });
+              w.rows[t] = r1;
+            }
+          });
+          /* 同一条记录被云端和本机各存了一份（id 相同、周一起不同）时，只留最近改动的那条，避免一张卡变两张 */
+          var seenId = {}, uniq = [];
+          nowB.forEach(function (w) {
+            if (!w) return;
+            var kk = String(w.id || w.ws);
+            var at = num(w.upd) || 0;
+            if (seenId[kk] === undefined) { seenId[kk] = uniq.length; uniq.push(w); }
+            else {
+              var ix = seenId[kk], old = uniq[ix];
+              if (at >= (num(old.upd) || 0)) uniq[ix] = w;
+            }
+          });
+          if (uniq.length !== nowB.length) mergedWk = true;
+          nowB = uniq;
+          /* 本机这份再跟云端那份按记录合并：改得晚的赢，空的格子用另一份补 */
+          try {
+            var cloudB = JSON.parse(cloud["clipWeekTablesV1"] || "[]") || [];
+            if (cloudB.length && typeof wkMerge === "function") { nowB = wkMerge(nowB, cloudB); mergedWk = true; }
+          } catch (e03) { }
+          try {
+            var po = prevA.map(function (w) { return String(w && w.id); }).join(",");
+            var no = nowB.map(function (w) { return String(w && w.id); }).join(",");
+            if (po !== no) mergedWk = true;
+          } catch (e) { }
+          if (mergedWk) localStorage.setItem("clipWeekTablesV1", JSON.stringify(nowB));
+          if (mergedWk) { try { setTimeout(function () { try { renderSheetList(); refreshProg(); } catch (e) { } }, 0); } catch (e) { } }
         } catch (e) { }
-        if (mergedWk) localStorage.setItem("clipWeekTablesV1", JSON.stringify(nowB));
-        if (mergedWk) { try { setTimeout(function () { try { renderSheetList(); refreshProg(); } catch (e) { } }, 0); } catch (e) { } }
+      }
+      /* A 登记：本机上一份跟云端逐条合并，保留本机还没推上去的新登记，别整键盖掉 */
+      try {
+        var prevA2 = null; try { prevA2 = JSON.parse(prevALogRaw || "null") || {}; } catch (eA) { prevA2 = {}; }
+        var cloudA = null; try { cloudA = JSON.parse(cloud["clipALogV1"] || "null") || {}; } catch (eB) { cloudA = {}; }
+        var mgA = aLogMerge(prevA2, cloudA);
+        localStorage.setItem("clipALogV1", JSON.stringify(mgA));
       } catch (e) { }
     }
-    /* A 登记：本机上一份跟云端逐条合并，保留本机还没推上去的新登记，别整键盖掉 */
+    hydrating = false;
+    if (mergedWk) { try { queue("clipWeekTablesV1", localStorage.getItem("clipWeekTablesV1")); } catch (e) { } }
     try {
-      var prevA = null; try { prevA = JSON.parse(prevALogRaw || "null") || {}; } catch (eA) { prevA = {}; }
-      var cloudA = null; try { cloudA = JSON.parse(cloud["clipALogV1"] || "null") || {}; } catch (eB) { cloudA = {}; }
-      var mgA = aLogMerge(prevA, cloudA);
-      localStorage.setItem("clipALogV1", JSON.stringify(mgA));
+      var curA = localStorage.getItem("clipALogV1");
+      var isAMode = /(?:^|[?&])a=1(?:&|$)/.test(location.search || "");
+      if (curA && !isAMode && curA !== (cloud["clipALogV1"] || "")) queue("clipALogV1", curA);
     } catch (e) { }
+    try {
+      var curR = localStorage.getItem("clipResultsV1");
+      if (curR && curR !== (cloud["clipResultsV1"] || "")) queue("clipResultsV1", curR);
+    } catch (e) { }
+    return before !== snapshotLocalSynced();
   }
-  hydrating = false;
-  if (mergedWk) { try { queue("clipWeekTablesV1", localStorage.getItem("clipWeekTablesV1")); } catch (e) { } }
-  try {
-    var curA = localStorage.getItem("clipALogV1");
-    var isAMode = /(?:^|[?&])a=1(?:&|$)/.test(location.search || "");
-    if (curA && !isAMode && curA !== (cloud["clipALogV1"] || "")) queue("clipALogV1", curA);
-  } catch (e) { }
-  try {
-    var curR = localStorage.getItem("clipResultsV1");
-    if (curR && curR !== (cloud["clipResultsV1"] || "")) queue("clipResultsV1", curR);
-  } catch (e) { }
+
+  /* 后台异步拉云端：先用本机缓存出页面，不阻塞首屏；回来合并，确实有差异再刷新一次 */
+  fetch(FULL + "?select=key,value&apikey=" + encodeURIComponent(SB_KEY))
+    .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    .then(function (rows) {
+      pulledOK = true;
+      var changed = false;
+      try { changed = applyCloudRows(rows || []); } catch (e) { changed = false; }
+      hydrating = false;
+      if (pulledOK && isFirstUpload && logged()) { try { uploadLocalAll(); } catch (e) { } }
+      try {
+        if (changed && !sessionStorage.getItem("clipAsyncHydrated")) {
+          sessionStorage.setItem("clipAsyncHydrated", "1");
+          location.reload();
+          return;
+        }
+      } catch (e) { }
+      if (chip) { try { setChip(logged() ? "☁ 已同步 " + hm() : "🔒 只读预览", logged() ? "ok" : ""); } catch (e2) { } }
+    })
+    .catch(function () { pulledOK = false; hydrating = false; });
 
   /* ---------- 2) 写入自动推云端（必须登录） ---------- */
   var origSet = Storage.prototype.setItem;
@@ -1002,7 +1027,7 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
   }
 
   function pullAndReload() {
-    try { sessionStorage.setItem("clipCloudForcePull", "1"); } catch (e) {}
+    try { sessionStorage.setItem("clipCloudForcePull", "1"); sessionStorage.removeItem("clipAsyncHydrated"); } catch (e) {}
     location.reload();
   }
 
