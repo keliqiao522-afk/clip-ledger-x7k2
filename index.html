@@ -6076,6 +6076,7 @@ function exportWeekImage(mode, idx) {
 function exportWeekCsv(mode, idx) {
   syncWeekInputs();
   saveWeekTables(true);
+  if (mode === "done") { exportWeekDone("csv"); return; }
   var list = [];
   if (mode === "done") {
     var ws = mondayOf(weekDoneDay), we = weekEndOf(ws);
@@ -9050,8 +9051,110 @@ function expCard(mode, fmt, i, V) {
   if (!rec) return;
   exportWeekSheet(mode, fmt, rec.ws, V, rec.id);
 }
+/* 周完成量导出：只分 挂链/不挂链、YH/XC、总数（不再出下属剪列） */
+function exportWeekDone(fmt, wsOpt) {
+  var ws = wsOpt || mondayOf(weekDoneDay || today()), we = weekEndOf(ws);
+  var d = rangeSumData(ws, we);
+  var rec = findWeekTable(ws) || {};
+  var period = mds(ws) + " ~ " + mds(we) + " · " + weekLabel(ws);
+  var nameTxt = (rec.name || d.name || "—");
+  var goalTxt = (rec.goal || d.goal || "—");
+  var title = "周完成量_" + ws;
+  var vals = [
+    { k: "l", w: 135, t: "挂链（条）" }, { k: "n", w: 135, t: "不挂链（条）" },
+    { k: "yh", w: 120, t: "YH（条）" }, { k: "xc", w: 120, t: "XC（条）" },
+    { k: "all", w: 130, t: "总数（条）" }
+  ];
+  if (fmt === "csv") {
+    var out = [["周期/周次", "主推品", "周主目标", "内容形式"].concat(vals.map(function (v) { return v.t; }))];
+    TYPES.forEach(function (t) {
+      var o = d.rows[t];
+      out.push([period, nameTxt, goalTxt, t].concat(vals.map(function (v) { return o[v.k]; })));
+    });
+    out.push([period, nameTxt, goalTxt, "合计（本周）"].concat(vals.map(function (v) { return d.tot[v.k]; })));
+    csvDownload(out, title + "_" + today() + ".csv");
+    return;
+  }
+  var FONT = "'Microsoft YaHei','PingFang SC','Hiragino Sans GB',sans-serif";
+  var cols = [{ w: 300, t: "周期 / 周次" }, { w: 220, t: "主推品" }, { w: 240, t: "周主目标" }, { w: 170, t: "内容形式" }].concat(vals);
+  var W = 0; cols.forEach(function (c) { W += c.w; });
+  var nRows = TYPES.length, HDR = 88, RH = 74, TOTR = 80, H = HDR + RH * nRows + TOTR, S = 2;
+  var cv = document.createElement("canvas");
+  cv.width = W * S; cv.height = H * S;
+  var ctx = cv.getContext("2d");
+  ctx.scale(S, S);
+  ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
+  ctx.textBaseline = "middle"; ctx.textAlign = "center";
+  var mc = document.createElement("canvas").getContext("2d");
+  function wrapText(text, size, bold, maxW) {
+    mc.font = (bold ? "bold " : "") + size + "px " + FONT;
+    var outt = [], cur = "", str = String(text == null ? "" : text);
+    for (var i = 0; i < str.length; i++) {
+      var t = cur + str.charAt(i);
+      if (mc.measureText(t).width > maxW && cur) { outt.push(cur); cur = str.charAt(i); } else cur = t;
+    }
+    outt.push(cur); return outt;
+  }
+  function cell(text, w, x, y, h, size, bold, color, maxLines) {
+    ctx.font = (bold ? "bold " : "") + size + "px " + FONT;
+    ctx.fillStyle = color;
+    var lines = wrapText(text, size, bold, w - 16);
+    if (maxLines && lines.length > maxLines) { lines = lines.slice(0, maxLines); lines[maxLines - 1] = lines[maxLines - 1].slice(0, -1) + "…"; }
+    var lh = size * 1.32, start = y + h / 2 - (lines.length - 1) * lh / 2;
+    lines.forEach(function (ln, i) { ctx.fillText(ln, x + w / 2, start + i * lh); });
+  }
+  ctx.fillStyle = "#0f1720"; ctx.fillRect(0, 0, W, HDR);
+  var hx = 0;
+  cols.forEach(function (c) {
+    ctx.font = "bold 21px " + FONT; ctx.fillStyle = "#ffffff";
+    var lines = wrapText(c.t, 21, true, c.w - 10);
+    var lh = 27, start = HDR / 2 - (lines.length - 1) * lh / 2;
+    lines.forEach(function (ln, i) { ctx.fillText(ln, hx + c.w / 2, start + i * lh); });
+    hx += c.w;
+  });
+  var lead = cols.length - vals.length;
+  var leadW = 0; for (var lq = 0; lq < lead; lq++) leadW += cols[lq].w;
+  var c0 = cols[0].w, c1 = cols[1].w, c2 = cols[2].w, c3 = cols[3].w;
+  var tX = leadW - c3;
+  var bodyH = RH * nRows, y = HDR;
+  ctx.strokeStyle = "#222"; ctx.lineWidth = 1;
+  TYPES.forEach(function (t) {
+    var o = d.rows[t];
+    ctx.fillStyle = "#f3f4f6"; ctx.fillRect(tX, y, c3, RH);
+    cell(t, c3, tX, y, RH, 22, false, "#111827", 1);
+    var nx = tX + c3;
+    vals.forEach(function (v, ci) {
+      ctx.font = "bold 22px " + FONT; ctx.fillStyle = "#111827";
+      ctx.fillText(String(o[v.k]), nx + cols[lead + ci].w / 2, y + RH / 2);
+      nx += cols[lead + ci].w;
+    });
+    ctx.beginPath(); ctx.moveTo(tX, y); ctx.lineTo(W, y); ctx.stroke();
+    y += RH;
+  });
+  ctx.beginPath(); ctx.moveTo(tX, y); ctx.lineTo(W, y); ctx.stroke();
+  cell(period, c0, 0, HDR, bodyH, 17, false, "#111827", 8);
+  cell(nameTxt, c1, c0, HDR, bodyH, 20, false, "#111827", 8);
+  cell(goalTxt, c2, c0 + c1, HDR, bodyH, 20, false, "#111827", 8);
+  var bx = 0;
+  cols.forEach(function (c) { ctx.beginPath(); ctx.moveTo(bx, 0); ctx.lineTo(bx, H); ctx.stroke(); bx += c.w; });
+  ctx.fillStyle = "#374151"; ctx.fillRect(0, y, W, TOTR);
+  ctx.fillStyle = "#ffffff"; ctx.font = "bold 24px " + FONT;
+  ctx.fillText("合计（本周）", tX / 2, y + TOTR / 2);
+  cell(TYPES.length + " 类内容形式", c3, tX, y, TOTR, 22, true, "#ffffff", 1);
+  var nx2 = tX + c3;
+  vals.forEach(function (v, ci) {
+    ctx.fillText(String(d.tot[v.k]), nx2 + cols[lead + ci].w / 2, y + TOTR / 2);
+    nx2 += cols[lead + ci].w;
+  });
+  ctx.strokeStyle = "#0f1720"; ctx.lineWidth = 2;
+  ctx.strokeRect(1, 1, W - 2, H - 2);
+  var a2 = document.createElement("a");
+  a2.href = cv.toDataURL("image/png");
+  a2.download = title + "_" + today() + ".png";
+  document.body.appendChild(a2); a2.click(); document.body.removeChild(a2);
+}
 function exportWeekSheet(mode, fmt, wsOpt, variant, idOpt) {
-  if (mode === "done") return weekSheetLegacy(mode, fmt, wsOpt);
+  if (mode === "done") return exportWeekDone(fmt, wsOpt);
   var p = weekPlanPayload(wsOpt || mondayOf(today()), idOpt);
   var V = variant || "full";
   /* A：总量＋项目（不出我/A剪辑）；B：我按项目拆，剩下的就是 A剪辑要剪的；full：全出 */
