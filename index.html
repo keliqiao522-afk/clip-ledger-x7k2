@@ -443,16 +443,12 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
           nowB = uniqWs;
           /* 本机这份再跟云端那份按记录合并：改得晚的赢，空的格子用另一份补 */
           try {
-            var _snap = function (a) { return a.map(function (w) { var s = 0; Object.keys(w.rows || {}).forEach(function (t) { s += +w.rows[t].sub || 0; }); return String(w.id).slice(-4) + "@" + w.ws + "/sub" + s; }); };
-            try { sessionStorage.setItem("__dbgS1", JSON.stringify(_snap(nowB))); } catch (eD0) { }
             var _raw = cloud["clipWeekTablesV1"];
             var cloudB = [];
             if (typeof _raw === "string" && _raw) cloudB = JSON.parse(_raw.replace(/^\uFEFF/, "")) || [];
             else if (Array.isArray(_raw)) cloudB = _raw;
             if (cloudB.length && typeof wkMerge === "function") { nowB = wkMerge(nowB, cloudB); mergedWk = true; }
-            try { sessionStorage.setItem("__dbgS2", JSON.stringify(_snap(nowB))); } catch (eD1) { }
-            try { sessionStorage.setItem("__dbgWk", JSON.stringify({ cloudN: cloudB.length, localN: nowB.length, ids: nowB.map(function (w) { return String(w.id).slice(-4) + "@" + w.ws; }) })); } catch (eD) { }
-          } catch (e03) { try { sessionStorage.setItem("__dbgWk", JSON.stringify({ err: String(e03) })); } catch (eD2) { } }
+          } catch (e03) { }
           try {
             var po = prevA.map(function (w) { return String(w && w.id); }).join(",");
             var no = nowB.map(function (w) { return String(w && w.id); }).join(",");
@@ -616,7 +612,6 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
       });
       /* 按记录 id 对齐云端：本机若是缺拆分字段的旧副本，用云端修正周次并补齐我剪/下属剪/YH·XC 拆分 */
       var cloudRec = cById[String(r.id)] || null;
-      var _dbg = { rid: String(r.id), rws: r.ws, cloudId: cloudRec ? String(cloudRec.id) : null, cloudWs: cloudRec ? cloudRec.ws : null, stale: wasStale };
       if (cloudRec) {
         if ((!m.ws || wasStale) && cloudRec.ws) m.ws = cloudRec.ws;
         Object.keys(cloudRec.rows || {}).forEach(function (t) {
@@ -628,7 +623,6 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
           });
         });
       }
-      try { var _d = JSON.parse(sessionStorage.getItem("__dbgWk2") || "[]"); _d.push(_dbg); sessionStorage.setItem("__dbgWk2", JSON.stringify(_d)); } catch (eD) { }
       out[idx[k]] = m;
     });
     /* 同周次：同一记录（id 相同）的重复副本只留最新；id 不同是周次错标，都保留 */
@@ -642,7 +636,6 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
     });
     return res;
   }
-  window.__wkMerge = wkMerge;
 
   /* A 登记逐条合并：按 id 对齐，改得晚（at 时间戳）的赢；del / notes 取并集；顺手把写错的 ws 归到本周一 */
   function aLogMerge(L, C) {
