@@ -5632,22 +5632,26 @@ function saveWeekCard(i) {
   if ($("sheetList")) setTimeout(function () { }, 0);
   try { toast("已保存这一周"); } catch (e) { }
 }
-/* 把上一周的目标照搬填到这一周（不带款号明细，不改我剪/下属剪拆分） */
+/* 把上一周的目标照搬填到这一周（不带款号明细/风格；条数与我/A、YH/XC 拆分一并照搬） */
 function copyLastWeekTarget(i) {
   var cur = weekTables[i]; if (!cur) return;
   var mon = mondayOf(cur.ws);
   var d = new Date(mon + "T00:00:00"); d.setDate(d.getDate() - 7);
   var prev = findWeekTable(ymd(d));
   if (!prev) { alert("上周（" + ymd(d) + " 那一周）还没有周计划表，没有可套用的目标。"); return; }
-  if (!confirm("把上周（" + mds(prev.ws) + " ~ " + mds(weekEndOf(prev.ws)) + "）的目标填到这一周？\n\n只带：一周总量、发布账号、周度目标、各类型挂链/不挂链、挂链 YH/XC；\n不带款号明细，也不改这一周已有的我剪/下属剪拆分。")) return;
+  if (!confirm("把上周（" + mds(prev.ws) + " ~ " + mds(weekEndOf(prev.ws)) + "）的目标填到这一周？\n\n一起带：一周总量、发布账号、周度目标、各类型挂链/不挂链，以及我剪/下属剪、我·YH/A·YH、挂链拆分；\n不带款号明细和风格。")) return;
   cur.account = prev.account || "";
   cur.goal = prev.goal || "";
   cur.wtot = (prev.wtot === undefined || prev.wtot === null || prev.wtot === "") ? 0 : prev.wtot;
   if (prev.ltY !== undefined) cur.ltY = prev.ltY;
   if (prev.ltX !== undefined) cur.ltX = prev.ltX;
+  var NULLABLE = ["me", "meY", "sub", "subL", "subY"];
   TYPES.forEach(function (t) {
     var pr = prev.rows && prev.rows[t], cr = rowOf(cur, t);
-    if (pr) { cr.l = num(pr.l); cr.n = num(pr.n); }
+    if (!pr) return;
+    cr.l = num(pr.l); cr.n = num(pr.n);
+    cr.l1 = (pr.l1 === undefined || pr.l1 === null || pr.l1 === "") ? null : num(pr.l1);
+    NULLABLE.forEach(function (k) { cr[k] = (pr[k] === undefined || pr[k] === null || pr[k] === "") ? null : num(pr[k]); });
   });
   saveWeekTables(true);
   renderSheetList();
