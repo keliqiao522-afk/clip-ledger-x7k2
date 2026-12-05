@@ -630,6 +630,7 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
     });
     return res;
   }
+  window.__wkMerge = wkMerge;
 
   /* A 登记逐条合并：按 id 对齐，改得晚（at 时间戳）的赢；del / notes 取并集；顺手把写错的 ws 归到本周一 */
   function aLogMerge(L, C) {
