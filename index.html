@@ -582,11 +582,12 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
       if (idx[k] === undefined) { idx[k] = out.length; out.push(r); return; }
       var c = out[idx[k]];
       var lu = num(r.upd) || 0, cu = num(c.upd) || 0;
-      /* 先按本机原始记录判断是不是缺拆分字段的旧副本（回填之后再判断会失效） */
+      /* 先按本机原始记录判断是不是缺拆分字段的旧副本（回填/补全之后再判断会失效；null/0/空都算没填） */
+      function _hasRec(v) { return v !== null && v !== undefined && v !== "" && +v !== 0; }
       var wasStale = true;
       Object.keys(r.rows || {}).forEach(function (t0) {
         var rw0 = r.rows[t0];
-        if (rw0 && (rw0.me !== undefined || rw0.sub !== undefined || rw0.subY !== undefined || rw0.meY !== undefined)) wasStale = false;
+        if (rw0 && (_hasRec(rw0.me) || _hasRec(rw0.sub) || _hasRec(rw0.subY) || _hasRec(rw0.meY) || _hasRec(rw0.subX) || _hasRec(rw0.meX))) wasStale = false;
       });
       var newer = lu >= cu ? r : c, older = lu >= cu ? c : r;
       var m = JSON.parse(JSON.stringify(newer));
