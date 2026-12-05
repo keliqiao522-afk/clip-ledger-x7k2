@@ -5632,6 +5632,28 @@ function saveWeekCard(i) {
   if ($("sheetList")) setTimeout(function () { }, 0);
   try { toast("已保存这一周"); } catch (e) { }
 }
+/* 把上一周的目标照搬填到这一周（不带款号明细，不改我剪/下属剪拆分） */
+function copyLastWeekTarget(i) {
+  var cur = weekTables[i]; if (!cur) return;
+  var d = new Date(cur.ws + "T00:00:00"); d.setDate(d.getDate() - 7);
+  var prev = findWeekTable(ymd(d));
+  if (!prev) { alert("上周（" + ymd(d) + " 那一周）还没有周计划表，没有可套用的目标。"); return; }
+  if (!confirm("把上周（" + mds(prev.ws) + " ~ " + mds(weekEndOf(prev.ws)) + "）的目标填到这一周？\n\n只带：一周总量、发布账号、周度目标、各类型挂链/不挂链、挂链 YH/XC；\n不带款号明细，也不改这一周已有的我剪/下属剪拆分。")) return;
+  cur.account = prev.account || "";
+  cur.goal = prev.goal || "";
+  cur.wtot = (prev.wtot === undefined || prev.wtot === null || prev.wtot === "") ? 0 : prev.wtot;
+  if (prev.ltY !== undefined) cur.ltY = prev.ltY;
+  if (prev.ltX !== undefined) cur.ltX = prev.ltX;
+  TYPES.forEach(function (t) {
+    var pr = prev.rows && prev.rows[t], cr = rowOf(cur, t);
+    if (pr) { cr.l = num(pr.l); cr.n = num(pr.n); }
+  });
+  saveWeekTables(true);
+  renderSheetList();
+  try { renderWeekDone(); } catch (e) { }
+  try { refreshProg(); } catch (e2) { }
+  try { toast("已套用上周目标，核对后点「保存这一周」"); } catch (e3) { }
+}
 /* 用「月度目标」自动填这一周的周目标 */
 function jumpMonthTgt() {
   switchTab("prog");
@@ -8241,6 +8263,7 @@ function renderSheetList() {
       + '<button class="mini" onclick="expCard(\'plan\',\'img\',' + i + ',\'full\')" title="含挂链/不挂链/我/A剪辑/YH/XC 全部">导出C·完整</button>'
       + '<button class="mini" onclick="expCard(\'plan\',\'csv\',' + i + ',\'A\')" title="同 A 模板的表格文件">CSV</button>'
       + '<button class="mini" onclick="jumpMonthTgt()" title="周目标从月度目标来，去改月度目标">月度目标</button>'
+      + '<button class="mini blue" onclick="copyLastWeekTarget(' + i + ')" title="把上一周的目标（总量/账号/周度目标/各类型挂链·不挂链/挂链YH·XC）填到这一周，不带款号明细">📋 套用上周目标</button>'
       + '<button class="mini savebig" onclick="saveWeekCard(' + i + ')">保存这一周</button>'
       + '<button class="mini" onclick="restoreWeekBak()" title="万一数据被覆盖，回到上一份本机备份">恢复上一份</button>'
       + '<span id="sv' + i + '" style="margin-left:10px;font-size:13px;color:#059669;font-weight:600"></span>'
