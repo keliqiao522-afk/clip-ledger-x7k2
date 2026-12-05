@@ -396,11 +396,11 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
         try {
           var prevA = JSON.parse(prevWkRaw || "[]") || [];
           var nowB = JSON.parse(localStorage.getItem("clipWeekTablesV1") || "[]") || [];
-          var byWs = {};
-          nowB.forEach(function (w) { if (w && w.ws) byWs[w.ws] = w; });
+          var byId = {}, byWs = {};
+          nowB.forEach(function (w) { if (!w) return; if (w.id) byId[String(w.id)] = w; if (w.ws) byWs[w.ws] = w; });
           prevA.forEach(function (w0) {
-            if (!w0 || !w0.ws) return;
-            var w = byWs[w0.ws];
+            if (!w0) return;
+            var w = (w0.id && byId[String(w0.id)]) || byWs[w0.ws];
             if (!w) { nowB.push(w0); mergedWk = true; return; }
             if (!w.rows) w.rows = {};
             var r0s = w0.rows || {};
@@ -443,11 +443,14 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
           nowB = uniqWs;
           /* 本机这份再跟云端那份按记录合并：改得晚的赢，空的格子用另一份补 */
           try {
+            var _snap = function (a) { return a.map(function (w) { var s = 0; Object.keys(w.rows || {}).forEach(function (t) { s += +w.rows[t].sub || 0; }); return String(w.id).slice(-4) + "@" + w.ws + "/sub" + s; }); };
+            try { sessionStorage.setItem("__dbgS1", JSON.stringify(_snap(nowB))); } catch (eD0) { }
             var _raw = cloud["clipWeekTablesV1"];
             var cloudB = [];
             if (typeof _raw === "string" && _raw) cloudB = JSON.parse(_raw.replace(/^\uFEFF/, "")) || [];
             else if (Array.isArray(_raw)) cloudB = _raw;
             if (cloudB.length && typeof wkMerge === "function") { nowB = wkMerge(nowB, cloudB); mergedWk = true; }
+            try { sessionStorage.setItem("__dbgS2", JSON.stringify(_snap(nowB))); } catch (eD1) { }
             try { sessionStorage.setItem("__dbgWk", JSON.stringify({ cloudN: cloudB.length, localN: nowB.length, ids: nowB.map(function (w) { return String(w.id).slice(-4) + "@" + w.ws; }) })); } catch (eD) { }
           } catch (e03) { try { sessionStorage.setItem("__dbgWk", JSON.stringify({ err: String(e03) })); } catch (eD2) { } }
           try {
