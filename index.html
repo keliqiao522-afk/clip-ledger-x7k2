@@ -8589,8 +8589,26 @@ function aPushCloud() {
   } catch (e) { }
 }
 /* 把 A 端登记自动并进「剪辑登记」：按「日期 + 项目」拆开，账号写 YH / XC，谁剪=剪辑 */
+/* 台账里 A 日志合并进来的派生记录，按「日期+项目」去重：同组只留一条，丢掉重复副本 */
+function dedupAData() {
+  var seen = {}, kept = [], dropped = 0;
+  data.forEach(function (r) {
+    if (r && r.aDate !== undefined && r.aDate !== null) {
+      var k = r.aDate + "#" + String(r.aProj || "").toUpperCase();
+      if (seen[k]) { dropped++; return; }
+      seen[k] = 1;
+    }
+    kept.push(r);
+  });
+  if (dropped) {
+    data = kept;
+    try { localStorage.setItem(KEY_DATA, JSON.stringify(data)); } catch (e2) { }
+  }
+  return dropped;
+}
 function aMergeIntoData() {
   if (aMode()) return false;
+  dedupAData();
   var o = null;
   try { o = JSON.parse(localStorage.getItem("clipALogV1") || "null"); } catch (e) { o = null; }
   if (!o || !o.items) return false;
@@ -9219,7 +9237,7 @@ window.addEventListener("load", function () {
   setTimeout(function () { try { renderA(); } catch (e) { } }, 900);
 });
 </script>
-<script>window.addEventListener('load',function(){try{if(!aMode()){setTimeout(aPullCloud,2500);setInterval(aPullCloud,60000);setTimeout(function(){try{aMergeIntoData();}catch(e4){}},1200);}else{setTimeout(function(){try{var o=aStore();if(o.items&&o.items.length)aPushCloud();}catch(e3){}},1500);}}catch(e){}});</script>
+<script>window.addEventListener('load',function(){try{if(!aMode()){setTimeout(aPullCloud,2500);setInterval(aPullCloud,60000);setTimeout(function(){try{dedupAData();aMergeIntoData();}catch(e4){}},1200);}else{setTimeout(function(){try{var o=aStore();if(o.items&&o.items.length)aPushCloud();}catch(e3){}},1500);}}catch(e){}});</script>
 </body>
 </html>
 
