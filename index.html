@@ -566,6 +566,8 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
   /* ---- 两台设备的周表按「记录 + 格子」合并：谁新听谁的，空的地方用另一台补 ---- */
   function wkMerge(L, C) {
     var out = [], idx = {};
+    var cById = {};
+    (C || []).forEach(function (r) { if (r && r.id) cById[String(r.id)] = r; });
     function keyOf(r) { return String((r && (r.id || r.ws)) || ""); }
     (C || []).forEach(function (r) { if (!r) return; idx[keyOf(r)] = out.length; out.push(r); });
     (L || []).forEach(function (r) {
@@ -589,6 +591,23 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
       ["goal", "wtot", "fund", "model", "assist", "name", "account", "ltY", "ltX"].forEach(function (kk) {
         if ((m[kk] === undefined || m[kk] === null || m[kk] === "") && older[kk] !== undefined && older[kk] !== null && older[kk] !== "") m[kk] = older[kk];
       });
+      /* 按记录 id 对齐云端：本机若是缺拆分字段的旧副本，用云端修正周次并补齐我剪/下属剪/YH·XC 拆分 */
+      var cloudRec = cById[String(r.id)] || null;
+      if (cloudRec) {
+        var stale = true;
+        Object.keys(m.rows || {}).forEach(function (t) {
+          var rw = m.rows[t];
+          if (rw && (rw.me !== undefined || rw.sub !== undefined || rw.subY !== undefined || rw.meY !== undefined)) stale = false;
+        });
+        if ((!m.ws || stale) && cloudRec.ws) m.ws = cloudRec.ws;
+        (cloudRec.rows || {}).forEach(function (cr, t) {
+          if (!m.rows[t]) { m.rows[t] = JSON.parse(JSON.stringify(cr)); return; }
+          var mr2 = m.rows[t];
+          ["me", "sub", "subL", "yh", "xc", "meY", "subY", "meX", "subX"].forEach(function (kk) {
+            if ((mr2[kk] === undefined || mr2[kk] === null || mr2[kk] === "") && cr[kk] !== undefined && cr[kk] !== null && cr[kk] !== "") mr2[kk] = cr[kk];
+          });
+        });
+      }
       out[idx[k]] = m;
     });
     /* 同周次只留最新 id 的那条，防止重复副本让卡片和 A 工作台读到不同数据 */
