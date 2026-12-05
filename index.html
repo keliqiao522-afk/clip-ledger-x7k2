@@ -5635,7 +5635,8 @@ function saveWeekCard(i) {
 /* 把上一周的目标照搬填到这一周（不带款号明细，不改我剪/下属剪拆分） */
 function copyLastWeekTarget(i) {
   var cur = weekTables[i]; if (!cur) return;
-  var d = new Date(cur.ws + "T00:00:00"); d.setDate(d.getDate() - 7);
+  var mon = mondayOf(cur.ws);
+  var d = new Date(mon + "T00:00:00"); d.setDate(d.getDate() - 7);
   var prev = findWeekTable(ymd(d));
   if (!prev) { alert("上周（" + ymd(d) + " 那一周）还没有周计划表，没有可套用的目标。"); return; }
   if (!confirm("把上周（" + mds(prev.ws) + " ~ " + mds(weekEndOf(prev.ws)) + "）的目标填到这一周？\n\n只带：一周总量、发布账号、周度目标、各类型挂链/不挂链、挂链 YH/XC；\n不带款号明细，也不改这一周已有的我剪/下属剪拆分。")) return;
