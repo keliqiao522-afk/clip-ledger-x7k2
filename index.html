@@ -427,6 +427,18 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
           });
           if (uniq.length !== nowB.length) mergedWk = true;
           nowB = uniq;
+          /* 同一周次只留 id 最大（最新）那条，避免卡片和 A 工作台读到不同副本 */
+          var byWs2 = {}, uniqWs = [];
+          nowB.forEach(function (w) {
+            if (!w || !w.ws) { uniqWs.push(w); return; }
+            if (byWs2[w.ws] === undefined) { byWs2[w.ws] = uniqWs.length; uniqWs.push(w); }
+            else {
+              var ix2 = byWs2[w.ws], old2 = uniqWs[ix2];
+              if ((w.id || 0) > (old2.id || 0)) uniqWs[ix2] = w;
+            }
+          });
+          if (uniqWs.length !== nowB.length) mergedWk = true;
+          nowB = uniqWs;
           /* 本机这份再跟云端那份按记录合并：改得晚的赢，空的格子用另一份补 */
           try {
             var cloudB = JSON.parse(cloud["clipWeekTablesV1"] || "[]") || [];
