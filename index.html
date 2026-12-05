@@ -579,7 +579,15 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
       });
       out[idx[k]] = m;
     });
-    return out;
+    /* 同周次只留最新 id 的那条，防止重复副本让卡片和 A 工作台读到不同数据 */
+    var seenWs = [], res = [];
+    out.forEach(function (r) {
+      if (!r || !r.ws) { res.push(r); return; }
+      var ix = seenWs.indexOf(r.ws);
+      if (ix < 0) { seenWs.push(r.ws); res.push(r); }
+      else if ((r.id || 0) > (res[ix].id || 0)) res[ix] = r;
+    });
+    return res;
   }
 
   /* A 登记逐条合并：按 id 对齐，改得晚（at 时间戳）的赢；del / notes 取并集；顺手把写错的 ws 归到本周一 */
@@ -5126,6 +5134,19 @@ $("resBody").innerHTML = list.map(function (r) {
 /* ================= 周计划表 / 本周完成量 ================= */
 var KEY_WK = "clipWeekTablesV1";
 var weekTables = JSON.parse(localStorage.getItem(KEY_WK) || "[]");
+/* 同一周若因重复新建留下多条记录，只保留 id 最大（最新）的那条，避免卡片和 A 工作台读到不同副本 */
+function dedupWeekTables() {
+  var by = {}, out = [];
+  weekTables.forEach(function (r) {
+    if (!r || !r.ws) { out.push(r); return; }
+    if (!by[r.ws]) { by[r.ws] = r; out.push(r); }
+    else if ((r.id || 0) > (by[r.ws].id || 0)) by[r.ws] = r;
+  });
+  weekTables = out;
+  return weekTables;
+}
+dedupWeekTables();
+try { localStorage.setItem(KEY_WK, JSON.stringify(weekTables)); } catch (eD) { }
 /* 老数据补全：每个产出形式都要有 l/n 两个数字，缺了就补 0，否则输入框看似能填、实际存不进去 */
 (function () {
   function pickKey(k) {
