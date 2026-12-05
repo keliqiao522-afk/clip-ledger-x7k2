@@ -443,9 +443,13 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
           nowB = uniqWs;
           /* 本机这份再跟云端那份按记录合并：改得晚的赢，空的格子用另一份补 */
           try {
-            var cloudB = JSON.parse(cloud["clipWeekTablesV1"] || "[]") || [];
+            var _raw = cloud["clipWeekTablesV1"];
+            var cloudB = [];
+            if (typeof _raw === "string" && _raw) cloudB = JSON.parse(_raw.replace(/^\uFEFF/, "")) || [];
+            else if (Array.isArray(_raw)) cloudB = _raw;
             if (cloudB.length && typeof wkMerge === "function") { nowB = wkMerge(nowB, cloudB); mergedWk = true; }
-          } catch (e03) { }
+            try { sessionStorage.setItem("__dbgWk", JSON.stringify({ cloudN: cloudB.length, localN: nowB.length, ids: nowB.map(function (w) { return String(w.id).slice(-4) + "@" + w.ws; }) })); } catch (eD) { }
+          } catch (e03) { try { sessionStorage.setItem("__dbgWk", JSON.stringify({ err: String(e03) })); } catch (eD2) { } }
           try {
             var po = prevA.map(function (w) { return String(w && w.id); }).join(",");
             var no = nowB.map(function (w) { return String(w && w.id); }).join(",");
