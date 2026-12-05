@@ -459,6 +459,13 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
             if (po !== no) mergedWk = true;
           } catch (e) { }
           if (mergedWk) localStorage.setItem("clipWeekTablesV1", JSON.stringify(nowB));
+          /* 合并结果同步回全局周表，免得启动时读的旧副本稍后又把修好的周次/拆分盖回去 */
+          try {
+            if (typeof weekTables !== "undefined" && weekTables && weekTables.push) {
+              weekTables.length = 0;
+              nowB.forEach(function (r) { weekTables.push(r); });
+            }
+          } catch (eG) { }
           if (mergedWk) { try { setTimeout(function () { try { renderSheetList(); refreshProg(); } catch (e) { } }, 0); } catch (e) { } }
         } catch (e) { }
       }
