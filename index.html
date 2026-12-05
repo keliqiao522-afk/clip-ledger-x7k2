@@ -434,7 +434,9 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
             if (byWs2[w.ws] === undefined) { byWs2[w.ws] = uniqWs.length; uniqWs.push(w); }
             else {
               var ix2 = byWs2[w.ws], old2 = uniqWs[ix2];
-              if ((w.id || 0) > (old2.id || 0)) uniqWs[ix2] = w;
+              /* 只折叠同一记录（id 相同）的重复副本；id 不同是周次错标的不同记录，先都保留，交给 id 对账修正周次 */
+              if (String(w.id) === String(old2.id) && (w.id || 0) > (old2.id || 0)) uniqWs[ix2] = w;
+              else if (String(w.id) !== String(old2.id)) uniqWs.push(w);
             }
           });
           if (uniqWs.length !== nowB.length) mergedWk = true;
@@ -576,6 +578,12 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
       if (idx[k] === undefined) { idx[k] = out.length; out.push(r); return; }
       var c = out[idx[k]];
       var lu = num(r.upd) || 0, cu = num(c.upd) || 0;
+      /* 先按本机原始记录判断是不是缺拆分字段的旧副本（回填之后再判断会失效） */
+      var wasStale = true;
+      Object.keys(r.rows || {}).forEach(function (t0) {
+        var rw0 = r.rows[t0];
+        if (rw0 && (rw0.me !== undefined || rw0.sub !== undefined || rw0.subY !== undefined || rw0.meY !== undefined)) wasStale = false;
+      });
       var newer = lu >= cu ? r : c, older = lu >= cu ? c : r;
       var m = JSON.parse(JSON.stringify(newer));
       var orows = older.rows || {};
@@ -594,13 +602,9 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
       /* 按记录 id 对齐云端：本机若是缺拆分字段的旧副本，用云端修正周次并补齐我剪/下属剪/YH·XC 拆分 */
       var cloudRec = cById[String(r.id)] || null;
       if (cloudRec) {
-        var stale = true;
-        Object.keys(m.rows || {}).forEach(function (t) {
-          var rw = m.rows[t];
-          if (rw && (rw.me !== undefined || rw.sub !== undefined || rw.subY !== undefined || rw.meY !== undefined)) stale = false;
-        });
-        if ((!m.ws || stale) && cloudRec.ws) m.ws = cloudRec.ws;
-        (cloudRec.rows || {}).forEach(function (cr, t) {
+        if ((!m.ws || wasStale) && cloudRec.ws) m.ws = cloudRec.ws;
+        Object.keys(cloudRec.rows || {}).forEach(function (t) {
+          var cr = cloudRec.rows[t];
           if (!m.rows[t]) { m.rows[t] = JSON.parse(JSON.stringify(cr)); return; }
           var mr2 = m.rows[t];
           ["me", "sub", "subL", "yh", "xc", "meY", "subY", "meX", "subX"].forEach(function (kk) {
@@ -610,13 +614,14 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
       }
       out[idx[k]] = m;
     });
-    /* 同周次只留最新 id 的那条，防止重复副本让卡片和 A 工作台读到不同数据 */
+    /* 同周次：同一记录（id 相同）的重复副本只留最新；id 不同是周次错标，都保留 */
     var seenWs = [], res = [];
     out.forEach(function (r) {
       if (!r || !r.ws) { res.push(r); return; }
       var ix = seenWs.indexOf(r.ws);
       if (ix < 0) { seenWs.push(r.ws); res.push(r); }
-      else if ((r.id || 0) > (res[ix].id || 0)) res[ix] = r;
+      else if (String(r.id) === String(res[ix].id) && (r.id || 0) > (res[ix].id || 0)) res[ix] = r;
+      else if (String(r.id) !== String(res[ix].id)) res.push(r);
     });
     return res;
   }
@@ -5171,7 +5176,12 @@ function dedupWeekTables() {
   weekTables.forEach(function (r) {
     if (!r || !r.ws) { out.push(r); return; }
     if (!by[r.ws]) { by[r.ws] = r; out.push(r); }
-    else if ((r.id || 0) > (by[r.ws].id || 0)) by[r.ws] = r;
+    else {
+      var old = by[r.ws];
+      /* id 相同才是重复副本，取 id 最大；id 不同是周次错标的不同记录，都保留 */
+      if (String(r.id) === String(old.id) && (r.id || 0) > (old.id || 0)) by[r.ws] = r;
+      else if (String(r.id) !== String(old.id)) out.push(r);
+    }
   });
   weekTables = out;
   return weekTables;
