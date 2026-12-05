@@ -606,6 +606,7 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
       });
       /* 按记录 id 对齐云端：本机若是缺拆分字段的旧副本，用云端修正周次并补齐我剪/下属剪/YH·XC 拆分 */
       var cloudRec = cById[String(r.id)] || null;
+      var _dbg = { rid: String(r.id), rws: r.ws, cloudId: cloudRec ? String(cloudRec.id) : null, cloudWs: cloudRec ? cloudRec.ws : null, stale: wasStale };
       if (cloudRec) {
         if ((!m.ws || wasStale) && cloudRec.ws) m.ws = cloudRec.ws;
         Object.keys(cloudRec.rows || {}).forEach(function (t) {
@@ -617,6 +618,7 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
           });
         });
       }
+      try { var _d = JSON.parse(sessionStorage.getItem("__dbgWk2") || "[]"); _d.push(_dbg); sessionStorage.setItem("__dbgWk2", JSON.stringify(_d)); } catch (eD) { }
       out[idx[k]] = m;
     });
     /* 同周次：同一记录（id 相同）的重复副本只留最新；id 不同是周次错标，都保留 */
