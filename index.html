@@ -5240,9 +5240,10 @@ try { localStorage.setItem(KEY_WK, JSON.stringify(weekTables)); } catch (eD) { }
 })();
 var KEY_WEEK_SEL = "clipWeekDoneSel";
 var weekDoneDay = localStorage.getItem(KEY_WEEK_SEL) || today();
-/* 选中的是过去某周就复位到本周 */
+/* 选中的是过去某周或未来某周，都复位到本周（未来周还没记录，导出会全 0） */
 try {
-  if (weekDoneDay && weekDoneDay < mondayOf(today())) {
+  var curMon = mondayOf(today()), curEnd = weekEndOf(curMon);
+  if (weekDoneDay && (weekDoneDay < curMon || weekDoneDay > curEnd)) {
     weekDoneDay = today();
     localStorage.setItem(KEY_WEEK_SEL, weekDoneDay);
   }
@@ -9131,6 +9132,9 @@ function exportWeekDone(fmt, wsOpt) {
   var d = rangeSumData(ws, we);
   var rec = findWeekTable(ws) || {};
   var period = mds(ws) + " ~ " + mds(we) + " · " + weekLabel(ws);
+  if (ws > today() && d.tot.all === 0) {
+    alert("当前选的是未来周（" + period + "），还没有登记记录，导出会是全 0。请先点「本周」再导出。");
+  }
   var nameTxt = (rec.product || d.name || "—");
   var goalTxt = (rec.goal || d.goal || "—");
   var title = "周完成量_" + ws;
