@@ -607,7 +607,7 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
           if ((mr[kk] === undefined || mr[kk] === null || mr[kk] === "") && oo[kk] !== undefined && oo[kk] !== null && oo[kk] !== "") mr[kk] = oo[kk];
         });
       }
-      ["goal", "wtot", "fund", "model", "assist", "name", "account", "ltY", "ltX"].forEach(function (kk) {
+      ["goal", "wtot", "fund", "model", "assist", "name", "product", "account", "ltY", "ltX"].forEach(function (kk) {
         if ((m[kk] === undefined || m[kk] === null || m[kk] === "") && older[kk] !== undefined && older[kk] !== null && older[kk] !== "") m[kk] = older[kk];
       });
       /* 按记录 id 对齐云端：本机若是缺拆分字段的旧副本，用云端修正周次并补齐我剪/下属剪/YH·XC 拆分 */
@@ -5363,7 +5363,7 @@ function findWeekTableById(id) {
 function ensureWeekTable(ws) {
   var r = findWeekTable(ws);
   if (!r) {
-    r = { id: Date.now(), ws: ws, name: "", account: "", goal: "", rows: {}, fund: "", model: "", assist: "" };
+    r = { id: Date.now(), ws: ws, name: "", product: "", account: "", goal: "", rows: {}, fund: "", model: "", assist: "" };
     TYPES.forEach(function (t) { r.rows[t] = { l: 0, n: 0, style: "", codes: [] }; });
     weekTables.push(r);
     saveWeekTables(true);
@@ -6194,7 +6194,7 @@ function weekSheetPayload(mode, wsOpt) {
   });
   var cap = {
     period: mds(ws) + " ~ " + mds(we) + " · " + weekLabel(ws),
-    product: rec.name || "—",
+    product: rec.product || "—",
     goal: rec.goal || ("拍摄 " + wg.tot.shoot + " 条 ｜ 剪辑 " + wg.tot.edit + " 条"),
     shoot: wg.tot.shoot, edit: wg.tot.edit,
     account: rec.account || ""
@@ -8334,6 +8334,7 @@ function renderSheetList() {
       + '<div class="fld"><label>这一周（选里面任意一天就够）</label><input type="date" value="' + rec.ws + '" onchange="setWeekDayPick(' + i + ',this.value)"></div>'
       + '<div class="fld"><label>周期</label><div style="padding:7px 0;font-size:13px;font-weight:700;color:#111827">' + mds(rec.ws) + ' ~ ' + mds(weekEndOf(rec.ws)) + '（' + weekLabel(rec.ws) + '）</div></div>'
       + '<div class="fld"><label>发布账号</label><input type="text" style="width:150px" value="' + esc(rec.account) + '" placeholder="例：GZX ZEROTOX" oninput="setWeekField(' + i + ',\'account\',this.value)"></div>'
+      + '<div class="fld"><label>主推品 / 活动</label><input type="text" style="width:170px" value="' + esc(rec.product || "") + '" placeholder="例：杉杉半拉链毛衣 / 双12活动" oninput="setWeekField(' + i + ',\'product\',this.value)"></div>'
       + '<div class="fld"><label>一周总量（条）</label><input type="number" min="0" style="width:96px" value="' + (rec.wtot || "") + '" placeholder="这一周要交几条" oninput="setWeekWtot(' + i + ',this.value)"></div>'
       + "</div>"
       + '<div class="ops">'
@@ -8830,7 +8831,7 @@ function renderA() {
   var lkTxt = rows.filter(function (x) { return x.sL > 0; }).map(function (x) { return x.r.t + " " + x.sL; }).join("、");
   var nlTxt = rows.filter(function (x) { return x.sN > 0; }).map(function (x) { return x.r.t + " " + x.sN; }).join("、");
   var tip = "不用登录：登记完自动同步给号主";
-  var nm = (p.rec && p.rec.name) ? ("｜" + p.rec.name) : "";
+  var nm = (p.rec && p.rec.product) ? ("｜" + p.rec.product) : "";
 
   var html = "";
   html += '<h3 style="margin:0 0 4px;font-size:17px">' + mds(p.ws) + " ~ " + mds(p.we) + " · " + weekLabel(p.ws) + nm + "</h3>";
@@ -8959,7 +8960,7 @@ function weekAStat(ws) {
 
 /* ===== 导出 ===== */
 function weekPlanPayload(ws, idOpt) {
-  var rec = findWeekTableById(idOpt) || findWeekTable(ws) || { ws: ws, name: "", account: "", goal: "", rows: {} };
+  var rec = findWeekTableById(idOpt) || findWeekTable(ws) || { ws: ws, name: "", product: "", account: "", goal: "", rows: {} };
   var rows = [], tot = { l: 0, n: 0, q: 0, me: 0, sub: 0, yh: 0, xc: 0, meY: 0, meX: 0, subY: 0, subX: 0 };
   TYPES.forEach(function (t) {
     var r = rowOf(rec, t);
@@ -8995,7 +8996,7 @@ function rangeSumData(a, b) {
     if (!r || !r.date || r.date < a || r.date > b) return;
     days[r.date] = 1;
     var mon = mondayOf(r.date), wrec = findWeekTable(mon);
-    if (wrec) { if ((wrec.name || "").trim()) wkName[(wrec.name || "").trim()] = 1; if ((wrec.goal || "").trim()) wkGoal[(wrec.goal || "").trim()] = 1; }
+    if (wrec) { if ((wrec.product || "").trim()) wkName[(wrec.product || "").trim()] = 1; if ((wrec.goal || "").trim()) wkGoal[(wrec.goal || "").trim()] = 1; }
     TYPES.forEach(function (t) {
       var it = (r.items || {})[t] || {};
       var l = num(it.link), n = num(it.nolink), qd = l + n;
@@ -9130,7 +9131,7 @@ function exportWeekDone(fmt, wsOpt) {
   var d = rangeSumData(ws, we);
   var rec = findWeekTable(ws) || {};
   var period = mds(ws) + " ~ " + mds(we) + " · " + weekLabel(ws);
-  var nameTxt = (rec.name || d.name || "—");
+  var nameTxt = (rec.product || d.name || "—");
   var goalTxt = (rec.goal || d.goal || "—");
   var title = "周完成量_" + ws;
   var vals = [
@@ -9228,7 +9229,7 @@ function exportWeekDone(fmt, wsOpt) {
 }
 function exportWeekSheet(mode, fmt, wsOpt, variant, idOpt) {
   if (mode === "done") return exportWeekDone(fmt, wsOpt);
-  var p = weekPlanPayload(wsOpt || mondayOf(today()), idOpt);
+  var p = weekPlanPayload(wsOpt || mondayOf(weekDoneDay || today()), idOpt);
   var V = variant || "full";
   /* A：总量＋项目（不出我/A剪辑）；B：我按项目拆，剩下的就是 A剪辑要剪的；full：全出 */
   var defs = {
@@ -9273,9 +9274,9 @@ function exportWeekSheet(mode, fmt, wsOpt, variant, idOpt) {
     var out = [head];
     var period = mds(p.ws) + " ~ " + mds(p.we) + " · " + weekLabel(p.ws);
     rows2.forEach(function (r) {
-      out.push((V === "B" ? [period, r.t] : [period, p.rec.name || "", p.rec.goal || "", r.t]).concat(vals.map(function (v) { return r[v.k]; })));
+      out.push((V === "B" ? [period, r.t] : [period, p.rec.product || "", p.rec.goal || "", r.t]).concat(vals.map(function (v) { return r[v.k]; })));
     });
-    out.push((V === "B" ? [period, "合计（本周）"] : [period, p.rec.name || "", p.rec.goal || "", "合计（本周）"]).concat(vals.map(function (v) { return tot2[v.k]; })));
+    out.push((V === "B" ? [period, "合计（本周）"] : [period, p.rec.product || "", p.rec.goal || "", "合计（本周）"]).concat(vals.map(function (v) { return tot2[v.k]; })));
     csvDownload(out, title + "_" + today() + ".csv");
     return;
   }
@@ -9374,7 +9375,7 @@ function exportWeekSheet(mode, fmt, wsOpt, variant, idOpt) {
   ctx.beginPath(); ctx.moveTo(tX, y); ctx.lineTo(W, y); ctx.stroke();
   cell(mds(p.ws) + " ~ " + mds(p.we) + " · " + weekLabel(p.ws) + ((p.wtot && V !== "B") ? " ｜ 一周总量 " + p.wtot : ""), c0, 0, HDR, bodyH, 17, false, "#111827", 8);
   if (lead > 3) {
-    cell(p.rec.name || "—", c1, c0, HDR, bodyH, 20, false, "#111827", 8);
+    cell(p.rec.product || "—", c1, c0, HDR, bodyH, 20, false, "#111827", 8);
     cell(p.rec.goal || "—", c2, c0 + c1, HDR, bodyH, 20, false, "#111827", 8);
   }
   var bx = 0;
