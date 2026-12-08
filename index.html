@@ -5893,9 +5893,19 @@ function _mtWeekRange(rec, k) {
   var perDays = Math.max(1, _wkDayNum(rng[1]) - _wkDayNum(rng[0]) + 1);
   return { ov: ov, perDays: perDays, ratio: ov > 0 ? ov / perDays : 0, start: rng[0], end: rng[1] };
 }
-function _mtApplyToRec(rec, k) {
+function _mtWeeksOf(k) {
+  var rng = mtRangeOf(k), out = [], mon = mondayOf(rng[0]), guard = 0;
+  if (_wkDayNum(mon) < _wkDayNum(rng[0])) { var d0 = new Date(mon + "T00:00:00"); d0.setDate(d0.getDate() + 7); mon = ymd(d0); }
+  while (_wkDayNum(mon) <= _wkDayNum(rng[1]) && guard < 8) {
+    out.push(mon);
+    var d = new Date(mon + "T00:00:00"); d.setDate(d.getDate() + 7); mon = ymd(d); guard++;
+  }
+  return out;
+}
+function _mtApplyToRec(rec, k, ratioFix) {
   var rg = _mtWeekRange(rec, k);
   if (rg.ov <= 0) return null;
+  if (typeof ratioFix === "number" && ratioFix > 0) rg.ratio = ratioFix;
   var d = monthTgtData(k), rows = [], monthTot = 0;
   for (var i = 0; i < TYPES.length; i++) {
     var t = TYPES[i], o = d[t] || {};
@@ -5985,12 +5995,13 @@ function applyMonthTgtToWeek(i) {
     try { alert("这一周（" + rec.ws + " ~ " + weekEndOf(rec.ws) + "）对着的月度目标都是空的。\n先去「⚙ 设定目标」把 " + rec.ws.slice(0, 7) + " 的月度目标填好并保存。"); } catch (e) { }
     return;
   }
-  var res = _mtApplyToRec(rec, k);
+  var wl = _mtWeeksOf(k), share = wl.length ? 1 / wl.length : 1;
+  var res = _mtApplyToRec(rec, k, share);
   if (!res) { try { alert("这一周不在「" + mtRangeLabelOf(k) + "」里，先在月度目标里切到对应周期。"); } catch (e) { } return; }
   try { refreshWeekTable(i); } catch (e1) { }
   try { saveWeekCard(i); } catch (e2) { }
   try {
-    alert("已把「" + mtRangeLabelOf(k) + "」按周摊到这一周（" + rec.ws + " ~ " + weekEndOf(rec.ws) + "，占 " + res.ov + "/" + res.perDays + " 天）：\n\n"
+    alert("已把「" + mtRangeLabelOf(k) + "」按 " + wl.length + " 周平分，填到这一周（" + rec.ws + " ~ " + weekEndOf(rec.ws) + "，占总量的 1/" + wl.length + "）：\n\n"
       + res.lines.join("\n") + "\n\n合计 " + res.q + " 条（本月总计 " + res.monthTot + " 条）；项目 YH " + res.yh + " ＋ XC " + (res.q - res.yh) + " ＝ " + res.q
       + "\n已自动保存。四周加起来＝月度目标，不合适直接改格子再点「保存这一周」。");
   } catch (e3) { }
@@ -6000,15 +6011,11 @@ function applyMonthTgtToAllWeeks(i) {
   var rec = weekTables[i]; if (!rec) return;
   var k = _mtPickPeriod(rec.ws, weekEndOf(rec.ws));
   if (!k) { try { alert("对着的月度目标都是空的，先去「⚙ 设定目标」填好再排。"); } catch (e) { } return; }
-  var rg = mtRangeOf(k), list = [], mon = mondayOf(rg[0]), guard = 0;
-  while (_wkDayNum(mon) <= _wkDayNum(rg[1]) && guard < 12) {
-    list.push(mon);
-    var dt = new Date(mon + "T00:00:00"); dt.setDate(dt.getDate() + 7); mon = ymd(dt); guard++;
-  }
+  var list = _mtWeeksOf(k);
   var out = [], sum = 0, yhSum = 0, monthTot = 0;
   for (var x = 0; x < list.length; x++) {
     var w = ensureWeekTable(list[x]);
-    var res = _mtApplyToRec(w, k);
+    var res = _mtApplyToRec(w, k, 1 / list.length);
     if (!res) continue;
     var idx = weekTables.indexOf(w);
     if (idx >= 0) { try { refreshWeekTable(idx); } catch (e) { } }
@@ -6041,7 +6048,7 @@ function applyMonthTgtToAllWeeks(i) {
   try { renderSheetList(); refreshProg(); renderWeekDone(); } catch (e5) { }
   try {
     alert("已把「" + mtRangeLabelOf(k) + "」按 " + out.length + " 周排完：\n\n" + out.join("\n")
-      + "\n\n各周合计 " + sum + " 条；月度目标 " + monthTot + " 条" + (sum === monthTot ? "（正好对上 ✅）" : "（差 " + (monthTot - sum) + " 条，四舍五入零头）")
+      + "\n\n各周合计 " + sum + " 条（每周 1/" + list.length + "）；月度目标 " + monthTot + " 条" + (sum === monthTot ? "（正好对上 ✅）" : "（差 " + (monthTot - sum) + " 条，四舍五入零头）")
       + "\n\n每一周都存好了，想改哪周就在那张卡上改格子再点「保存这一周」。");
   } catch (e6) { }
 }
