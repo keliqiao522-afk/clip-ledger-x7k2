@@ -9517,7 +9517,9 @@ function aPushDirect() {
   if (!c.full || !c.key) { aPushCloud(); return; }
   if (aDirectBusy) { if (aDirectT) clearTimeout(aDirectT); aDirectT = setTimeout(aPushDirect, 900); return; }
   var o = aStore();
-  var mine = { items: (o.items || []).filter(function (it) { return !it.rx; }), notes: o.notes || {}, del: o.del || [] };
+  var mine = { items: (o.items || []).filter(function (it) { return !it.rx; }), notes: o.notes || {}, del: o.del || [],
+    dayNotes: o.dayNotes || {}, rowNotes: o.rowNotes || {},
+    misses: (o.misses || []).filter(function (m) { return !m.rx; }) };
   if (!mine.items.length && !mine.del.length) { aPushState("cloud"); return; }
   aDirectBusy = true; aPushState("ing");
   var url = c.full + "?select=value&key=eq." + A_CLOUD_KEY + "&apikey=" + encodeURIComponent(c.key);
@@ -9544,14 +9546,15 @@ function aPushDirect() {
 }
 
 function aPushState(s) { try { var e = $("aSyncChip"); if (e) {
-      var m = { ok: "☁ A 的登记已同步给号主", ing: "☁ 正在同步…", cloud: "☁ 已直连云端（不用登录）", fail: "⚠ 没同步成功（网络问题，稍后再点一次登记）" };
+      var m = { ok: "☁ 已发到中转，号主打开主台就自动进在线表", ing: "☁ 正在同步…", cloud: "☁ 已同步给号主", fail: "⚠ 这次没发出去，点上面的「刷新」再登记一次" };
       e.textContent = m[s] || m.fail;
       e.style.color = (s === "ok" || s === "cloud") ? "#059669" : (s === "ing" ? "#2563eb" : "#b45309");
     } } catch (e2) { } }
 function aPushCloud() {
   try {
     var o = aStore();
-    var base = { notes: o.notes || {}, del: o.del || [], at: new Date().toISOString() };
+    var base = { notes: o.notes || {}, del: o.del || [], dayNotes: o.dayNotes || {}, rowNotes: o.rowNotes || {},
+      misses: (o.misses || []).filter(function (m) { return !m.rx; }), at: new Date().toISOString() };
     var items = (o.items || []).filter(function (it) { return !it.rx; });  /* 只上报本机新登记的，不把收到的再广播一遍 */
     aPushState("ing");
     if (!items.length) { aPushState("ok"); return; }
@@ -9709,10 +9712,10 @@ function aPullCloud() {
     });
     return Promise.all(attFetches).then(function (atts) {
       atts.forEach(function (t) { if (t) texts.push(t); });
-      var acc = { items: [], notes: {}, del: [] };
+      var acc = { items: [], notes: {}, del: [], dayNotes: {}, rowNotes: {}, misses: [] };
       texts.forEach(function (t) {
         var j = null; try { j = JSON.parse(t); } catch (e1) { return; }
-        if (!j || (!j.items && !j.del && !j.notes)) return;
+        if (!j || (!j.items && !j.del && !j.notes && !j.misses && !j.dayNotes)) return;
         (j.items || []).forEach(function (it) {
           var i = -1;
           for (var k = 0; k < acc.items.length; k++) if (String(acc.items[k].id) === String(it.id)) { i = k; break; }
@@ -9721,8 +9724,17 @@ function aPullCloud() {
         });
         (j.del || []).forEach(function (id) { if (acc.del.indexOf(String(id)) < 0) acc.del.push(String(id)); });
         if (j.notes) for (var k2 in j.notes) acc.notes[k2] = j.notes[k2];
+        if (j.dayNotes) for (var k3 in j.dayNotes) if (j.dayNotes[k3]) acc.dayNotes[k3] = j.dayNotes[k3];
+        if (j.rowNotes) for (var k4 in j.rowNotes) { acc.rowNotes[k4] = acc.rowNotes[k4] || {}; for (var t4 in j.rowNotes[k4]) if (j.rowNotes[k4][t4]) acc.rowNotes[k4][t4] = j.rowNotes[k4][t4]; }
+        (j.misses || []).forEach(function (m) {
+          var im = -1;
+          for (var q = 0; q < acc.misses.length; q++) if (String(acc.misses[q].id) === String(m.id)) { im = q; break; }
+          if (im < 0) acc.misses.push(m);
+          else if (String(m.at || "") > String(acc.misses[im].at || "")) acc.misses[im] = m;
+        });
       });
-      if (!acc.items.length && !acc.del.length && !Object.keys(acc.notes).length) return;
+      if (!acc.items.length && !acc.del.length && !acc.misses.length && !Object.keys(acc.notes).length
+        && !Object.keys(acc.dayNotes).length && !Object.keys(acc.rowNotes).length) return;
       var o = aStore(), changed = false, i, k;
       acc.del.forEach(function (id) {
         var before = o.items.length;
@@ -9736,6 +9748,25 @@ function aPullCloud() {
         else if (String(it.at || "") > String(o.items[i].at || "")) { o.items[i] = it; changed = true; }
       });
       if (acc.notes) { o.notes = o.notes || {}; for (k in acc.notes) { if (o.notes[k] !== acc.notes[k]) { o.notes[k] = acc.notes[k]; changed = true; } } }
+      o.dayNotes = o.dayNotes || {};
+      for (k in acc.dayNotes) { if (o.dayNotes[k] !== acc.dayNotes[k]) { o.dayNotes[k] = acc.dayNotes[k]; changed = true; } }
+      o.rowNotes = o.rowNotes || {};
+      for (k in acc.rowNotes) {
+        o.rowNotes[k] = o.rowNotes[k] || {};
+        for (var t5 in acc.rowNotes[k]) if (o.rowNotes[k][t5] !== acc.rowNotes[k][t5]) { o.rowNotes[k][t5] = acc.rowNotes[k][t5]; changed = true; }
+      }
+      o.misses = o.misses || [];
+      acc.misses.forEach(function (m) {
+        var im2 = -1;
+        for (var q2 = 0; q2 < o.misses.length; q2++) if (String(o.misses[q2].id) === String(m.id)) { im2 = q2; break; }
+        if (im2 < 0) { m.rx = 1; o.misses.push(m); changed = true; }
+        else if (String(m.at || "") > String(o.misses[im2].at || "")) { o.misses[im2] = m; changed = true; }
+      });
+      if (acc.del.length) {
+        var beforeM = o.misses.length;
+        o.misses = o.misses.filter(function (m) { return acc.del.indexOf(String(m.id)) < 0; });
+        if (o.misses.length !== beforeM) changed = true;
+      }
       /* 先把新收到的 A 登记写回本地，再并入台账，避免台账读到旧缓存 */
       try { localStorage.setItem(KEY_A, JSON.stringify(o)); } catch (eA) { }
       var dataChanged = false;
@@ -9779,7 +9810,7 @@ function renderA() {
   var pct = need > 0 ? Math.min(100, Math.round(done * 100 / need)) : 0;
   var lkTxt = rows.filter(function (x) { return x.sL > 0; }).map(function (x) { return x.r.t + " " + x.sL; }).join("、");
   var nlTxt = rows.filter(function (x) { return x.sN > 0; }).map(function (x) { return x.r.t + " " + x.sN; }).join("、");
-  var tip = "不用登录：登记完自动同步给号主";
+  var tip = "不用登录：登记完自动同步（先发中转，号主打开主台就进在线表）";
   var nm = (p.rec && p.rec.product) ? ("｜" + p.rec.product) : "";
 
   var html = "";
