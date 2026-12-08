@@ -778,7 +778,8 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
   }
 
   function flush() {
-    if (aMode()) { pending = {}; savePending(); setChip("☁ A 端 · 免登录登记，自动同步给号主", "ok"); return; }
+    if (aMode() && !logged()) { pending = {}; savePending(); setChip("☁ A 端 · 免登录登记，自动同步给号主", "ok"); return; }
+    /* A 端若这个浏览器正好登录过，就直接推在线表，不再绕中转、也不依赖号主电脑开着 */
     timer = null;
     if (flushing) return; /* 上一次推送还在进行，新改动先留在 pending，收尾时一起带走 */
     var keys0 = [], k;
@@ -900,6 +901,35 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
   }
 
   /* 定时看一眼云端有没有别的设备/窗口的新数据 */
+  var autoPullAt = 0;
+  function editorBusy() {
+    try {
+      var ae = document.activeElement;
+      if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return true;
+      var ov = document.getElementById("tgtOverlay");
+      if (ov && ov.offsetParent !== null) return true;
+    } catch (e) { }
+    return false;
+  }
+  function pendN() { var n = 0; for (var k in pending) { if (Object.prototype.hasOwnProperty.call(pending, k)) n++; } return n; }
+  /* 有云端更新就直接把云端合并进来（必要时重载一次让界面生效），不用人点 */
+  function autoPullNow() {
+    autoPullAt = Date.now();
+    fetch(FULL + "?select=key,value&apikey=" + encodeURIComponent(SB_KEY))
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (rows) {
+        if (!rows) return;
+        var changed = false;
+        try { changed = applyCloudRows(rows); } catch (e) { changed = false; }
+        if (changed) {
+          try { sessionStorage.setItem("clipAsyncHydrated", "1"); } catch (e2) { }
+          location.reload();
+          return;
+        }
+        try { renderSheetList(); renderWeekDone(); refreshProg(); if (typeof renderA === "function") renderA(); } catch (e3) { }
+        setChip(logged() ? ("☁ 已同步 " + hm()) : "🔒 只读预览", logged() ? "ok" : "");
+      }).catch(function () { });
+  }
   function pollOnce() {
     if (!pulledOK) return;
     fetch(FULL + "?select=updated_at&apikey=" + encodeURIComponent(SB_KEY))
@@ -914,7 +944,11 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
         if (lastStamp == null) { lastStamp = mx; return; }
         if (mx > lastStamp + 2000) {
           lastStamp = mx;
-          if (!staleHint) { staleHint = true; setChip("🔄 云端有新数据，点这里刷新", "doing"); }
+          if (pendN() && logged()) { flush(); return; }           /* 本机还有没推的，先推（未登录的只读端不算，否则永远刷不动） */
+          if (editorBusy()) { if (!staleHint) { staleHint = true; setChip("🔄 云端有新数据，点这里刷新", "doing"); } return; }
+          if (Date.now() - autoPullAt < 15000) return;
+          setChip("🔄 云端有新数据，正在同步…", "doing");
+          autoPullNow();
         }
       }).catch(function () {});
   }
@@ -8683,8 +8717,9 @@ function aPushCloud() {
   try {
     var o = aStore();
     var base = { notes: o.notes || {}, del: o.del || [], at: new Date().toISOString() };
-    var items = o.items || [];
+    var items = (o.items || []).filter(function (it) { return !it.rx; });  /* 只上报本机新登记的，不把收到的再广播一遍 */
     aPushState("ing");
+    if (!items.length) { aPushState("ok"); return; }
     var LIMIT = 1600; /* 单条消息字节上限，避开 ntfy 把大报文自动转成会过期的文件附件 */
     var chunks = [], cur = [], curLen = JSON.stringify(base).length;
     items.forEach(function (it) {
@@ -8789,7 +8824,8 @@ function aMergeIntoData() {
   return changed;
 }
 function aPullCloud() {
-  if (aMode()) return;
+  /* 任何端都拉：A 端的登记走中转广播，不再只有号主这台电脑能收到，
+     这样号主电脑关着时，别的登录设备打开也能把 A 的登记汇总进在线表 */
   fetch(A_RELAY + "/json?poll=1&since=all").then(function (r) { return r.text(); }).then(function (txt) {
     var evs = [];
     (txt || "").split("\n").forEach(function (ln) {
@@ -8830,7 +8866,7 @@ function aPullCloud() {
       acc.items.forEach(function (it) {
         i = -1;
         for (k = 0; k < o.items.length; k++) if (String(o.items[k].id) === String(it.id)) { i = k; break; }
-        if (i < 0) { o.items.push(it); changed = true; }
+        if (i < 0) { it.rx = 1; o.items.push(it); changed = true; }  /* rx=收到别人的，不再回推，避免回声 */
         else if (String(it.at || "") > String(o.items[i].at || "")) { o.items[i] = it; changed = true; }
       });
       if (acc.notes) { o.notes = o.notes || {}; for (k in acc.notes) { if (o.notes[k] !== acc.notes[k]) { o.notes[k] = acc.notes[k]; changed = true; } } }
@@ -9464,7 +9500,15 @@ window.addEventListener("load", function () {
   setTimeout(function () { try { renderA(); } catch (e) { } }, 900);
 });
 </script>
-<script>window.addEventListener('load',function(){try{if(!aMode()){setTimeout(aPullCloud,2500);setInterval(aPullCloud,60000);setTimeout(function(){try{dedupAData();aMergeIntoData();}catch(e4){}},1200);}else{setTimeout(function(){try{var o=aStore();if(o.items&&o.items.length)aPushCloud();}catch(e3){}},1500);}}catch(e){}});</script>
+<script>window.addEventListener('load',function(){try{
+  setTimeout(aPullCloud,800);
+  setInterval(aPullCloud,45000);
+  if(!aMode()){
+    setTimeout(function(){try{dedupAData();aMergeIntoData();}catch(e4){}},1200);
+  }else{
+    setTimeout(function(){try{var o=aStore();if(o.items&&o.items.length)aPushCloud();}catch(e3){}},1500);
+  }
+}catch(e){}});</script>
 </body>
 </html>
 
