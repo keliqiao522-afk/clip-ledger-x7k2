@@ -6006,6 +6006,74 @@ function applyMonthTgtToWeek(i) {
       + "\n已自动保存。四周加起来＝月度目标，不合适直接改格子再点「保存这一周」。");
   } catch (e3) { }
 }
+/* 整月对账：四周加起来必须和月度目标完全一致（挂链/不挂链/我剪逐条对齐） */
+function _mtBalanceAll(list, k) {
+  var d = monthTgtData(k), mL = 0, mN = 0, mM = 0;
+  for (var i = 0; i < TYPES.length; i++) {
+    var o = d[TYPES[i]] || {};
+    var lk = num(o.link), nl = num(o.nolink), ls = num(o.linkSub), sb = num(o.sub);
+    mL += lk + ls; mN += nl + Math.max(0, sb - ls); mM += lk + nl;
+  }
+  var recs = [];
+  for (var w = 0; w < list.length; w++) { var rr0 = findWeekTable(list[w]); if (rr0) recs.push(rr0); }
+  function sums() {
+    var L = 0, N = 0, M = 0;
+    for (var r = 0; r < recs.length; r++) for (var t = 0; t < TYPES.length; t++) {
+      var x = rowOf(recs[r], TYPES[t]); L += num(x.l); N += num(x.n); M += num(x.me);
+    }
+    return { L: L, N: N, M: M };
+  }
+  var s0 = sums(), dL = mL - s0.L, guard = 0;
+  while (dL !== 0 && guard < 6000) {
+    guard++; var moved = false;
+    for (var r1 = 0; r1 < recs.length && dL !== 0; r1++) for (var t1 = 0; t1 < TYPES.length && dL !== 0; t1++) {
+      var y = rowOf(recs[r1], TYPES[t1]);
+      if (dL > 0 && num(y.n) > 0) { y.l = num(y.l) + 1; y.n = num(y.n) - 1; dL--; moved = true; }
+      else if (dL < 0 && num(y.l) > 0) { y.l = num(y.l) - 1; y.n = num(y.n) + 1; dL++; moved = true; }
+    }
+    if (!moved) break;
+  }
+  var s1 = sums(), dM = mM - s1.M; guard = 0;
+  while (dM !== 0 && guard < 6000) {
+    guard++; var mv = false;
+    for (var r2 = 0; r2 < recs.length && dM !== 0; r2++) for (var t2 = 0; t2 < TYPES.length && dM !== 0; t2++) {
+      var z = rowOf(recs[r2], TYPES[t2]), q2 = num(z.l) + num(z.n), me2 = Math.min(q2, num(z.me));
+      if (dM > 0 && q2 - me2 > 0) { z.me = me2 + 1; dM--; mv = true; }
+      else if (dM < 0 && me2 > 0) { z.me = me2 - 1; dM++; mv = true; }
+    }
+    if (!mv) break;
+  }
+  /* 我/A 变了以后，把每行的 我·YH / A·YH 夹回合理范围，并让各周 YH 仍是「总量的一半」 */
+  for (var r3 = 0; r3 < recs.length; r3++) {
+    var rec3 = recs[r3], q3 = 0;
+    for (var t3 = 0; t3 < TYPES.length; t3++) {
+      var v = rowOf(rec3, TYPES[t3]), qq = num(v.l) + num(v.n), meV = Math.min(qq, num(v.me)), subV = qq - meV;
+      if (num(v.meY) > meV) { v.subY = num(v.subY) + (num(v.meY) - meV); v.meY = meV; }
+      if (num(v.subY) > subV) { v.meY = num(v.meY) + (num(v.subY) - subV); v.subY = subV; }
+      if (num(v.meY) > meV) v.meY = meV;
+      v.yh = num(v.meY) + num(v.subY); v.xc = Math.max(0, qq - v.yh);
+      q3 += qq;
+    }
+    var yhSum3 = 0;
+    for (var t4 = 0; t4 < TYPES.length; t4++) yhSum3 += rowYh(rec3, TYPES[t4]);
+    var want3 = Math.round(q3 / 2), dif3 = want3 - yhSum3;
+    for (var t5 = 0; t5 < TYPES.length && dif3 !== 0; t5++) {
+      var w2 = rowOf(rec3, TYPES[t5]), q5 = num(w2.l) + num(w2.n), me5 = Math.min(q5, num(w2.me));
+      var sY5 = num(w2.subY), mY5 = num(w2.meY);
+      if (dif3 > 0) {
+        var g1 = Math.min(dif3, (q5 - me5) - sY5); if (g1 > 0) { sY5 += g1; dif3 -= g1; }
+        var g2 = Math.min(dif3, me5 - mY5); if (g2 > 0) { mY5 += g2; dif3 -= g2; }
+      } else {
+        var h1 = Math.min(-dif3, sY5); if (h1 > 0) { sY5 -= h1; dif3 += h1; }
+        var h2 = Math.min(-dif3, mY5); if (h2 > 0) { mY5 -= h2; dif3 += h2; }
+      }
+      w2.meY = mY5; w2.subY = sY5; w2.yh = mY5 + sY5; w2.xc = Math.max(0, q5 - w2.yh);
+    }
+    var qT = 0; for (var t6 = 0; t6 < TYPES.length; t6++) qT += num(rowOf(rec3, TYPES[t6]).l) + num(rowOf(rec3, TYPES[t6]).n);
+    rec3.wtot = qT; rec3.upd = Date.now();
+  }
+  return { mL: mL, mN: mN, mM: mM, sums: sums() };
+}
 /* 整月一次排完：把月度目标按周铺到该周期覆盖的每一周 */
 function applyMonthTgtToAllWeeks(i) {
   var rec = weekTables[i]; if (!rec) return;
@@ -6044,11 +6112,18 @@ function applyMonthTgtToAllWeeks(i) {
       sum = monthTot;
     }
   }
+  var bg = { mL: 0, mN: 0, mM: 0, sums: { L: 0, N: 0, M: 0 } };
+  try { bg = _mtBalanceAll(list, k); } catch (e8) { }
+  for (var x9 = 0; x9 < list.length; x9++) { var ix9 = weekTables.indexOf(findWeekTable(list[x9])); if (ix9 >= 0) { try { refreshWeekTable(ix9); } catch (e9) { } } }
   try { saveWeekTables(true); } catch (e4) { }
   try { renderSheetList(); refreshProg(); renderWeekDone(); } catch (e5) { }
   try {
     alert("已把「" + mtRangeLabelOf(k) + "」按 " + out.length + " 周排完：\n\n" + out.join("\n")
       + "\n\n各周合计 " + sum + " 条（每周 1/" + list.length + "）；月度目标 " + monthTot + " 条" + (sum === monthTot ? "（正好对上 ✅）" : "（差 " + (monthTot - sum) + " 条，四舍五入零头）")
+      + "\n逐项对账：挂链 " + bg.sums.L + "／月 " + bg.mL + (bg.sums.L === bg.mL ? " ✅" : " ✗")
+      + "；不挂链 " + bg.sums.N + "／月 " + bg.mN + (bg.sums.N === bg.mN ? " ✅" : " ✗")
+      + "；我剪 " + bg.sums.M + "／月 " + bg.mM + (bg.sums.M === bg.mM ? " ✅" : " ✗")
+      + "；A剪 " + (sum - bg.sums.M) + "／月 " + (monthTot - bg.mM) + (((sum - bg.sums.M) === (monthTot - bg.mM)) ? " ✅" : " ✗")
       + "\n\n每一周都存好了，想改哪周就在那张卡上改格子再点「保存这一周」。");
   } catch (e6) { }
 }
