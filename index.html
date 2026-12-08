@@ -5950,6 +5950,25 @@ function applyMonthTgtToWeek(i) {
     br.n = Math.max(0, nq - br.l);
     sumQ = targetQ;
   }
+  /* 第四步：项目 YH 对齐到「一周总量 ÷ 2」（单数 YH 多 1），差额在 A·YH / 我·YH 里挪 */
+  var targetYH = Math.round(targetQ / 2), diffY = targetYH - 0;
+  var yhNow = 0;
+  for (var y1 = 0; y1 < raw.length; y1++) yhNow += rowYh(rec, raw[y1].t);
+  diffY = targetYH - yhNow;
+  for (var y2 = 0; y2 < raw.length && diffY !== 0; y2++) {
+    var yt = raw[y2].t, yy = rowOf(rec, yt);
+    var qq = num(yy.l) + num(yy.n), mY = num(yy.meY), sY = num(yy.subY);
+    var mMe = Math.min(qq, num((yy.me === null || yy.me === "" || yy.me === undefined) ? 0 : yy.me));
+    var subMax = Math.max(0, qq - mMe);
+    if (diffY > 0) {
+      var a1 = Math.min(diffY, subMax - sY); if (a1 > 0) { sY += a1; diffY -= a1; }
+      var a2 = Math.min(diffY, mMe - mY); if (a2 > 0) { mY += a2; diffY -= a2; }
+    } else {
+      var c1 = Math.min(-diffY, sY); if (c1 > 0) { sY -= c1; diffY += c1; }
+      var c2 = Math.min(-diffY, mY); if (c2 > 0) { mY -= c2; diffY += c2; }
+    }
+    yy.meY = mY; yy.subY = sY; yy.yh = mY + sY; yy.xc = Math.max(0, qq - yy.yh);
+  }
   rec.wtot = targetQ;
   rec.upd = Date.now();
   try { refreshWeekTable(i); } catch (e1) { }
