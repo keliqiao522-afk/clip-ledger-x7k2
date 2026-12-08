@@ -1084,7 +1084,9 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
       out.onclick = function () {
         if (confirm("退出后网页会变成只读预览，确定退出？")) { clearSess(); location.reload(); }
       };
-      bar.appendChild(b1); bar.appendChild(em); bar.appendChild(out);
+      bar.appendChild(b1); bar.appendChild(em);
+      if (pendN()) { var pw1 = document.createElement("span"); pw1.className = "hint"; pw1.style.color = "#b45309"; pw1.textContent = "· 本机有 " + pendN() + " 处待推送"; bar.appendChild(pw1); }
+      bar.appendChild(out);
     } else {
       var b2 = document.createElement("b"); b2.textContent = aMode() ? "A 端模式" : "只读预览";
       var hint = document.createElement("span"); hint.className = "hint"; hint.textContent = aMode() ? "不用登录也能登记" : "登录后可编辑";
@@ -1096,6 +1098,7 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
       btn.onclick = function () { doLogin(em2.value.trim(), pw.value, msg); };
       pw.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); doLogin(em2.value.trim(), pw.value, msg); } });
       bar.appendChild(b2); bar.appendChild(hint); bar.appendChild(em2); bar.appendChild(pw); bar.appendChild(btn); bar.appendChild(msg);
+      if (pendN()) { var pw2 = document.createElement("span"); pw2.className = "hint"; pw2.style.color = "#b91c1c"; pw2.textContent = "⚠ 本机有 " + pendN() + " 处改动没进在线表，登录后自动补推"; bar.appendChild(pw2); }
       if (!aMode()) document.body.classList.add("ro");
     }
     document.body.appendChild(bar);
