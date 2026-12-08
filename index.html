@@ -6066,6 +6066,96 @@ function _mtEvenWeeks(list, k) {
   }
   for (var c = 0; c < recs.length; c++) { recs[c].wtot = wkQ(recs[c]); recs[c].upd = Date.now(); }
 }
+/* YH / XC 也按「每周总量 ÷ 2」落，并且每种形式的月 YH 四周合计不变 */
+function _mtSpreadYH(list, k) {
+  var d = monthTgtData(k), n = list.length, recs = [];
+  for (var i = 0; i < n; i++) { var r0 = findWeekTable(list[i]); if (r0) recs.push(r0); }
+  if (!recs.length) return;
+  var cap = {}, cell = {}, rsum = {}, csum = [];
+  for (var a = 0; a < TYPES.length; a++) { cap[TYPES[a]] = []; cell[TYPES[a]] = []; }
+  for (var w = 0; w < recs.length; w++) {
+    var qw = 0;
+    for (var b = 0; b < TYPES.length; b++) {
+      var t = TYPES[b], rr = rowOf(recs[w], t), qq = num(rr.l) + num(rr.n);
+      cap[t].push(qq); qw += qq;
+    }
+    csum.push(Math.round(qw / 2));
+  }
+  var rtot = 0, colTot = 0;
+  for (var c = 0; c < TYPES.length; c++) {
+    var t2 = TYPES[c], o = d[t2] || {}, y2 = num(o.yh), Q2 = 0;
+    for (var c2 = 0; c2 < cap[t2].length; c2++) Q2 += cap[t2][c2];
+    if (!y2 && Q2) y2 = Math.round(Q2 / 2);
+    if (y2 > Q2) y2 = Q2;
+    rsum[t2] = y2; rtot += y2;
+  }
+  for (var c3 = 0; c3 < csum.length; c3++) colTot += csum[c3];
+  /* 行和与列和先对齐 */
+  if (rtot !== colTot) {
+    var dif = colTot - rtot, order = TYPES.slice().sort(function (x, y) { return rsum[y] - rsum[x]; });
+    for (var c4 = 0; c4 < order.length && dif !== 0; c4++) {
+      var tt = order[c4], Q3 = 0;
+      for (var c5 = 0; c5 < cap[tt].length; c5++) Q3 += cap[tt][c5];
+      if (dif > 0 && rsum[tt] < Q3) { rsum[tt]++; dif--; }
+      else if (dif < 0 && rsum[tt] > 0) { rsum[tt]--; dif++; }
+    }
+  }
+  /* 按各周该形式的条数占比摊，并按小数大小补零头 */
+  for (var e = 0; e < TYPES.length; e++) {
+    var t3 = TYPES[e], arr = cap[t3], sum3 = 0;
+    for (var e1 = 0; e1 < arr.length; e1++) sum3 += arr[e1];
+    cell[t3] = [];
+    for (var e2 = 0; e2 < recs.length; e2++) cell[t3].push(0);
+    if (!sum3) continue;
+    var rem = rsum[t3], fr = [];
+    for (var e3 = 0; e3 < recs.length; e3++) {
+      var raw = rsum[t3] * arr[e3] / sum3, fl = Math.floor(raw);
+      if (fl > arr[e3]) fl = arr[e3];
+      cell[t3][e3] = fl; rem -= fl; fr.push([raw - fl, e3]);
+    }
+    fr.sort(function (x, y) { return y[0] - x[0]; });
+    var gi = 0;
+    while (rem > 0 && gi < 200) {
+      var idx2 = fr[gi % fr.length][1];
+      if (cell[t3][idx2] < arr[idx2]) { cell[t3][idx2]++; rem--; }
+      gi++;
+      if (gi > fr.length * 4 && rem > 0) break;
+    }
+  }
+  /* 列（每周）拉平到 round(总量/2)，行（形式）合计保持不变 */
+  for (var pass = 0; pass < 400; pass++) {
+    var over = -1, under = -1;
+    for (var f1 = 0; f1 < recs.length; f1++) {
+      var cs = 0;
+      for (var f2 = 0; f2 < TYPES.length; f2++) cs += cell[TYPES[f2]][f1];
+      if (cs > csum[f1] && (over < 0 || cs - csum[f1] > 0)) over = f1;
+      if (cs < csum[f1] && under < 0) under = f1;
+    }
+    if (over < 0 || under < 0) break;
+    var moved = false;
+    for (var g = 0; g < TYPES.length && !moved; g++) {
+      var tg = TYPES[g];
+      if (cell[tg][over] > 0 && cell[tg][under] < cap[tg][under]) {
+        cell[tg][over]--; cell[tg][under]++; moved = true;
+      }
+    }
+    if (!moved) break;
+  }
+  /* 写入每一行：YH 拆成 我·YH / A·YH */
+  for (var h = 0; h < recs.length; h++) {
+    for (var h2 = 0; h2 < TYPES.length; h2++) {
+      var th = TYPES[h2], rx = rowOf(recs[h], th);
+      var qh = num(rx.l) + num(rx.n), meh = Math.min(qh, num(rx.me)), subh = qh - meh;
+      var yh2 = Math.min(qh, cell[th][h]);
+      var meY2 = qh > 0 ? Math.round(yh2 * meh / qh) : 0;
+      if (meY2 > meh) meY2 = meh;
+      var subY2 = yh2 - meY2;
+      if (subY2 > subh) { subY2 = subh; meY2 = Math.min(meh, Math.max(0, yh2 - subY2)); }
+      rx.meY = meY2; rx.subY = subY2; rx.yh = meY2 + subY2; rx.xc = Math.max(0, qh - rx.yh);
+      rx.l1 = qh > 0 ? Math.min(num(rx.l), Math.round(num(rx.l) * rx.yh / qh)) : 0;
+    }
+  }
+}
 /* 单个按钮：把这一周该分到的那一份填进来 */
 function applyMonthTgtToWeek(i) {
   var rec = weekTables[i]; if (!rec) { try { alert("没找到这一周的数据，刷新页面再试"); } catch (e) { } return; }
@@ -6112,6 +6202,7 @@ function applyMonthTgtToAllWeeks(i) {
     out2.push(r9.ws + " ~ " + weekEndOf(r9.ws) + "　" + qq9 + " 条（YH " + yh9 + " / XC " + (qq9 - yh9) + "）");
   }
   out = out2; sum = sum2;
+  try { _mtSpreadYH(list, k); } catch (e12) { }
   try { saveWeekTables(true); } catch (e4) { }
   try { renderSheetList(); refreshProg(); renderWeekDone(); } catch (e5) { }
   /* 逐形式核对：四周加起来 vs 月目标 */
