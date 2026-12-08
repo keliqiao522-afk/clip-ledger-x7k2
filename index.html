@@ -9018,7 +9018,7 @@ var aCloudCache = null, aCloudAt = 0;
 function aStatLine() {
   var el = $("aStatLine");
   if (!el) return;
-  var items = aStore().items || [];
+  var items = (aStore().items || []).filter(function (it) { return it && it.date; });
   var latest = "";
   items.forEach(function (it) { if (it.date && it.date > latest) latest = it.date; });
   function paint() {
