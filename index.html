@@ -9215,15 +9215,16 @@ function aRowNoteSet(ws, t, v) {
   aSaveStore(o);
 }
 function aDayReasonOf(ds) {
-  var rs = aDayNote(ds) || "";
   var mt = [];
   try {
+    var rs = aDayNote(ds) || "";
+    if (rs) mt.push(rs);
     (aStore().misses || []).forEach(function (m) {
-      if (m && String(m.date) === String(ds) && m.reason) mt.push(m.reason);
+      if (m && String(m.date) === String(ds) && m.reason) mt.push(String(m.reason));
     });
   } catch (e) { }
-  mt = mt.filter(function (x, i2) { return mt.indexOf(x) === i2; });
-  return (rs + (rs && mt.length ? "；" : "") + mt.join("；")).trim();
+  mt = mt.filter(function (x, i2) { return x && mt.indexOf(x) === i2; });
+  return mt.join("；");
 }
 function aDailyPanel(ws) {
   var rows = aDailyRows(ws), td = today();
