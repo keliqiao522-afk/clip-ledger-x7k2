@@ -321,8 +321,12 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
   }
 
   var hydrating = true, pending = {}, timer = null, chip = null, pulledOK = false, isFirstUpload = false, flushing = false;
+  var authExpired = false; /* 登录已过期：提示优先，不被「同步中/只读预览」等普通状态盖掉 */
 
-  function setChip(text, cls) { if (chip) { chip.textContent = text; chip.className = "cloudChip " + (cls || ""); } }
+  function setChip(text, cls) {
+    if (authExpired && String(text).indexOf("登录已过期") < 0) return;
+    if (chip) { chip.textContent = text; chip.className = "cloudChip " + (cls || ""); }
+  }
   function hm() { var d = new Date(); return ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2); }
 
   /* ---------- 1) 打开先拉云端（匿名可读） ---------- */
@@ -873,7 +877,8 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
       } else {
         for (var kk in sending) { if (!(kk in pending)) pending[kk] = sending[kk]; }
         savePending();
-        setChip("⚠ 同步失败，点这里重试", "fail");
+        if (sess && sess.expires_at && sess.expires_at < Date.now()) setChip("⚠ 登录已过期，点这里重新登录再同步", "fail");
+        else setChip("⚠ 同步失败，点这里重试", "fail");
       }
     });
   }
@@ -987,8 +992,46 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
     }
   }
 
+  /* 登录态还在但已过期/临期：静默续期 → 用存下的密码补登 → 都失败就清掉登录态转只读并提示，
+     绝不留在"界面能编辑、数据只存本机、别的电脑看不到"的状态 */
+  var renewing = false;
+  function renewSession() {
+    if (renewing) return;
+    renewing = true;
+    function fallbackToReadOnly() {
+      renewing = false;
+      clearSess();
+      guardEdits();
+      var old = document.getElementById("cloudAuthBar");
+      if (old) old.remove();
+      buildAuthBar();
+      authExpired = true;
+      setChip("⚠ 登录已过期，请重新登录后才会同步", "fail");
+      toast("登录已过期：先登录，本机数据才会同步到云端");
+    }
+    function tryPwd() {
+      var cr = null;
+      try { cr = readCred(); } catch (e) { cr = null; }
+      var em = (sess && sess.email) || (cr && cr.em) || "";
+      var pwRaw = (sess && sess.pw) || (cr && cr.pw) || "";
+      if (em && pwRaw) {
+        pwdLogin(em, deobf(pwRaw), function (ok) {
+          if (ok) { renewing = false; enableEditing(); setChip("☁ 已重新登录 " + hm(), "ok"); setTimeout(pushLeftoverPending, 400); }
+          else fallbackToReadOnly();
+        });
+      } else fallbackToReadOnly();
+    }
+    ensureToken().then(function () {
+      renewing = false;
+      enableEditing();
+      setChip("☁ 已登录 " + hm(), "ok");
+      setTimeout(pushLeftoverPending, 400);
+    }).catch(tryPwd);
+  }
+
   function enableEditing() {
     document.body.classList.remove("ro");
+    authExpired = false;
     var old = document.getElementById("cloudAuthBar");
     if (old) old.remove();
     buildAuthBar();
@@ -1061,6 +1104,7 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
     chip.title = "点一下：重试未同步的数据；再从云端重新拉取会弹确认";
     chip.onclick = function () {
       if (aMode() && !logged()) { toast("A 端不用登录：填好条数点「＋ 登记」会自动同步给号主"); return; }
+      if (!aMode() && sess && sess.expires_at && sess.expires_at < Date.now()) { toast("登录已过期，正在重新登录…"); renewSession(); return; }
       if (!pulledOK) { location.reload(); return; }
       if (staleHint) { staleHint = false; pullAndReload(); return; }
       var n = 0; for (var k in pending) n++;
@@ -1145,6 +1189,8 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
     buildAuthBar();
     buildChip();
     if (!logged()) { guardEdits(); tryRestore(); }
+    /* 有登录态但已过期/5 分钟内到期：先静默续期，别让"看着能编辑、其实传不上去"发生 */
+    else if (!sess.expires_at || sess.expires_at < Date.now() + 300000) { renewSession(); }
     if (pulledOK && isFirstUpload && logged()) uploadLocalAll();
     if (!pulledOK) setChip("⚠ 云端未连接，点这里重试", "fail");
     if (logged()) setTimeout(pushLeftoverPending, 600);
