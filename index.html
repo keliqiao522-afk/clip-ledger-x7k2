@@ -6017,6 +6017,26 @@ function applyMonthTgtToAllWeeks(i) {
     sum += res.q; yhSum += yh; monthTot = res.monthTot;
     out.push(w.ws + " ~ " + weekEndOf(w.ws) + "　" + res.q + " 条（YH " + yh + " / XC " + (res.q - yh) + "）");
   }
+  /* 收尾：四舍五入零头补到最后一周，保证各周合计正好等于月度目标 */
+  if (out.length && sum !== monthTot) {
+    var lastRec = weekTables[weekTables.length - 1], dq = monthTot - sum, bestT = null, bestQ = -1;
+    for (var bt = 0; bt < TYPES.length; bt++) {
+      var bq2 = rowQ(lastRec, TYPES[bt]);
+      if (bq2 > bestQ) { bestQ = bq2; bestT = TYPES[bt]; }
+    }
+    if (bestT) {
+      var bR = rowOf(lastRec, bestT), newN = Math.max(0, num(bR.n) + dq);
+      bR.n = newN;
+      var nq2 = num(bR.l) + bR.n;
+      if (bR.yh > nq2) bR.yh = nq2;
+      bR.xc = nq2 - bR.yh;
+      lastRec.wtot = Math.max(0, num(lastRec.wtot) + dq);
+      var li = weekTables.indexOf(lastRec);
+      if (li >= 0) { try { refreshWeekTable(li); } catch (e7) { } }
+      out[out.length - 1] = lastRec.ws + " ~ " + weekEndOf(lastRec.ws) + "　" + lastRec.wtot + " 条（含零头调整）";
+      sum = monthTot;
+    }
+  }
   try { saveWeekTables(true); } catch (e4) { }
   try { renderSheetList(); refreshProg(); renderWeekDone(); } catch (e5) { }
   try {
@@ -8664,7 +8684,7 @@ function renderSheetList() {
       + '<button class="mini" onclick="expCard(\'plan\',\'csv\',' + i + ',\'A\')" title="同 A 模板的表格文件">CSV</button>'
       + '<button class="mini" onclick="jumpMonthTgt()" title="周目标从月度目标来，去改月度目标">月度目标</button>'
       + '<button class="mini blue" onclick="applyMonthTgtToWeek(' + i + ')" title="按「月度目标」把这一周该做多少条摊出来：挂链/不挂链/我自己剪，一次填好">📅 一键生成本周目标</button>'
-      + '<button class="mini" onclick="applyMonthTgtToAllWeeks(' + i + ')" title="把这个月的月度目标按周平摊到该月覆盖的每一周（四周加起来＝月度目标）">📅 整月按周排完（' + '四周）</button>'
+      + '<button class="mini" onclick="applyMonthTgtToAllWeeks(' + i + ')" title="把这个月的月度目标按周平摊到该月覆盖的每一周（四周加起来＝月度目标）">📅 整月按周排完</button>'
       + '<button class="mini blue" onclick="copyLastWeekTarget(' + i + ')" title="把上一周的目标（总量/账号/周度目标/各类型挂链·不挂链/挂链YH·XC）填到这一周，不带款号明细">📋 套用上周目标</button>'
       + '<button class="mini savebig" onclick="saveWeekCard(' + i + ')">保存这一周</button>'
       + '<button class="mini" onclick="restoreWeekBak()" title="万一数据被覆盖，回到上一份本机备份">恢复上一份</button>'
