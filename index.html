@@ -2917,15 +2917,15 @@ function refreshProg() {
   }
 }
 function renderRecords() {
-  $("recHead").innerHTML = "<tr><th>日期</th><th>账号</th><th>谁剪</th>" + TYPES.map(function (t) { return "<th>" + t + "</th>"; }).join("") + "<th>当日合计</th><th>款号</th><th>备注</th><th>操作</th></tr>";
+  $("recHead").innerHTML = "<tr><th>日期</th><th>账号</th><th>谁剪</th>" + TYPES.map(function (t) { return "<th>" + t + "</th>"; }).join("") + "<th>当日合计</th><th>款号</th><th>备注</th><th>未完成原因</th><th>操作</th></tr>";
   var kw = $("kw").value.trim().toLowerCase();
   var list = data.filter(function (r) {
     if (!kw) return true;
-    var hay = r.date + " " + (r.note || "");
+    var hay = r.date + " " + (r.note || "") + " " + (r.aWhy || "");
     for (var n in r.items) if (r.items.hasOwnProperty(n)) hay += " " + n + " " + (r.items[n].detail || "");
     return hay.toLowerCase().indexOf(kw) > -1;
   }).sort(function (a, b) { return b.date.localeCompare(a.date); });
-  if (!list.length) { $("recBody").innerHTML = '<tr><td colspan="' + (TYPES.length + 7) + '"><div class="empty">还没有记录，先在上面填一天的数据吧</div></td></tr>'; return; }
+  if (!list.length) { $("recBody").innerHTML = '<tr><td colspan="' + (TYPES.length + 8) + '"><div class="empty">还没有记录，先在上面填一天的数据吧</div></td></tr>'; return; }
   $("recBody").innerHTML = list.map(function (r) {
     var sum = 0, hasDetail = false, dets = [];
     TYPES.forEach(function (t) {
@@ -2938,9 +2938,10 @@ function renderRecords() {
       return '<td><span class="pair"><b>' + (it.link || 0) + "</b> / <span>" + (it.nolink || 0) + "</span></span></td>";
     }).join("");
     return "<tr><td>" + r.date + wdHtml(r.date) + '<div class="wktag">' + weekLabel(r.date) + "</div></td><td>" + (esc(r.account) || '<span class="zero">—</span>') + "</td><td>" + (r.owner === "sub" ? "下属" : "我") + "</td>" + cells + "<td><b>" + sum + '</b></td><td class="prepcell">' + (logCodesText(r.codes) || '<span class="zero">—</span>') + '</td><td class="note">' + (esc(r.note) || "—") + "</td>"
+      + '<td class="note">' + (r.aWhy ? '<span style="color:#dc2626;font-weight:700">' + esc(r.aWhy) + "</span>" : '<span class="zero">—</span>') + "</td>"
       + '<td><div class="ops">' + (hasDetail ? '<button class="mini blue" onclick="toggleDetail(' + r.id + ')">明细</button>' : "")
       + (r.aDate ? '<span style="font-size:12px;color:#059669">A 自己改</span></div></td></tr>' : '<button class="mini" onclick="editRec(' + r.id + ')">编辑</button>' + '<button class="mini red" onclick="delRec(' + r.id + ')">删除</button></div></td></tr>')
-      + '<tr class="detail" id="d' + r.id + '" style="display:none"><td colspan="' + (TYPES.length + 7) + '">' + (dets.join(" ｜ ") || "无素材备注") + (logCodesText(r.codes) ? " ｜ 款号：" + logCodesText(r.codes) : "") + "</td></tr>";
+      + '<tr class="detail" id="d' + r.id + '" style="display:none"><td colspan="' + (TYPES.length + 8) + '">' + (dets.join(" ｜ ") || "无素材备注") + (logCodesText(r.codes) ? " ｜ 款号：" + logCodesText(r.codes) : "") + "</td></tr>";
   }).join("");
 }
 function renderAccList() {
@@ -9654,8 +9655,8 @@ function aMergeIntoData() {
   var missNote = {};
   Object.keys(missKey).forEach(function (k2) {
     var arr = missKey[k2];
-    missNote[k2] = "A 端未完成：" + arr.map(function (m) {
-      return (m.t || "") + (m.link ? "·挂链" : "·不挂链") + " " + (num(m.mn) || 0) + " 条" + (m.reason ? "（" + m.reason + "）" : "");
+    missNote[k2] = arr.map(function (m) {
+      return (m.t || "") + (m.link ? "·挂链" : "·不挂链") + " " + (num(m.mn) || 0) + " 条" + (m.reason ? "：" + m.reason : "");
     }).join("；");
     byKey[k2] = byKey[k2] || { date: arr[0].date, proj: String(arr[0].p || "").toUpperCase(), rows: {} };
   });
@@ -9681,18 +9682,17 @@ function aMergeIntoData() {
       changed = true;
     }
     if (!g.rows || !Object.keys(g.rows).length) {
-      /* 只有未完成原因、没有条数：建一条 0 条的记录，只放备注 */
+      /* 只有未完成原因、没有条数：建一条 0 条的记录，原因单独一列 */
       var mn2 = missNote[k] || "";
-      if (rec.note !== mn2) { rec.note = mn2; changed = true; }
+      if ((rec.aWhy || "") !== mn2) { rec.aWhy = mn2; changed = true; }
       rec.aMiss = 1;
       return;
     }
     if (rec.aMiss) { rec.aMiss = 0; }
     if (missKey[k]) {
-      var baseNote = proj ? ("A 端登记（" + proj + " · 自动同步）") : "A 端登记（自动同步）";
-      var nn2 = baseNote + "｜" + missNote[k];
-      if (rec.note !== nn2) { rec.note = nn2; changed = true; }
-    }
+      var mn3 = missNote[k] || "";
+      if ((rec.aWhy || "") !== mn3) { rec.aWhy = mn3; changed = true; }
+    } else if (rec.aWhy) { rec.aWhy = ""; changed = true; }
     TYPES.forEach(function (t) {
       var w = g.rows[t] || { link: 0, nolink: 0 };
       var cur = rec.items[t] || null;
