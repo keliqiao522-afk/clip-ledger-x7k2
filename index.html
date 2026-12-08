@@ -5993,6 +5993,31 @@ function _allocIdx(total, n, i) {
   var up = Math.floor((i + 1) * rem / n) > Math.floor(i * rem / n);
   return base + (up ? 1 : 0);
 }
+/* 硬规则：一个发布账号一周 28 条挂链 → 一周合计 28 条（YH 14 / XC 14）。
+   这 28 条按月度目标里各形式的挂链占比分下去。 */
+var RULE_LINK_WEEK = 28;
+function _ruleLinkTotal(d) {
+  var tot = 0, w = [];
+  for (var i = 0; i < TYPES.length; i++) {
+    var o = d[TYPES[i]] || {};
+    var v = num(o.link) + num(o.linkSub);
+    w.push(v); tot += v;
+  }
+  return { w: w, tot: tot };
+}
+function _ruleLinkShare(i, LTform, d) {
+  var all = _ruleLinkTotal(d);
+  if (!all.tot) return LTform;
+  var alloc = [], used = 0, fr = [];
+  for (var j = 0; j < all.w.length; j++) {
+    var rawv = RULE_LINK_WEEK * all.w[j] / all.tot, fl = Math.floor(rawv);
+    alloc.push(fl); used += fl; fr.push([rawv - fl, j]);
+  }
+  fr.sort(function (a, b) { return b[0] - a[0]; });
+  var gi = 0;
+  while (used < RULE_LINK_WEEK && gi < 50) { alloc[fr[gi % fr.length][1]]++; used++; gi++; }
+  return alloc[i];
+}
 function _mtAssignWeek(rec, k, list, idx) {
   var d = monthTgtData(k), n = list.length, sumQ = 0, sumYH = 0, lines = [];
   for (var i = 0; i < TYPES.length; i++) {
@@ -6001,7 +6026,7 @@ function _mtAssignWeek(rec, k, list, idx) {
     var LT = lkT + lsT, NT = nlT + Math.max(0, subT - lsT), QT = LT + NT, MT = lkT + nlT;
     var YHT = num(o.yh) || Math.round(QT / 2);
     var q = _allocIdx(QT, n, idx);
-    var l = Math.min(q, _allocIdx(LT, n, idx));
+    var l = Math.min(q, _ruleLinkShare(i, LT, d));
     var nn = q - l;
     var me = Math.min(q, _allocIdx(MT, n, idx));
     var sub = q - me;
@@ -6053,10 +6078,8 @@ function _mtEvenWeeks(list, k) {
       var rh = rowOf(recs[hi], TYPES[t]), rl = rowOf(recs[lo], TYPES[t]);
       var qh = num(rh.l) + num(rh.n), ql = num(rl.l) + num(rl.n);
       /* 只挪「不是我自己剪」的那部分，免得把我剪数吃掉 */
-      if (qh > ql && qh > 0 && (qh - 1) >= num(rh.me)) {
-        if (num(rh.n) > 0) rh.n = num(rh.n) - 1;
-        else if (num(rh.l) > 0) rh.l = num(rh.l) - 1;
-        else continue;
+      if (qh > ql && qh > 0 && num(rh.n) > 0 && (qh - 1) >= num(rh.me)) {
+        if (num(rh.n) > 0) rh.n = num(rh.n) - 1; else continue;
         rl.n = num(rl.n) + 1;
         _fixWeekRow(recs[hi], TYPES[t]); _fixWeekRow(recs[lo], TYPES[t]);
         done = true;
@@ -6218,11 +6241,19 @@ function applyMonthTgtToAllWeeks(i) {
     if (q4 !== QT) allOk = false;
     if (QT > 0) chk.push(t + " 月 " + QT + " → 四周 " + q4 + (q4 === QT ? " ✅" : " ✗") + "（挂 " + l4 + "，我剪 " + m4 + "，YH " + y4 + "）");
   }
+  var sumLink4 = 0, sumLinkM = 0;
+  for (var s1 = 0; s1 < TYPES.length; s1++) {
+    var tL = TYPES[s1], oL = d[tL] || {};
+    sumLinkM += num(oL.link) + num(oL.linkSub);
+    for (var s2 = 0; s2 < list.length; s2++) sumLink4 += num(rowOf(findWeekTable(list[s2]), tL).l);
+  }
   var monthTot = 0; for (var c2 = 0; c2 < TYPES.length; c2++) { var o2 = d[TYPES[c2]] || {}; monthTot += (num(o2.link) + num(o2.linkSub)) + (num(o2.nolink) + Math.max(0, num(o2.sub) - num(o2.linkSub))); }
   try {
     alert("已按「" + mtRangeLabelOf(k) + "」逐行平分到 " + list.length + " 周：\n\n" + out.join("\n")
       + "\n\n逐形式核对（四周合计 vs 月度目标）：\n" + chk.join("\n")
-      + "\n\n总计 " + sum + " / 月目标 " + monthTot + (allOk && sum === monthTot ? "　全部对上 ✅" : "　有零头，差 1~2 条属正常")
+      + "\n\n挂链：每周固定 " + RULE_LINK_WEEK + " 条（YH 14 / XC 14），四周 " + (sumLink4) + " 条"
+      + "；月目标挂链 " + (sumLinkM) + " 条" + (sumLink4 === sumLinkM ? " ✅" : "（差 " + (sumLinkM - sumLink4) + " 条：每周 28 是硬规则，月目标那边要不要改成 " + sumLink4 + "？）")
+      + "\n总计 " + sum + " / 月目标 " + monthTot + (allOk && sum === monthTot ? "　全部对上 ✅" : "　有零头，差 1~2 条属正常")
       + "\n每周差 1 条是因为月目标除不尽（比如 30÷4），四周加起来仍是整数。");
   } catch (e6) { }
 }
