@@ -8909,7 +8909,7 @@ function renderOnlyWeekPicker() {
     opts.push('<option value="' + rec.id + '"' + (String(rec.id) === onlyWeekKey ? " selected" : "") + ">" + lab + "</option>");
   });
   /* 选中的周已被删掉时回落到全部 */
-  if (onlyWeekKey && !weekTables.some(function (r) { return String(r.id) === onlyWeekKey; })) onlyWeekKey = "";
+  if (onlyWeekKey && onlyWeekKey !== "all" && !weekTables.some(function (r) { return String(r.id) === onlyWeekKey; })) onlyWeekKey = "";
   sel.innerHTML = opts.join("");
 }
 function renderSheetList() {
