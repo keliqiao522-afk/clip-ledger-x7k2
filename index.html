@@ -9963,10 +9963,7 @@ function exportRangeSum(fmt) {
   var FONT = "'Microsoft YaHei','PingFang SC','Hiragino Sans GB',sans-serif";
   var cols = [{ w: 320, t: "周期 / 周次" }, { w: 230, t: "主推品 / 活动" }, { w: 240, t: "周主目标" }, { w: 175, t: "内容形式" }].concat(vals);
   var W = 0; cols.forEach(function (c) { W += c.w; });
-  var rsn = withReasons ? aReasonRows(ws) : null;
-  var RSN_RH = 58, RSN_TT = 60, RSN_HD = 56;
-  var rsnH = rsn ? (RSN_TT + RSN_HD + Math.max(1, rsn.length) * RSN_RH + 26) : 0;
-  var nRows = TYPES.length, HDR = 88, RH = 74, TOTR = 80, H = HDR + RH * nRows + TOTR + rsnH, S = 2;
+  var nRows = TYPES.length, HDR = 88, RH = 74, TOTR = 80, H = HDR + RH * nRows + TOTR, S = 2;
   var cv = document.createElement("canvas");
   cv.width = W * S; cv.height = H * S;
   var ctx = cv.getContext("2d");
@@ -10124,7 +10121,10 @@ function exportWeekDone(fmt, wsOpt, withReasons) {
   var FONT = "'Microsoft YaHei','PingFang SC','Hiragino Sans GB',sans-serif";
   var cols = [{ w: 300, t: "周期 / 周次" }, { w: 220, t: "主推品" }, { w: 240, t: "周主目标" }, { w: 170, t: "内容形式" }].concat(vals);
   var W = 0; cols.forEach(function (c) { W += c.w; });
-  var nRows = TYPES.length, HDR = 88, RH = 74, TOTR = 80, H = HDR + RH * nRows + TOTR, S = 2;
+  var rsn = withReasons ? aReasonRows(ws) : null;
+  var RSN_RH = 58, RSN_TT = 60, RSN_HD = 56;
+  var rsnH = rsn ? (RSN_TT + RSN_HD + Math.max(1, rsn.length) * RSN_RH + 26) : 0;
+  var nRows = TYPES.length, HDR = 88, RH = 74, TOTR = 80, H = HDR + RH * nRows + TOTR + rsnH, S = 2;
   var cv = document.createElement("canvas");
   cv.width = W * S; cv.height = H * S;
   var ctx = cv.getContext("2d");
