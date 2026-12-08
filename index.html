@@ -6259,7 +6259,7 @@ function openMonthCal(i) {
     td += '<td style="border:1px solid #e5e7eb;padding:7px;background:#eff6ff;vertical-align:top;width:120px">'
       + '<div style="font-size:15px;font-weight:800;color:#1d4ed8">' + wk[w3].q + ' 条</div>'
       + '<div style="font-size:11px;color:#1d4ed8;margin-top:3px">YH ' + yhW + " / XC " + (wk[w3].q - yhW) + "</div>"
-      + '<div style="font-size:11px;color:#6b7280;margin-top:2px">挂 28（混剪）</div>'
+      + '<div style="font-size:11px;color:#6b7280;margin-top:2px">挂 ' + (mm.colL ? mm.colL[w3] : RULE_LINK_WEEK) + '（混剪）</div>'
       + '<div style="font-size:11px;color:#6b7280;margin-top:2px">工作日 ' + wk[w3].n + " 天</div>"
       + '<div style="font-size:11px;color:#6b7280">日均 ' + per + "</div></td></tr>";
   }
@@ -6267,12 +6267,12 @@ function openMonthCal(i) {
     + '<div style="background:#fff;border-radius:14px;box-shadow:0 18px 48px rgba(0,0,0,.28);padding:16px 18px 20px;max-width:1120px;width:100%">'
     + '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">'
     + '<div style="font-size:17px;font-weight:800;color:#111827">📆 ' + mtRangeLabelOf(k) + ' 月历排期</div>'
-    + '<div style="font-size:12px;color:#6b7280">每周日休息不排 · 每周 120 条 · 挂链每周 28 条（混剪，YH14/XC14）</div>'
+    + '<div style="font-size:12px;color:#6b7280">整月覆盖 · 每周日休息 · 日均 ' + (mm.totW > 0 ? (mm.qT / mm.totW).toFixed(1) : "-") + ' 条 · 满周挂链 28 条（混剪）</div>'
     + '<div style="flex:1"></div><span id="mcalCopyMsg" style="font-size:12px;color:#059669;font-weight:700"></span>'
     + '<button onclick="copyMonthCal()" style="border:1px solid #d1d5db;background:#fff;border-radius:8px;padding:6px 12px;font-size:13px;cursor:pointer">复制文字版</button>'
     + '<button onclick="closeMonthCal()" style="border:0;background:#1d4ed8;color:#fff;border-radius:8px;padding:6px 14px;font-size:13px;cursor:pointer">关闭</button>'
     + '</div><table style="border-collapse:collapse;width:100%"><thead><tr>' + th + "</tr></thead><tbody>" + td + "</tbody></table>"
-    + '<div style="margin-top:10px;font-size:12px;color:#6b7280">说明：每天的条数是「该周每个形式 ÷ 本周工作日」分出来的，周日的格子不排；跨月的周（如 12-28）只算本月内的日子。</div>'
+    + '<div style="margin-top:10px;font-size:12px;color:#6b7280">说明：每天条数 = 该周每个形式 ÷ 本周工作日（除不尽的零头分散到不同天），周日的格子不排；跨月的周只算本月内的日子（如 11-30 那周只算 12/1–12/5，12-28 那周只算 12/28–12/31）。</div>'
     + "</div></div>";
   closeMonthCal();
   var div = document.createElement("div");
