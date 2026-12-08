@@ -8805,6 +8805,45 @@ function aLogMergeJS(L, C) {
   items = items.filter(function (it) { return !del[String(it.id)]; });
   return { items: items, notes: notes, del: dl };
 }
+/* A 端免登录读周计划：直接拿云端的周表，不需要登录，也不靠号主电脑开着 */
+function aPullPlanCloud() {
+  var c = window.__cloud || {};
+  if (!c.full || !c.key) return;
+  fetch(c.full + "?select=key,value&key=eq.clipWeekTablesV1&apikey=" + encodeURIComponent(c.key))
+    .then(function (r) { return r.ok ? r.json() : []; })
+    .then(function (rows) {
+      if (!rows || !rows.length) return;
+      var arr = []; try { arr = JSON.parse(String(rows[0].value || "[]")) || []; } catch (e0) { arr = []; }
+      if (!arr.length) return;
+      var local = []; try { local = JSON.parse(localStorage.getItem("clipWeekTablesV1") || "[]") || []; } catch (e1) { local = []; }
+      var idx = {}, out = [];
+      local.forEach(function (r) { if (!r) return; var k = String(r.id || r.ws || ""); idx[k] = out.length; out.push(r); });
+      var changed = false;
+      arr.forEach(function (cr) {
+        if (!cr) return;
+        var k = String(cr.id || cr.ws || "");
+        if (idx[k] === undefined) {
+          /* 本机没有这条：先看有没有同周的其他副本，有就换掉（同周只留一条） */
+          var same = -1;
+          for (var i = 0; i < out.length; i++) if (out[i] && out[i].ws === cr.ws) { same = i; break; }
+          if (same >= 0) {
+            if ((cr.upd || 0) > (out[same].upd || 0)) { out[same] = cr; changed = true; }
+          } else { idx[k] = out.length; out.push(cr); changed = true; }
+          return;
+        }
+        if ((cr.upd || 0) > (out[idx[k]].upd || 0)) { out[idx[k]] = cr; changed = true; }
+      });
+      if (!changed) return;
+      try { localStorage.setItem("clipWeekTablesV1", JSON.stringify(out)); } catch (e2) { }
+      try {
+        if (window.weekTables && window.weekTables.push) {
+          window.weekTables.length = 0;
+          out.forEach(function (r) { window.weekTables.push(r); });
+        }
+      } catch (e3) { }
+      try { renderA(); } catch (e4) { }
+    }).catch(function () { });
+}
 /* A 端直写云端：先取云端那一份，按登记 id 合并，再整条写回。不需要登录。 */
 function aPushDirect() {
   if (A_CLOUD_OFF) { aPushCloud(); return; }
@@ -9673,6 +9712,7 @@ window.addEventListener("load", function () {
 <script>window.addEventListener('load',function(){try{
   setTimeout(aPullCloud,800);
   setInterval(aPullCloud,45000);
+  if (aMode()) { setTimeout(aPullPlanCloud, 500); setInterval(aPullPlanCloud, 300000); }
   if(!aMode()){
     setTimeout(function(){try{dedupAData();aMergeIntoData();}catch(e4){}},1200);
   }else{
