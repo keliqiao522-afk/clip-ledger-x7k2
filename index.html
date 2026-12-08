@@ -1450,6 +1450,8 @@ body.mode-a h1 { font-size: 22px; }
         <button class="mini blue" onclick="exportWeekSheet('done','img')">导出周完成量（表格图）</button>
         <button class="mini" onclick="exportWeekSheet('plan','img')">导出周计划（表格图）</button>
         <button class="mini" onclick="exportWeekSheet('done','csv')">导出周完成量 CSV</button>
+        <button class="mini green" onclick="exportWeekDone('img',null,true)" title="跟周完成量表格图一样，下面多一块所有未完成原因明细">导出周完成＋未完成原因</button>
+        <button class="mini" onclick="exportWeekDone('csv',null,true)" title="CSV 版：周完成量 ＋ 未完成原因明细">＋原因 CSV</button>
       </div>
     </div>
     <div class="nav" style="gap:8px;margin-bottom:8px;display:flex;align-items:center;flex-wrap:wrap;font-size:13px">
@@ -1479,6 +1481,7 @@ body.mode-a h1 { font-size: 22px; }
       </table>
     </div>
     <p class="legend" id="dNote" style="margin:8px 0 0"></p>
+    <div id="aReasonBox"></div>
     <p class="legend">周目标＝「月度目标」按当月天数摊到这一周（跨月就把两段加起来），四舍五入取整；今日目标＝本周目标÷7。完成量按台账登记的真实条数算。</p>
   </div>
 
@@ -5770,6 +5773,7 @@ function renderWeekDone() {
   if ($("dDone")) $("dDone").innerHTML = dsum + "<small>条</small>";
   if ($("dLeft")) $("dLeft").innerHTML = Math.max(0, dag.sum - dsum) + "<small>条</small>";
   if ($("dNote")) $("dNote").textContent = "今日目标＝本周目标÷7 · 今天 " + today() + " 已登记 " + dsum + " 条";
+  try { renderAReasons(ws); } catch (eR) { }
 }
 function setStyle(ws, t, v) {
   var rec = ensureWeekTable(ws);
@@ -6947,6 +6951,41 @@ function weekSheetLegacy(mode, fmt, wsOpt) {
   ctx.fillText("拍" + p.cap.shoot + " + 剪" + p.cap.edit, tX + cols[3].w + (cols[4].w + cols[5].w + cols[6].w) / 2, sy + SHOOT / 2);
   ctx.fillText(String(p.cap.shoot + p.cap.edit), tX + cols[3].w + cols[4].w + cols[5].w + cols[6].w + cols[7].w / 2, sy + SHOOT / 2);
   /* 外框 */
+  if (rsn) {
+    var ry = HDR + RH * nRows + TOTR;
+    ctx.fillStyle = "#ffffff"; ctx.fillRect(0, ry, W, rsnH);
+    ctx.fillStyle = "#0f766e"; ctx.fillRect(0, ry, W, RSN_TT);
+    ctx.textAlign = "left"; ctx.fillStyle = "#ffffff"; ctx.font = "bold 24px " + FONT;
+    ctx.fillText("未完成原因明细（A 填写 · 共 " + rsn.length + " 行）", 20, ry + RSN_TT / 2);
+    ctx.textAlign = "center";
+    var rw = [190, 250, 330], rlast = Math.max(260, W - 770);
+    var rcols = [{ w: 190, t: "日期" }, { w: 250, t: "缺什么" }, { w: 330, t: "已剪/目标（切片 ｜ 挂链）" }, { w: rlast, t: "原因" }];
+    ctx.fillStyle = "#f1f5f9"; ctx.fillRect(0, ry + RSN_TT, W, RSN_HD);
+    var rx = 0; ctx.font = "bold 20px " + FONT; ctx.fillStyle = "#111827";
+    rcols.forEach(function (c) { ctx.fillText(c.t, rx + c.w / 2, ry + RSN_TT + RSN_HD / 2); rx += c.w; });
+    var yy = ry + RSN_TT + RSN_HD;
+    ctx.strokeStyle = "#94a3b8"; ctx.lineWidth = 1;
+    if (!rsn.length) {
+      ctx.font = "20px " + FONT; ctx.fillStyle = "#16a34a";
+      ctx.fillText("本周 A 每日指标都达标，没有未完成项", W / 2, yy + RSN_RH / 2);
+      yy += RSN_RH;
+    }
+    rsn.forEach(function (r, i) {
+      if (i % 2) { ctx.fillStyle = "#fafafa"; ctx.fillRect(0, yy, W, RSN_RH); }
+      ctx.font = "20px " + FONT; ctx.fillStyle = "#111827";
+      ctx.fillText(r.ds, rcols[0].w / 2, yy + RSN_RH / 2);
+      ctx.fillText(r.kind, rcols[0].w + rcols[1].w / 2, yy + RSN_RH / 2);
+      ctx.fillText(r.prog, rcols[0].w + rcols[1].w + rcols[2].w / 2, yy + RSN_RH / 2);
+      var nt = r.note || "（A 没写原因）";
+      ctx.font = (r.note ? "20px " : "italic 20px ") + FONT;
+      ctx.fillStyle = r.note ? "#111827" : "#dc2626";
+      var nLines = wrapText(nt, 20, false, rlast - 24);
+      ctx.fillText(nLines[0] + (nLines.length > 1 ? "…" : ""), rcols[0].w + rcols[1].w + rcols[2].w + rlast / 2, yy + RSN_RH / 2);
+      ctx.beginPath(); ctx.moveTo(0, yy); ctx.lineTo(W, yy); ctx.stroke();
+      yy += RSN_RH;
+    });
+    ctx.beginPath(); ctx.moveTo(0, yy); ctx.lineTo(W, yy); ctx.stroke();
+  }
   ctx.strokeStyle = "#0f1720"; ctx.lineWidth = 2;
   ctx.strokeRect(1, 1, W - 2, H - 2);
 
@@ -9409,7 +9448,19 @@ function aLogMergeJS(L, C) {
   for (i in (C.notes || {})) if (Object.prototype.hasOwnProperty.call(C.notes, i)) notes[i] = C.notes[i];
   for (i in (L.notes || {})) if (Object.prototype.hasOwnProperty.call(L.notes, i)) notes[i] = L.notes[i];
   items = items.filter(function (it) { return !del[String(it.id)]; });
-  return { items: items, notes: notes, del: dl };
+  var dn = {};
+  for (i in (C.dayNotes || {})) if (Object.prototype.hasOwnProperty.call(C.dayNotes, i) && C.dayNotes[i]) dn[i] = C.dayNotes[i];
+  for (i in (L.dayNotes || {})) if (Object.prototype.hasOwnProperty.call(L.dayNotes, i) && L.dayNotes[i]) dn[i] = L.dayNotes[i];
+  var rn = {};
+  ["rowNotes"].forEach(function (kk) {
+    [(C[kk] || {}), (L[kk] || {})].forEach(function (src) {
+      for (var w in src) if (Object.prototype.hasOwnProperty.call(src, w)) {
+        rn[w] = rn[w] || {};
+        for (var t in src[w]) if (Object.prototype.hasOwnProperty.call(src[w], t) && src[w][t]) rn[w][t] = src[w][t];
+      }
+    });
+  });
+  return { items: items, notes: notes, del: dl, dayNotes: dn, rowNotes: rn };
 }
 /* A 端免登录读周计划：直接拿云端的周表，不需要登录，也不靠号主电脑开着 */
 function aPullPlanCloud() {
@@ -9947,7 +9998,10 @@ function exportRangeSum(fmt) {
   var FONT = "'Microsoft YaHei','PingFang SC','Hiragino Sans GB',sans-serif";
   var cols = [{ w: 320, t: "周期 / 周次" }, { w: 230, t: "主推品 / 活动" }, { w: 240, t: "周主目标" }, { w: 175, t: "内容形式" }].concat(vals);
   var W = 0; cols.forEach(function (c) { W += c.w; });
-  var nRows = TYPES.length, HDR = 88, RH = 74, TOTR = 80, H = HDR + RH * nRows + TOTR, S = 2;
+  var rsn = withReasons ? aReasonRows(ws) : null;
+  var RSN_RH = 58, RSN_TT = 60, RSN_HD = 56;
+  var rsnH = rsn ? (RSN_TT + RSN_HD + Math.max(1, rsn.length) * RSN_RH + 26) : 0;
+  var nRows = TYPES.length, HDR = 88, RH = 74, TOTR = 80, H = HDR + RH * nRows + TOTR + rsnH, S = 2;
   var cv = document.createElement("canvas");
   cv.width = W * S; cv.height = H * S;
   var ctx = cv.getContext("2d");
@@ -10029,7 +10083,46 @@ function expCard(mode, fmt, i, V) {
   exportWeekSheet(mode, fmt, rec.ws, V, rec.id);
 }
 /* 周完成量导出：只分 挂链/不挂链、YH/XC、总数（不再出下属剪列） */
-function exportWeekDone(fmt, wsOpt) {
+function aReasonRows(ws) {
+  var out = [];
+  try {
+    aDailyRows(ws).forEach(function (r) {
+      var ms = Math.max(0, r.tgtS - r.me.s), ml = Math.max(0, r.tgtL - r.me.l);
+      if (!ms && !ml) return;
+      out.push({
+        ds: r.ds, kind: (ms ? "切片" : "") + (ms && ml ? "＋" : "") + (ml ? "挂链" : ""),
+        prog: r.me.s + "/" + r.tgtS + " ｜ " + r.me.l + "/" + r.tgtL,
+        miss: ms + ml, note: aDayNote(r.ds) || ""
+      });
+    });
+    var rn = (aStore().rowNotes || {})[ws] || {};
+    Object.keys(rn).forEach(function (t) {
+      if (!rn[t]) return;
+      out.push({ ds: "本周", kind: t + "（形式备注）", prog: "—", miss: "", note: rn[t] });
+    });
+  } catch (e) { }
+  return out;
+}
+function renderAReasons(ws) {
+  var box = $("aReasonBox"); if (!box) return;
+  var rows = aReasonRows(ws);
+  var gaps = rows.filter(function (r) { return r.miss !== ""; });
+  var cov = gaps.filter(function (r) { return r.note; }).length;
+  var html = '<div class="listhead" style="margin:16px 0 8px"><h2 style="font-size:15px">A 未完成原因（A 工作台填的，自动同步到这里）</h2></div>';
+  if (!rows.length) {
+    box.innerHTML = html + '<p class="legend" style="margin:0">本周 A 的每日指标都达标，没有未完成项。</p>';
+    return;
+  }
+  html += '<div class="scroll"><table class="rec"><thead><tr><th>日期</th><th>缺什么</th><th>已剪/目标（切片 ｜ 挂链）</th><th>差几条</th><th style="min-width:260px">原因</th></tr></thead><tbody>';
+  rows.forEach(function (r) {
+    html += "<tr><td>" + r.ds + "</td><td>" + r.kind + "</td><td>" + r.prog + "</td><td>" + (r.miss === "" ? "—" : r.miss) + "</td>"
+      + '<td style="color:' + (r.note ? "#111827" : "#dc2626") + '">' + (r.note ? esc(r.note) : "（A 没写原因）") + "</td></tr>";
+  });
+  html += "</tbody></table></div>";
+  html += '<p class="legend">本周有缺口 ' + gaps.length + " 天，其中已写原因 " + cov + " 天；共 " + rows.length + " 行。</p>";
+  box.innerHTML = html;
+}
+function exportWeekDone(fmt, wsOpt, withReasons) {
   var ws = wsOpt || mondayOf(weekDoneDay || today()), we = weekEndOf(ws);
   var d = rangeSumData(ws, we);
   var rec = findWeekTable(ws) || {};
@@ -10052,7 +10145,15 @@ function exportWeekDone(fmt, wsOpt) {
       out.push([period, nameTxt, goalTxt, t].concat(vals.map(function (v) { return o[v.k]; })));
     });
     out.push([period, nameTxt, goalTxt, "合计（本周）"].concat(vals.map(function (v) { return d.tot[v.k]; })));
-    csvDownload(out, title + "_" + today() + ".csv");
+    if (withReasons) {
+      var rsn0 = aReasonRows(ws);
+      out.push([]);
+      out.push(["未完成原因明细（A 剪辑工作台）"]);
+      out.push(["日期", "缺什么", "已剪/目标（切片 ｜ 挂链）", "差几条", "原因"]);
+      if (!rsn0.length) out.push(["—", "本周无未完成项", "", "", ""]);
+      rsn0.forEach(function (r) { out.push([r.ds, r.kind, r.prog, r.miss, r.note || "（A 没写原因）"]); });
+    }
+    csvDownload(out, (withReasons ? title + "_含未完成原因" : title) + "_" + today() + ".csv");
     return;
   }
   var FONT = "'Microsoft YaHei','PingFang SC','Hiragino Sans GB',sans-serif";
