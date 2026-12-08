@@ -9618,11 +9618,29 @@ function aMergeIntoData() {
     if (!box[it.t]) box[it.t] = { link: 0, nolink: 0 };
     if (it.link) box[it.t].link += q; else box[it.t].nolink += q;
   });
+  /* A 的未完成记录（有原因、没有条数）：也搬进台账，但数量记 0，不进任何统计 */
+  var missKey = {};
+  (o.misses || []).forEach(function (m) {
+    if (!m || !m.date) return;
+    var proj2 = String(m.p || "").toUpperCase();
+    if (proj2 !== "YH" && proj2 !== "XC") proj2 = "";
+    var k2 = m.date + "#" + proj2;
+    if (!missKey[k2]) missKey[k2] = [];
+    missKey[k2].push(m);
+  });
+  var missNote = {};
+  Object.keys(missKey).forEach(function (k2) {
+    var arr = missKey[k2];
+    missNote[k2] = "A 端未完成：" + arr.map(function (m) {
+      return (m.t || "") + (m.link ? "·挂链" : "·不挂链") + " " + (num(m.mn) || 0) + " 条" + (m.reason ? "（" + m.reason + "）" : "");
+    }).join("；");
+    byKey[k2] = byKey[k2] || { date: arr[0].date, proj: String(arr[0].p || "").toUpperCase(), rows: {} };
+  });
   var changed = false, before = data.length;
   data = data.filter(function (r) {
     if (r.aDate === undefined) return true;
     var pr = String(r.aProj || "").toUpperCase();
-    return !!byKey[r.aDate + "#" + pr];
+    return !!(byKey[r.aDate + "#" + pr] || missKey[r.aDate + "#" + pr]);
   });
   if (data.length !== before) changed = true;
   Object.keys(byKey).forEach(function (k) {
@@ -9638,6 +9656,19 @@ function aMergeIntoData() {
       };
       data.push(rec);
       changed = true;
+    }
+    if (!g.rows || !Object.keys(g.rows).length) {
+      /* 只有未完成原因、没有条数：建一条 0 条的记录，只放备注 */
+      var mn2 = missNote[k] || "";
+      if (rec.note !== mn2) { rec.note = mn2; changed = true; }
+      rec.aMiss = 1;
+      return;
+    }
+    if (rec.aMiss) { rec.aMiss = 0; }
+    if (missKey[k]) {
+      var baseNote = proj ? ("A 端登记（" + proj + " · 自动同步）") : "A 端登记（自动同步）";
+      var nn2 = baseNote + "｜" + missNote[k];
+      if (rec.note !== nn2) { rec.note = nn2; changed = true; }
     }
     TYPES.forEach(function (t) {
       var w = g.rows[t] || { link: 0, nolink: 0 };
