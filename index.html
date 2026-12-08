@@ -1086,6 +1086,11 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
       };
       bar.appendChild(b1); bar.appendChild(em);
       if (pendN()) { var pw1 = document.createElement("span"); pw1.className = "hint"; pw1.style.color = "#b45309"; pw1.textContent = "· 本机有 " + pendN() + " 处待推送"; bar.appendChild(pw1); }
+      var up = document.createElement("button"); up.type = "button"; up.textContent = "⬆ 把本机数据推到在线表";
+      up.title = "这台电脑上填过、但其他电脑看不到的记录，点一次合并进在线表";
+      up.onclick = function () { if (confirm("把这台电脑上的记录合并进在线表（不会删掉在线表已有内容），确定？")) pushAllLocal(document.getElementById("caMsg2")); };
+      bar.appendChild(up);
+      var m2 = document.createElement("span"); m2.id = "caMsg2"; m2.className = "hint"; bar.appendChild(m2);
       bar.appendChild(out);
     } else {
       var b2 = document.createElement("b"); b2.textContent = aMode() ? "A 端模式" : "只读预览";
@@ -1102,6 +1107,64 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
       if (!aMode()) document.body.classList.add("ro");
     }
     document.body.appendChild(bar);
+  }
+
+  /* ---------- 3.5) 把本机数据合并推到在线表（登录端一次点完） ---------- */
+  var PUSH_KEYS = ["clipDailyLogV1", "clipALogV1", "clipWeekTablesV1", "clipPlansV1", "clipResultsV1", "clipShootPlanV1", "clipTargetsV1", "clipShootTgtV1", "clipMonthTgtV1", "clipRangeTgtsV1", "clipPersonTgtV1"];
+  function _kOf(r) {
+    if (!r || typeof r !== "object") return "";
+    if (r.id !== undefined && r.id !== null) return "i" + String(r.id);
+    if (r.ws) return "w" + String(r.ws);
+    return "h" + JSON.stringify(r).slice(0, 60);
+  }
+  function _stampOf(r) {
+    var u = num(r && (r.upd || r.updAt)) || 0;
+    var t = String((r && (r.at || r.updAt || r.date)) || "");
+    return u * 1e13 + (t ? Date.parse(t) || 0 : 0);
+  }
+  function mergeList(L, C) {
+    var out = [], idx = {};
+    (C || []).forEach(function (r) { if (!r) return; var k = _kOf(r); if (idx[k] === undefined) { idx[k] = out.length; out.push(r); } });
+    (L || []).forEach(function (r) {
+      if (!r) return;
+      var k = _kOf(r);
+      if (idx[k] === undefined) { idx[k] = out.length; out.push(r); return; }
+      try { if (_stampOf(r) >= _stampOf(out[idx[k]])) out[idx[k]] = r; } catch (e) { }
+    });
+    return out;
+  }
+  function pushAllLocal(msgEl) {
+    if (!logged()) { if (msgEl) msgEl.textContent = "先登录"; return; }
+    if (msgEl) msgEl.textContent = "读取在线表…";
+    fetch(FULL + "?select=key,value&apikey=" + encodeURIComponent(SB_KEY))
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (rows) {
+        var cloud = {};
+        (rows || []).forEach(function (x) {
+          try { cloud[x.key] = JSON.parse(String(x.value || "null").replace(/^\uFEFF/, "")); } catch (e) { }
+        });
+        var payload = [], stat = [];
+        PUSH_KEYS.forEach(function (k) {
+          var raw = localStorage.getItem(k);
+          if (!raw) return;
+          var L, isArr = false;
+          try { L = JSON.parse(raw); } catch (e) { return; }
+          var C = cloud[k];
+          var out;
+          if (Array.isArray(L)) { isArr = true; out = mergeList(L, Array.isArray(C) ? C : []); }
+          else if (L && typeof L === "object") { out = L; if (C && typeof C === "object" && !Array.isArray(C)) { for (var kk in C) if (out[kk] === undefined) out[kk] = C[kk]; } }
+          else return;
+          var v = JSON.stringify(out);
+          var n0 = Array.isArray(L) ? L.length : 0, n1 = isArr ? out.length : 0;
+          if (v !== JSON.stringify(C)) { payload.push({ key: k, value: v }); stat.push(k.replace("clip", "") + " " + n0 + "→" + n1); }
+        });
+        if (!payload.length) { if (msgEl) msgEl.textContent = "本机数据在线表里都有，不用推"; return; }
+        if (msgEl) msgEl.textContent = "推送中：" + stat.join("、");
+        postKeys(payload, 0, function (ok) {
+          if (msgEl) msgEl.textContent = ok ? ("✅ 已推到在线表：" + stat.join("、")) : "❌ 推送失败，检查登录是否过期";
+          if (ok) { try { toast("本机数据已合并到在线表，其他电脑刷新就能看到"); } catch (e) { } setTimeout(function () { location.reload(); }, 1200); }
+        });
+      }).catch(function () { if (msgEl) msgEl.textContent = "读取在线表失败，检查网络"; });
   }
 
   /* ---------- 4) 只读拦截 ---------- */
@@ -8627,6 +8690,10 @@ function aRenderWeekSel(ws) {
     var name = (r.name || "").trim();
     opts.push('<option value="' + r.ws + '"' + (r.ws === ws ? ' selected="selected"' : "") + ">" + aWeekLabel(r.ws) + (name ? "｜" + name : "") + "</option>");
   });
+  /* 本周（和当前选中周）无论有没有周表记录都要列出来，否则跨周后新一周根本选不到 */
+  var _tw = mondayOf(today());
+  if (!done[_tw]) opts.unshift('<option value="' + _tw + '"' + (_tw === ws ? ' selected="selected"' : "") + ">" + aWeekLabel(_tw) + "</option>");
+  if (ws && !done[ws] && ws !== _tw) opts.unshift('<option value="' + ws + '" selected="selected">' + aWeekLabel(ws) + "</option>");
   if (!opts.length) opts.push('<option value="' + ws + '">' + ws + "</option>");
   sel.innerHTML = opts.join("");
 }
