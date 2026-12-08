@@ -9018,7 +9018,9 @@ var aCloudCache = null, aCloudAt = 0;
 function aStatLine() {
   var el = $("aStatLine");
   if (!el) return;
-  var items = (aStore().items || []).filter(function (it) { return it && it.date; });
+  var _st = aStore();
+  var _dl = (_st.del || []).map(String);
+  var items = (_st.items || []).filter(function (it) { return it && it.date && _dl.indexOf(String(it.id)) < 0; });
   var latest = "";
   items.forEach(function (it) { if (it.date && it.date > latest) latest = it.date; });
   function paint() {
