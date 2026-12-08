@@ -673,7 +673,27 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
     var notes = {};
     for (i in (C.notes || {})) { if (Object.prototype.hasOwnProperty.call(C.notes, i)) notes[i] = C.notes[i]; }
     for (i in (L.notes || {})) { if (Object.prototype.hasOwnProperty.call(L.notes, i)) notes[i] = L.notes[i]; }
-    return { items: items, notes: notes, del: dl };
+    var dn = {};
+    [(C.dayNotes || {}), (L.dayNotes || {})].forEach(function (src) {
+      for (var k in src) if (Object.prototype.hasOwnProperty.call(src, k) && src[k]) dn[k] = src[k];
+    });
+    var rn = {};
+    [(C.rowNotes || {}), (L.rowNotes || {})].forEach(function (src) {
+      for (var w in src) if (Object.prototype.hasOwnProperty.call(src, w)) {
+        rn[w] = rn[w] || {};
+        for (var t in src[w]) if (Object.prototype.hasOwnProperty.call(src[w], t) && src[w][t]) rn[w][t] = src[w][t];
+      }
+    });
+    var ms = [], midx = {};
+    (C.misses || []).forEach(function (m) { if (!m) return; fixWs(m); midx[String(m.id)] = ms.length; ms.push(m); });
+    (L.misses || []).forEach(function (m) {
+      if (!m) return; fixWs(m);
+      var k2 = String(m.id);
+      if (midx[k2] === undefined) { midx[k2] = ms.length; ms.push(m); return; }
+      if (String(m.at || "") > String(ms[midx[k2]].at || "")) ms[midx[k2]] = m;
+    });
+    ms = ms.filter(function (m) { return !del[String(m.id)]; });
+    return { items: items, notes: notes, del: dl, dayNotes: dn, rowNotes: rn, misses: ms };
   }
 
   /* 结果成片按记录 id 对齐合并：同一条记录的 items 按索引补字段、并图片、按日期并数据，避免旧标签页整张盖掉新录入的对标数据 */
@@ -9233,6 +9253,7 @@ function aStore() {
     if (!o.items) o.items = [];
     if (!o.notes) o.notes = {};
     if (!o.rowNotes) o.rowNotes = {};
+    if (!o.misses) o.misses = [];
     if (!o.del) o.del = [];
     return o;
   } catch (e) { return { items: [], notes: {} }; }
@@ -9301,15 +9322,19 @@ function aAddEntry() {
   var t = $("aType").value, pr = $("aProj").value, lk = $("aLink").value;
   var n = Math.round(num($("aNum").value));
   var rs = ($("aReason") && $("aReason").value || "").trim();
+  var mn = Math.round(num($("aMissN") && $("aMissN").value)) || 0;
   if (!(n > 0)) {
-    if (!rs) { try { toast("条数要填大于 0；没剪就写一句原因"); } catch (e) { } return; }
+    if (!rs) { try { toast("条数要填大于 0；没剪就填未完成条数＋原因"); } catch (e) { } return; }
+    if (!(mn > 0)) { try { toast("填一下「未完成条数」＝没剪几条"); } catch (e) { } return; }
     var o0 = aStore();
+    o0.misses = o0.misses || [];
+    o0.misses.push({ id: "m" + Date.now(), date: d, ws: mondayOf(d), t: t, p: pr, link: lk === "1" ? 1 : 0, mn: mn, reason: rs, at: new Date().toISOString() });
     o0.dayNotes = o0.dayNotes || {};
     o0.dayNotes[d] = rs;
     aSaveStore(o0);
-    try { $("aReason").value = ""; } catch (e) { }
+    try { $("aReason").value = ""; $("aMissN").value = ""; } catch (e) { }
     renderA();
-    try { toast("已记 " + d + " 未完成原因：" + rs); } catch (e) { }
+    try { toast("已记 " + d + " · " + t + " 未完成 " + mn + " 条：" + rs); } catch (e) { }
     return;
   }
   var o = aStore();
@@ -9318,10 +9343,21 @@ function aAddEntry() {
     link: lk === "1" ? 1 : 0, n: n, at: new Date().toISOString()
   });
   if (rs) { o.dayNotes = o.dayNotes || {}; o.dayNotes[d] = rs; }
+  if (mn > 0) {
+    o.misses = o.misses || [];
+    o.misses.push({ id: "m" + Date.now(), date: d, ws: mondayOf(d), t: t, p: pr, link: lk === "1" ? 1 : 0, mn: mn, reason: rs || "（未写原因）", at: new Date().toISOString() });
+  }
   aSaveStore(o);
-  try { $("aNum").value = ""; $("aReason").value = ""; } catch (e) { }
+  try { $("aNum").value = ""; $("aReason").value = ""; $("aMissN").value = ""; } catch (e) { }
   renderA();
   try { toast("已登记：" + d + " · " + t + " · " + pr + " · " + (lk === "1" ? "挂链" : "不挂链") + " " + n + " 条"); } catch (e) { }
+}
+function aDelMiss(id) {
+  var o = aStore();
+  o.misses = (o.misses || []).filter(function (m) { return String(m.id) !== String(id); });
+  o.del = o.del || []; if (o.del.indexOf(String(id)) < 0) o.del.push(String(id));
+  aSaveStore(o);
+  renderA();
 }
 function aDelEntry(id) {
   var o = aStore();
@@ -9424,7 +9460,16 @@ function aLogMergeJS(L, C) {
       }
     });
   });
-  return { items: items, notes: notes, del: dl, dayNotes: dn, rowNotes: rn };
+  var ms = [], midx = {};
+  (C.misses || []).forEach(function (m) { if (!m) return; midx[String(m.id)] = ms.length; ms.push(m); });
+  (L.misses || []).forEach(function (m) {
+    if (!m) return;
+    var k2 = String(m.id);
+    if (midx[k2] === undefined) { midx[k2] = ms.length; ms.push(m); return; }
+    if (String(m.at || "") > String(ms[midx[k2]].at || "")) ms[midx[k2]] = m;
+  });
+  ms = ms.filter(function (m) { return !del[String(m.id)]; });
+  return { items: items, notes: notes, del: dl, dayNotes: dn, rowNotes: rn, misses: ms };
 }
 /* A 端免登录读周计划：直接拿云端的周表，不需要登录，也不靠号主电脑开着 */
 function aPullPlanCloud() {
@@ -9737,10 +9782,11 @@ function renderA() {
     + '<div class="fld"><label>项目</label><select id="aProj" style="width:96px"><option value="YH">YH</option><option value="XC">XC</option></select></div>'
     + '<div class="fld"><label>挂链</label><select id="aLink" style="width:110px"><option value="1">挂链</option><option value="0">不挂链</option></select></div>'
     + '<div class="fld"><label>条数</label><input type="number" min="1" id="aNum" style="width:90px" placeholder="几条"></div>'
-    + '<div class="fld"><label>没剪的原因（条数不填时也要写）</label><input type="text" id="aReason" style="width:260px" placeholder="例：素材没到 / 请假 / 改稿重剪"></div>'
+    + '<div class="fld"><label>未完成条数（没剪几条）</label><input type="number" min="0" id="aMissN" style="width:110px" placeholder="没剪几条"></div>'
+    + '<div class="fld"><label>没剪的原因</label><input type="text" id="aReason" style="width:230px" placeholder="例：素材没到 / 请假 / 改稿重剪"></div>'
     + '<button class="mini blue" style="height:36px" onclick="aAddEntry()">＋ 登记</button>'
     + "</div>"
-    + '<div style="color:#8792a2;font-size:12px;margin-top:6px">条数填了就是剪了几条；条数不填只写原因，就记成当天「未完成原因」，会显示在下面每天的表格里。</div>'
+    + '<div style="color:#8792a2;font-size:12px;margin-top:6px">条数＝剪完的条数；没剪完就填「未完成条数」＋原因，会作为一条未完成记录进下面的登记明细（红字），<b>不算进已剪数量</b>，同时同步给号主。</div>'
     + "</div>";
 
   /* 进度表 */
@@ -9763,10 +9809,13 @@ function renderA() {
   html += "</tbody></table>";
 
   /* 已登记明细 */
-  html += '<div class="a-card" style="margin-top:14px"><h4 style="margin:0 0 8px;font-size:15px">我本周的登记（' + items.length + " 条，已剪 " + done + " / " + need + "）</h4>";
-  if (!items.length) html += '<div class="legend" style="margin:0">还没有登记。</div>';
+  var misses = (aStore().misses || []).filter(function (m) { return m.ws === ws; })
+    .sort(function (a, b) { return (b.date > a.date) ? 1 : (b.date < a.date ? -1 : 0); });
+  html += '<div class="a-card" style="margin-top:14px"><h4 style="margin:0 0 8px;font-size:15px">我本周的登记（' + items.length + " 条"
+    + (misses.length ? " ＋ 未完成 " + misses.length + " 条" : "") + "，已剪 " + done + " / " + need + "）</h4>";
+  if (!items.length && !misses.length) html += '<div class="legend" style="margin:0">还没有登记。</div>';
   else {
-    html += '<div class="flds" style="gap:8px;flex-wrap:wrap;align-items:flex-end;margin:0 0 10px;background:#f8fafc;border:1px solid #e8ecf0;border-radius:10px;padding:10px">'
+    if (items.length) html += '<div class="flds" style="gap:8px;flex-wrap:wrap;align-items:flex-end;margin:0 0 10px;background:#f8fafc;border:1px solid #e8ecf0;border-radius:10px;padding:10px">'
       + '<div class="fld"><label>批量改日期（留空＝不改）</label><input type="date" id="abDate" style="width:148px"></div>'
       + '<div class="fld"><label>内容形式</label><select id="abType" style="width:118px"><option value="">不改</option>' + TYPES.map(function (t) { return "<option>" + t + "</option>"; }).join("") + '</select></div>'
       + '<div class="fld"><label>项目</label><select id="abProj" style="width:92px"><option value="">不改</option><option value="YH">YH</option><option value="XC">XC</option></select></div>'
@@ -9793,6 +9842,13 @@ function renderA() {
         + "<td>" + mds(it.date) + "</td><td>" + it.t + '</td><td><span class="badge ' + (it.p === "YH" ? "b" : "o") + '">' + it.p + '</span></td><td>' + (it.link ? "挂链" : "不挂链") + '</td><td style="font-weight:700">' + it.n + '</td>'
         + '<td><button class="mini" onclick="aStartEdit(\'' + it.id + '\')">修改</button> <button class="mini red" onclick="aDelEntry(\'' + it.id + '\')">删除</button></td></tr>'
         ;
+    });
+    misses.forEach(function (m) {
+      html += '<tr style="background:#fff7f7"><td></td>'
+        + "<td>" + mds(m.date) + "</td><td>" + m.t + '</td><td><span class="badge ' + (m.p === "YH" ? "b" : "o") + '">' + m.p + "</span></td><td>" + (m.link ? "挂链" : "不挂链") + "</td>"
+        + '<td style="color:#dc2626;font-weight:700">未完成 ' + m.mn + ' 条'
+        + '<div style="font-weight:400;color:#b91c1c;font-size:12px">原因：' + esc(m.reason || "") + "</div></td>"
+        + '<td><button class="mini red" onclick="aDelMiss(\'' + m.id + '\')">删除</button></td></tr>';
     });
     html += "</tbody></table>";
   }
@@ -10046,13 +10102,20 @@ function expCard(mode, fmt, i, V) {
 function aReasonRows(ws) {
   var out = [];
   try {
+    var missAll = (aStore().misses || []).filter(function (m) { return m.ws === ws; });
     aDailyRows(ws).forEach(function (r) {
       var ms = Math.max(0, r.tgtS - r.me.s), ml = Math.max(0, r.tgtL - r.me.l);
-      if (!ms && !ml) return;
+      var mm = missAll.filter(function (m) { return m.date === r.ds; });
+      if (!ms && !ml && !mm.length) return;
+      var note = aDayNote(r.ds) || "";
+      var mtxt = mm.map(function (m) {
+        return m.t + "·" + m.p + (m.link ? "·挂链" : "·不挂链") + " 未完成 " + m.mn + " 条" + (m.reason ? "（" + m.reason + "）" : "");
+      }).join("；");
+      if (mtxt) note = note ? (note + "；" + mtxt) : mtxt;
       out.push({
-        ds: r.ds, kind: (ms ? "切片" : "") + (ms && ml ? "＋" : "") + (ml ? "挂链" : ""),
+        ds: r.ds, kind: (ms ? "切片" : "") + (ms && ml ? "＋" : "") + (ml ? "挂链" : "") + (!ms && !ml && mm.length ? "（按登记）" : ""),
         prog: r.me.s + "/" + r.tgtS + " ｜ " + r.me.l + "/" + r.tgtL,
-        miss: ms + ml, note: aDayNote(r.ds) || ""
+        miss: (ms + ml) || mm.reduce(function (a, m) { return a + (num(m.mn) || 0); }, 0), note: note
       });
     });
     var rn = (aStore().rowNotes || {})[ws] || {};
