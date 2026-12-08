@@ -9685,6 +9685,9 @@ function aMergeIntoData() {
       /* 只有未完成原因、没有条数：建一条 0 条的记录，原因单独一列 */
       var mn2 = missNote[k] || "";
       if ((rec.aWhy || "") !== mn2) { rec.aWhy = mn2; changed = true; }
+      /* 老数据把原因拼在备注里，这里清回常规备注 */
+      var baseN0 = proj ? ("A 端登记（" + proj + " · 自动同步）") : "A 端登记（自动同步）";
+      if (rec.note !== baseN0) { rec.note = baseN0; changed = true; }
       rec.aMiss = 1;
       return;
     }
@@ -9693,6 +9696,10 @@ function aMergeIntoData() {
       var mn3 = missNote[k] || "";
       if ((rec.aWhy || "") !== mn3) { rec.aWhy = mn3; changed = true; }
     } else if (rec.aWhy) { rec.aWhy = ""; changed = true; }
+    if (rec.note && String(rec.note).indexOf("A 端未完成") > -1) {
+      rec.note = String(rec.note).split("｜")[0].split("A 端未完成")[0].trim() || (proj ? ("A 端登记（" + proj + " · 自动同步）") : "A 端登记（自动同步）");
+      changed = true;
+    }
     TYPES.forEach(function (t) {
       var w = g.rows[t] || { link: 0, nolink: 0 };
       var cur = rec.items[t] || null;
