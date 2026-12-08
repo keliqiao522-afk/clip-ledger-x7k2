@@ -6206,7 +6206,9 @@ function openMonthCal(i) {
         var nd = inDays.length, bq = Math.floor(q / nd), rq = q - bq * nd;
         var bl = Math.floor(l / nd), rl = l - bl * nd;
         for (var x = 0; x < nd; x++) {
-          var c = cells[inDays[x]], addQ = bq + (x < rq ? 1 : 0), addL = bl + (x < rl ? 1 : 0);
+          var upQ = Math.floor((x + 1) * rq / nd) > Math.floor(x * rq / nd);
+          var upL = Math.floor((x + 1) * rl / nd) > Math.floor(x * rl / nd);
+          var c = cells[inDays[x]], addQ = bq + (upQ ? 1 : 0), addL = bl + (upL ? 1 : 0);
           if (addQ > 0) c.f[TYPES[ti]] = addQ;
           c.q += addQ; c.l += addL;
         }
