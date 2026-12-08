@@ -9126,12 +9126,98 @@ function shareALink() {
 /* 全局：判断是不是 A 端页面 */
 function aMode() { try { return /(?:^|[?&])a=1(?:&|$)/.test(location.search || ""); } catch (e) { return false; } }
 var KEY_A = "clipALogV1";
+/* ===== 每日硬指标：切片 4 条（YH2 + XC2）＋ 挂链 2 条 ===== */
+var A_DAY_SLICE = 4, A_DAY_LINK = 2;
+function aOwnerDone(dateStr) {
+  var s = 0, l = 0;
+  try {
+    (data || []).forEach(function (rec) {
+      if (String(rec.date) !== String(dateStr)) return;
+      var its = rec.items || {};
+      for (var k in its) if (its.hasOwnProperty(k)) {
+        var v = its[k] || {};
+        var ln = num(v.link) || 0, nl = num(v.nolink) || 0;
+        s += ln + nl; l += ln;
+      }
+    });
+  } catch (e) { }
+  return { s: s, l: l };
+}
+function aMyDone(dateStr) {
+  var s = 0, l = 0;
+  aStore().items.forEach(function (it) {
+    if (String(it.date) !== String(dateStr)) return;
+    var n = num(it.n) || 0;
+    if (it.t === "切片") s += n;
+    if (it.link) l += n;
+  });
+  return { s: s, l: l };
+}
+function aDailyRows(ws) {
+  var out = [], carryS = 0, carryL = 0, d = new Date(ws + "T00:00:00");
+  for (var i = 0; i < 7; i++) {
+    var ds = ymd(d);
+    var od = aOwnerDone(ds), md = aMyDone(ds);
+    var needS = Math.max(0, A_DAY_SLICE - od.s), needL = Math.max(0, A_DAY_LINK - od.l);
+    var tgtS = Math.max(0, needS - carryS), tgtL = Math.max(0, needL - carryL);
+    var okS = md.s >= tgtS, okL = md.l >= tgtL;
+    out.push({ ds: ds, od: od, me: md, needS: needS, needL: needL, tgtS: tgtS, tgtL: tgtL, okS: okS, okL: okL, carryS: carryS, carryL: carryL });
+    carryS = Math.max(0, carryS + (md.s - tgtS));
+    carryL = Math.max(0, carryL + (md.l - tgtL));
+    d.setDate(d.getDate() + 1);
+  }
+  return out;
+}
+function aRowNote(ws, t) {
+  var rn = aStore().rowNotes || {};
+  return (rn[ws] || {})[t] || "";
+}
+function aRowNoteSet(ws, t, v) {
+  var o = aStore();
+  if (!o.rowNotes) o.rowNotes = {};
+  if (!o.rowNotes[ws]) o.rowNotes[ws] = {};
+  o.rowNotes[ws][t] = v;
+  aSaveStore(o);
+}
+function aDailyPanel(ws) {
+  var rows = aDailyRows(ws), td = today();
+  var sumT = 0, sumD = 0, html = "";
+  rows.forEach(function (r) {
+    sumT += r.tgtS + r.tgtL; sumD += r.me.s + r.me.l;
+    var isT = (r.ds === td);
+    var badS = !r.okS, badL = !r.okL;
+    var st = [];
+    if (badS) st.push('<span style="color:#dc2626;font-weight:700">切片差 ' + (r.tgtS - r.me.s) + "</span>");
+    if (badL) st.push('<span style="color:#dc2626;font-weight:700">挂链差 ' + (r.tgtL - r.me.l) + "</span>");
+    html += '<tr style="' + (isT ? "background:#fffdf5;" : "") + '">'
+      + "<td>" + r.ds.slice(5) + (isT ? ' <span class="badge b">今天</span>' : "") + "</td>"
+      + '<td style="color:' + (badS ? "#dc2626" : "#16a34a") + ';font-weight:700">' + r.me.s + " / " + r.tgtS + "</td>"
+      + '<td style="color:' + (badL ? "#dc2626" : "#16a34a") + ';font-weight:700">' + r.me.l + " / " + r.tgtL + "</td>"
+      + '<td style="color:#6b7280">' + (r.od.s || r.od.l ? ("号主已剪 切片" + r.od.s + "·挂链" + r.od.l) : "—") + "</td>"
+      + "<td>" + (st.length ? st.join("　") : '<span class="badge g">达标</span>') + "</td></tr>";
+  });
+  var tk = rows.filter(function (r) { return r.ds === td; })[0] || rows[0];
+  var pct = sumT > 0 ? Math.min(100, Math.round(sumD * 100 / sumT)) : 0;
+  var head = '<div class="a-card" style="margin-bottom:14px;border-left:4px solid #2563eb">'
+    + '<h4 style="margin:0 0 8px;font-size:15px">每日硬指标：切片 ' + A_DAY_SLICE + " 条（YH 2 + XC 2）＋ 挂链 " + A_DAY_LINK + " 条</h4>"
+    + '<div style="font-size:13px;line-height:1.8;margin-bottom:8px">'
+    + "今天（" + (tk ? tk.ds.slice(5) : "-") + "）：切片 <b style=\"color:" + (tk && tk.okS ? "#16a34a" : "#dc2626") + '">' + (tk ? tk.me.s : 0) + " / " + (tk ? tk.tgtS : A_DAY_SLICE) + "</b>"
+    + "　挂链 <b style=\"color:" + (tk && tk.okL ? "#16a34a" : "#dc2626") + '">' + (tk ? tk.me.l : 0) + " / " + (tk ? tk.tgtL : A_DAY_LINK) + "</b>"
+    + (tk && tk.okS && tk.okL ? '　<span style="color:#16a34a;font-weight:700">今日已达标 ✅</span>' : '　<span style="color:#dc2626;font-weight:700">今日还没做完，补上就变绿</span>')
+    + '<br>本周合计：已剪 <b>' + sumD + "</b> / 目标 <b>" + sumT + "</b> 条　完成度 <b>" + pct + "%</b>"
+    + '<br><span style="color:#6b7280">号主已经剪掉的（切片/挂链）会自动扣掉，你只需补剩下的；多剪的自动結转到下一天，下一天目标就变少。</span>'
+    + "</div>"
+    + '<table class="rec a-tbl"><thead><tr><th>日期</th><th>切片 已剪/目标</th><th>挂链 已剪/目标</th><th>号主已剪</th><th>状态</th></tr></thead><tbody>'
+    + html + "</tbody></table></div>";
+  return head;
+}
 function aStore() {
   try {
     var o = JSON.parse(localStorage.getItem(KEY_A) || "null");
     if (!o || typeof o !== "object") o = {};
     if (!o.items) o.items = [];
     if (!o.notes) o.notes = {};
+    if (!o.rowNotes) o.rowNotes = {};
     if (!o.del) o.del = [];
     return o;
   } catch (e) { return { items: [], notes: {} }; }
@@ -9583,6 +9669,7 @@ function renderA() {
 
   var html = "";
   html += '<h3 style="margin:0 0 4px;font-size:17px">' + mds(p.ws) + " ~ " + mds(p.we) + " · " + weekLabel(p.ws) + nm + "</h3>";
+  html += '<div id="aDailyWrap">' + (function () { try { return aDailyPanel(p.ws); } catch (e) { return ""; } })() + "</div>";
   if (!need) html += '<div class="legend" style="margin:0 0 8px;color:#b45309">这一周的周计划还没填数：请号主先在「周计划表」里给这一周填好挂链/不挂链（小计），这里才有要剪的量。</div>';
   html += '<div class="a-card"><div class="a-num">'
     + "<div><b>" + need + "</b><span>A 合计要剪（条）</span></div>"
@@ -9616,7 +9703,7 @@ function renderA() {
 
   /* 进度表 */
   html += '<table class="rec a-tbl"><thead><tr>'
-    + "<th>内容形式</th><th>挂链要剪</th><th>不挂链要剪</th><th>A 要剪<br><span style='font-weight:400;color:#8792a2'>（不含号主）</span></th><th>YH 要剪</th><th>XC 要剪</th><th>已剪·YH</th><th>已剪·XC</th><th>还差</th>"
+    + "<th>内容形式</th><th>挂链要剪</th><th>不挂链要剪</th><th>A 要剪<br><span style='font-weight:400;color:#8792a2'>（不含号主）</span></th><th>YH 要剪</th><th>XC 要剪</th><th>已剪·YH</th><th>已剪·XC</th><th>还差</th><th style='min-width:180px'>备注<br><span style='font-weight:400;color:#8792a2'>（为什么没完成）</span></th>"
     + "</tr></thead><tbody>";
   rows.forEach(function (o) {
     var r = o.r, left = Math.max(0, r.sub - (o.ty + o.tx));
@@ -9628,9 +9715,10 @@ function renderA() {
       + '<td class="a-ro">' + r.subX + "</td>"
       + '<td style="color:#059669;font-weight:700">' + o.ty + "</td>"
       + '<td style="color:#059669;font-weight:700">' + o.tx + "</td>"
-      + "<td>" + (left ? left : '<span class="badge g">完成</span>') + "</td></tr>";
+      + "<td>" + (left ? left : '<span class="badge g">完成</span>') + "</td>"
+      + '<td><input type="text" style="width:100%;min-width:160px" value="' + esc(aRowNote(ws, r.t)) + '" placeholder="' + (left ? "差 " + left + " 条，原因？" : "完成情况说明") + '" oninput="aRowNoteSet(\'' + ws + '\',\'' + r.t + '\',this.value)"></td></tr>';
   });
-  html += '<tr style="background:#f8fafc;font-weight:700"><td>A 合计（本周）</td><td>' + needL + "</td><td>" + needN + "</td><td>" + need + "</td><td>" + needYH + "</td><td>" + needXC + "</td><td>" + dYH + "</td><td>" + dXC + "</td><td>" + Math.max(0, need - done) + "</td></tr>";
+  html += '<tr style="background:#f8fafc;font-weight:700"><td>A 合计（本周）</td><td>' + needL + "</td><td>" + needN + "</td><td>" + need + "</td><td>" + needYH + "</td><td>" + needXC + "</td><td>" + dYH + "</td><td>" + dXC + "</td><td>" + Math.max(0, need - done) + "</td><td></td></tr>";
   html += "</tbody></table>";
 
   /* 已登记明细 */
