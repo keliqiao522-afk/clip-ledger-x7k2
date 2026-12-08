@@ -9159,11 +9159,12 @@ function aDailyRows(ws) {
     var ds = ymd(d);
     var od = aOwnerDone(ds), md = aMyDone(ds);
     var needS = Math.max(0, A_DAY_SLICE - od.s), needL = Math.max(0, A_DAY_LINK - od.l);
-    var tgtS = Math.max(0, needS - carryS), tgtL = Math.max(0, needL - carryL);
+    var useS = Math.min(carryS, needS), useL = Math.min(carryL, needL);
+    var tgtS = Math.max(0, needS - useS), tgtL = Math.max(0, needL - useL);
     var okS = md.s >= tgtS, okL = md.l >= tgtL;
-    out.push({ ds: ds, od: od, me: md, needS: needS, needL: needL, tgtS: tgtS, tgtL: tgtL, okS: okS, okL: okL, carryS: carryS, carryL: carryL });
-    carryS = Math.max(0, carryS + (md.s - tgtS));
-    carryL = Math.max(0, carryL + (md.l - tgtL));
+    out.push({ ds: ds, od: od, me: md, needS: needS, needL: needL, tgtS: tgtS, tgtL: tgtL, okS: okS, okL: okL, carryS: useS, carryL: useL });
+    carryS = Math.max(0, carryS - useS) + Math.max(0, md.s - tgtS);
+    carryL = Math.max(0, carryL - useL) + Math.max(0, md.l - tgtL);
     d.setDate(d.getDate() + 1);
   }
   return out;
