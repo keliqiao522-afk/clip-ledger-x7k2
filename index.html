@@ -1503,7 +1503,7 @@ body.mode-a h1 { font-size: 22px; }
     </div>
     <div class="scroll">
       <table class="sum">
-        <thead><tr><th>内容类型</th><th style="width:118px">拍摄目标<br><span class="tgt" style="font-weight:400">（我拍）</span></th><th style="width:112px">挂链<br><span class="tgt" style="font-weight:400">（我剪）</span></th><th style="width:112px">不挂链<br><span class="tgt" style="font-weight:400">（我剪）</span></th><th style="width:100px">我剪小计</th><th style="width:112px">挂链<br><span class="tgt" style="font-weight:400">（剪辑）</span></th><th style="width:118px">剪辑目标<br><span class="tgt" style="font-weight:400">（下属剪）</span></th><th style="width:104px">YH 目标<br><span class="tgt" style="font-weight:400">（我剪＋下属）</span></th><th style="width:104px">XC 目标<br><span class="tgt" style="font-weight:400">（我剪＋下属）</span></th></tr></thead>
+        <thead><tr><th>内容类型</th><th style="width:118px">拍摄目标<br><span class="tgt" style="font-weight:400">（我拍）</span></th><th style="width:112px">挂链<br><span class="tgt" style="font-weight:400">（我剪）</span></th><th style="width:112px">不挂链<br><span class="tgt" style="font-weight:400">（我剪）</span></th><th style="width:100px">我剪小计</th><th style="width:112px">挂链<br><span class="tgt" style="font-weight:400">（剪辑）</span></th><th style="width:118px">剪辑目标<br><span class="tgt" style="font-weight:400">（下属剪）</span></th><th style="width:104px">YH 目标<br><span class="tgt" style="font-weight:400">（我剪＋下属）÷2</span></th><th style="width:104px">XC 目标<br><span class="tgt" style="font-weight:400">（我剪＋下属）÷2</span></th></tr></thead>
         <tbody id="mtBody"></tbody>
         <tr class="tot"><td>合计</td><td id="mtShootT">0</td><td id="mtL">0</td><td id="mtN">0</td><td id="mtT">0</td><td id="mtLS">0</td><td id="mtSubT">0</td><td id="mtYHT">0</td><td id="mtXCT">0</td></tr>
       </table>
@@ -2385,6 +2385,7 @@ function monthTgtData(k) {
   }
   return obj;
 }
+var AUTO_SHOOT = ["产品展示", "随拍"];   /* 这两类的拍摄目标＝我剪＋下属，跟着剪辑目标自动走 */
 function renderMonthTgt() {
   if (!$("mtBody")) return;
   if ($("mtMode")) $("mtMode").value = mtMode();
@@ -2399,14 +2400,16 @@ function renderMonthTgt() {
     html += "<tr><td>" + t + "</td>"
       + (SHOOT_TYPES.indexOf(t) === -1
         ? '<td class="legend" style="text-align:center">— 不用拍</td>'
-        : '<td><input type="number" min="0" step="1" id="mtSh' + i + '" value="' + (r.shoot || "") + '" oninput="calcMonthTgt()"></td>')
+        : (AUTO_SHOOT.indexOf(t) >= 0
+          ? '<td id="mtSh' + i + '" class="auto-cell" title="自动＝我剪小计＋下属剪"></td>'
+          : '<td><input type="number" min="0" step="1" id="mtSh' + i + '" value="' + (r.shoot || "") + '" oninput="calcMonthTgt()"></td>'))
       + '<td><input type="number" min="0" step="1" id="mtL' + i + '" value="' + (r.link || "") + '" oninput="calcMonthTgt()"></td>'
       + '<td><input type="number" min="0" step="1" id="mtN' + i + '" value="' + (r.nolink || "") + '" oninput="calcMonthTgt()"></td>'
       + '<td id="mtS' + i + '">' + (r.link + r.nolink) + "</td>"
       + '<td><input type="number" min="0" step="1" id="mtLS' + i + '" value="' + (r.linkSub || "") + '" oninput="calcMonthTgt()"></td>'
       + '<td><input type="number" min="0" step="1" id="mtSub' + i + '" value="' + (r.sub || "") + '" oninput="calcMonthTgt()"></td>'
-      + '<td><input type="number" min="0" step="1" id="mtYH' + i + '" value="' + (r.yh || "") + '" oninput="calcMonthTgt()" placeholder="YH"></td>'
-      + '<td><input type="number" min="0" step="1" id="mtXC' + i + '" value="' + (r.xc || "") + '" oninput="calcMonthTgt()" placeholder="XC"></td></tr>';
+      + '<td id="mtYH' + i + '" class="auto-cell" title="自动＝（我剪小计＋下属剪）÷2"></td>'
+      + '<td id="mtXC' + i + '" class="auto-cell" title="自动＝（我剪小计＋下属剪）÷2"></td></tr>';
   }
   $("mtBody").innerHTML = html;
   var tbl = $("mtBody").parentNode, hint = $("mtEmptyHint");
@@ -2417,18 +2420,28 @@ function renderMonthTgt() {
 }
 function calcMonthTgt() {
   var sh = 0, l = 0, n = 0, ls = 0, sb = 0;
-  for (var i = 0; i < TYPES.length; i++) {
-    var a = num($("mtL" + i).value), b = num($("mtN" + i).value), c = num($("mtLS" + i).value);
-    var sel = $("mtSh" + i);
-    var s1 = sel ? num(sel.value) : 0, s2 = num($("mtSub" + i).value);
-    $("mtS" + i).textContent = a + b;
-    sh += s1; l += a; n += b; ls += c; sb += s2;
-  }
   var yh = 0, xc = 0;
-  for (var j = 0; j < TYPES.length; j++) {
-    var ey = $("mtYH" + j), ex = $("mtXC" + j);
-    yh += ey ? num(ey.value) : 0;
-    xc += ex ? num(ex.value) : 0;
+  for (var i = 0; i < TYPES.length; i++) {
+    var t = TYPES[i];
+    var a = num($("mtL" + i).value), b = num($("mtN" + i).value), c = num($("mtLS" + i).value);
+    var s2 = num($("mtSub" + i).value);
+    var mine = a + b;
+    $("mtS" + i).textContent = mine;
+    /* 产品展示 / 随拍：拍摄目标自动＝我剪小计＋下属剪 */
+    var s1 = 0;
+    if (AUTO_SHOOT.indexOf(t) >= 0) {
+      s1 = mine + s2;
+      if ($("mtSh" + i)) $("mtSh" + i).textContent = s1;
+    } else {
+      var sel = $("mtSh" + i);
+      s1 = sel ? num(sel.value) : 0;
+    }
+    /* YH / XC：自动＝（我剪小计＋下属剪）÷2 */
+    var half = Math.round((mine + s2) / 2);
+    if ($("mtYH" + i)) $("mtYH" + i).textContent = half;
+    if ($("mtXC" + i)) $("mtXC" + i).textContent = half;
+    yh += half; xc += half;
+    sh += s1; l += a; n += b; ls += c; sb += s2;
   }
   $("mtShootT").textContent = sh; $("mtL").textContent = l; $("mtN").textContent = n;
   $("mtT").textContent = l + n; if ($("mtLS")) $("mtLS").textContent = ls; $("mtSubT").textContent = sb;
@@ -2436,10 +2449,10 @@ function calcMonthTgt() {
   if ($("mtXCT")) $("mtXCT").textContent = xc;
   var splitTot = l + n + sb;
   if ($("mtSplitHint")) {
-    var diff = splitTot - (yh + xc);
-    $("mtSplitHint").style.color = (yh + xc > 0 && diff !== 0) ? "#dc2626" : "#6b7280";
+    var diff = (yh + xc) - splitTot;
+    $("mtSplitHint").style.color = (Math.abs(diff) > 1) ? "#dc2626" : "#6b7280";
     $("mtSplitHint").textContent = "YH " + yh + " ＋ XC " + xc + " ＝ " + (yh + xc) + " 条（剪辑合计 " + splitTot + " 条"
-      + (yh + xc > 0 && diff !== 0 ? "，两边加起来差 " + diff + " 条，记得对上" : "") + "）";
+      + (Math.abs(diff) > 1 ? "，差 " + diff + " 条，记得对上" : "，÷2 后四舍五入，最多差 1 条属正常") + "）";
   }
   if ($("mtYHXCCard")) $("mtYHXCCard").textContent = "YH " + yh + " · XC " + xc;
   if ($("mtShootVal")) $("mtShootVal").textContent = sh;
@@ -2451,8 +2464,11 @@ function readMonthTgtForm() {
   var obj = {};
   for (var i = 0; i < TYPES.length; i++) {
     var a = num($("mtL" + i).value), b = num($("mtN" + i).value), c = num($("mtLS" + i).value);
-    var sel = $("mtSh" + i);
-    obj[TYPES[i]] = { shoot: sel ? num(sel.value) : 0, link: a, nolink: b, linkSub: c, sub: num($("mtSub" + i).value), yh: num($("mtYH" + i) ? $("mtYH" + i).value : 0), xc: num($("mtXC" + i) ? $("mtXC" + i).value : 0) };
+    var sb2 = num($("mtSub" + i).value);
+    var mine2 = a + b;
+    var sh2 = AUTO_SHOOT.indexOf(TYPES[i]) >= 0 ? (mine2 + sb2) : (function () { var sel = $("mtSh" + i); return sel ? num(sel.value) : 0; })();
+    var half2 = Math.round((mine2 + sb2) / 2);
+    obj[TYPES[i]] = { shoot: sh2, link: a, nolink: b, linkSub: c, sub: sb2, yh: half2, xc: half2 };
   }
   return obj;
 }
