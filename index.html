@@ -5996,11 +5996,12 @@ function _allocIdx(total, n, i) {
 /* 硬规则：一个发布账号一周 28 条挂链 → 一周合计 28 条（YH 14 / XC 14）。
    这 28 条按月度目标里各形式的挂链占比分下去。 */
 var RULE_LINK_WEEK = 28;
+var RULE_NO_LINK = ["口播"];   /* 硬规则：口播不挂链，周目标里口播的挂链一律 0 */
 function _ruleLinkTotal(d) {
   var tot = 0, w = [];
   for (var i = 0; i < TYPES.length; i++) {
-    var o = d[TYPES[i]] || {};
-    var v = num(o.link) + num(o.linkSub);
+    var t = TYPES[i], o = d[t] || {};
+    var v = RULE_NO_LINK.indexOf(t) >= 0 ? 0 : (num(o.link) + num(o.linkSub));
     w.push(v); tot += v;
   }
   return { w: w, tot: tot };
