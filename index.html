@@ -6022,6 +6022,49 @@ function _mtAssignWeek(rec, k, list, idx) {
   rec.upd = Date.now();
   return { q: sumQ, yh: sumYH, lines: lines };
 }
+/* 把各周总量拉平：同一形式里从多的一周挪 1 条给少的一周，形式合计不变 */
+function _fixWeekRow(rec, t) {
+  var r = rowOf(rec, t), q = num(r.l) + num(r.n), me = Math.min(q, num(r.me));
+  if (num(r.me) !== me) r.me = me;
+  var meY = Math.min(me, num(r.meY)), subMax = Math.max(0, q - me);
+  var subY = Math.min(subMax, num(r.subY));
+  if (meY + subY > q) subY = Math.max(0, q - meY);
+  r.meY = meY; r.subY = subY;
+  r.yh = meY + subY; r.xc = Math.max(0, q - r.yh);
+  r.l1 = q > 0 ? Math.min(num(r.l), Math.round(num(r.l) * r.yh / q)) : 0;
+}
+function _mtEvenWeeks(list, k) {
+  var recs = [], total = 0;
+  for (var i = 0; i < list.length; i++) { var r = findWeekTable(list[i]); if (r) recs.push(r); }
+  if (recs.length < 2) return;
+  function wkQ(rec) { var s = 0; for (var t = 0; t < TYPES.length; t++) s += num(rowOf(rec, TYPES[t]).l) + num(rowOf(rec, TYPES[t]).n); return s; }
+  for (var a = 0; a < recs.length; a++) total += wkQ(recs[a]);
+  var target = Math.round(total / recs.length);
+  for (var pass = 0; pass < 300; pass++) {
+    var hi = -1, lo = -1;
+    for (var b = 0; b < recs.length; b++) {
+      var qb = wkQ(recs[b]);
+      if (qb > target && (hi < 0 || qb > wkQ(recs[hi]))) hi = b;
+      if (qb < target && (lo < 0 || qb < wkQ(recs[lo]))) lo = b;
+    }
+    if (hi < 0 || lo < 0) break;
+    var done = false;
+    for (var t = 0; t < TYPES.length && !done; t++) {
+      var rh = rowOf(recs[hi], TYPES[t]), rl = rowOf(recs[lo], TYPES[t]);
+      var qh = num(rh.l) + num(rh.n), ql = num(rl.l) + num(rl.n);
+      if (qh > ql && qh > 0) {
+        if (num(rh.n) > 0) rh.n = num(rh.n) - 1;
+        else if (num(rh.l) > 0) rh.l = num(rh.l) - 1;
+        else continue;
+        rl.n = num(rl.n) + 1;
+        _fixWeekRow(recs[hi], TYPES[t]); _fixWeekRow(recs[lo], TYPES[t]);
+        done = true;
+      }
+    }
+    if (!done) break;
+  }
+  for (var c = 0; c < recs.length; c++) { recs[c].wtot = wkQ(recs[c]); recs[c].upd = Date.now(); }
+}
 /* 单个按钮：把这一周该分到的那一份填进来 */
 function applyMonthTgtToWeek(i) {
   var rec = weekTables[i]; if (!rec) { try { alert("没找到这一周的数据，刷新页面再试"); } catch (e) { } return; }
@@ -6057,6 +6100,17 @@ function applyMonthTgtToAllWeeks(i) {
     sum += res.q; yhSum += res.yh;
     out.push(w.ws + " ~ " + weekEndOf(w.ws) + "　" + res.q + " 条（YH " + res.yh + " / XC " + (res.q - res.yh) + "）");
   }
+  try { _mtEvenWeeks(list, k); } catch (e10) { }
+  var out2 = [], sum2 = 0, yhSum2 = 0;
+  for (var q9 = 0; q9 < list.length; q9++) {
+    var r9 = findWeekTable(list[q9]); if (!r9) continue;
+    var qq9 = 0, yh9 = 0;
+    for (var t9 = 0; t9 < TYPES.length; t9++) { qq9 += num(rowOf(r9, TYPES[t9]).l) + num(rowOf(r9, TYPES[t9]).n); yh9 += rowYh(r9, TYPES[t9]); }
+    var i9 = weekTables.indexOf(r9); if (i9 >= 0) { try { refreshWeekTable(i9); } catch (e11) { } }
+    sum2 += qq9; yhSum2 += yh9;
+    out2.push(r9.ws + " ~ " + weekEndOf(r9.ws) + "　" + qq9 + " 条（YH " + yh9 + " / XC " + (qq9 - yh9) + "）");
+  }
+  out = out2; sum = sum2;
   try { saveWeekTables(true); } catch (e4) { }
   try { renderSheetList(); refreshProg(); renderWeekDone(); } catch (e5) { }
   /* 逐形式核对：四周加起来 vs 月目标 */
