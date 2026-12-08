@@ -9214,6 +9214,17 @@ function aRowNoteSet(ws, t, v) {
   o.rowNotes[ws][t] = v;
   aSaveStore(o);
 }
+function aDayReasonOf(ds) {
+  var rs = aDayNote(ds) || "";
+  var mt = [];
+  try {
+    (aStore().misses || []).forEach(function (m) {
+      if (m && String(m.date) === String(ds) && m.reason) mt.push(m.reason);
+    });
+  } catch (e) { }
+  mt = mt.filter(function (x, i2) { return mt.indexOf(x) === i2; });
+  return (rs + (rs && mt.length ? "；" : "") + mt.join("；")).trim();
+}
 function aDailyPanel(ws) {
   var rows = aDailyRows(ws), td = today();
   var sumT = 0, sumD = 0, html = "";
@@ -9221,24 +9232,32 @@ function aDailyPanel(ws) {
     sumT += r.tgtS + r.tgtL; sumD += r.me.s + r.me.l;
     var isT = (r.ds === td);
     var badS = !r.okS, badL = !r.okL;
+    var why = aDayReasonOf(r.ds);
     var st = [];
     if (badS) st.push('<span style="color:#dc2626;font-weight:700">切片差 ' + (r.tgtS - r.me.s) + "</span>");
     if (badL) st.push('<span style="color:#dc2626;font-weight:700">挂链差 ' + (r.tgtL - r.me.l) + "</span>");
+    var statusCell = why
+      ? '<span style="background:#fff3bf;color:#7a4b00;font-weight:700;padding:2px 7px;border-radius:6px;display:inline-block;line-height:1.5">' + esc(why) + "</span>"
+      : (st.length ? st.join("　") : '<span class="badge g">达标</span>');
     html += '<tr style="' + (isT ? "background:#fffdf5;" : "") + '">'
       + "<td>" + r.ds.slice(5) + (isT ? ' <span class="badge b">今天</span>' : "") + "</td>"
-      + '<td style="color:' + (badS ? "#dc2626" : "#16a34a") + ';font-weight:700">' + r.me.s + " / " + r.tgtS + "</td>"
-      + '<td style="color:' + (badL ? "#dc2626" : "#16a34a") + ';font-weight:700">' + r.me.l + " / " + r.tgtL + "</td>"
+      + '<td style="color:' + (why ? "#6b7280" : (badS ? "#dc2626" : "#16a34a")) + ';font-weight:700">' + r.me.s + " / " + r.tgtS + "</td>"
+      + '<td style="color:' + (why ? "#6b7280" : (badL ? "#dc2626" : "#16a34a")) + ';font-weight:700">' + r.me.l + " / " + r.tgtL + "</td>"
       + '<td style="color:#6b7280">' + (r.od.s || r.od.l ? ("号主已剪 切片" + r.od.s + "·挂链" + r.od.l) : "—") + "</td>"
-      + "<td>" + (st.length ? st.join("　") : '<span class="badge g">达标</span>') + "</td></tr>";
+      + "<td>" + statusCell + "</td></tr>";
   });
   var tk = rows.filter(function (r) { return r.ds === td; })[0] || rows[0];
   var pct = sumT > 0 ? Math.min(100, Math.round(sumD * 100 / sumT)) : 0;
   var head = '<div class="a-card" style="margin-bottom:14px;border-left:4px solid #2563eb">'
     + '<h4 style="margin:0 0 8px;font-size:15px">每日硬指标：切片 ' + A_DAY_SLICE + " 条（YH 2 + XC 2）＋ 挂链 " + A_DAY_LINK + " 条</h4>"
     + '<div style="font-size:13px;line-height:1.8;margin-bottom:8px">'
-    + "今天（" + (tk ? tk.ds.slice(5) : "-") + "）：切片 <b style=\"color:" + (tk && tk.okS ? "#16a34a" : "#dc2626") + '">' + (tk ? tk.me.s : 0) + " / " + (tk ? tk.tgtS : A_DAY_SLICE) + "</b>"
-    + "　挂链 <b style=\"color:" + (tk && tk.okL ? "#16a34a" : "#dc2626") + '">' + (tk ? tk.me.l : 0) + " / " + (tk ? tk.tgtL : A_DAY_LINK) + "</b>"
-    + (tk && tk.okS && tk.okL ? '　<span style="color:#16a34a;font-weight:700">今日已达标 ✅</span>' : '　<span style="color:#dc2626;font-weight:700">今日还没做完，补上就变绿</span>')
+    + "今天（" + (tk ? tk.ds.slice(5) : "-") + "）：切片 <b style=\"color:" + (tk && aDayReasonOf(tk.ds) ? "#6b7280" : (tk && tk.okS ? "#16a34a" : "#dc2626")) + '">' + (tk ? tk.me.s : 0) + " / " + (tk ? tk.tgtS : A_DAY_SLICE) + "</b>"
+    + "　挂链 <b style=\"color:" + (tk && aDayReasonOf(tk.ds) ? "#6b7280" : (tk && tk.okL ? "#16a34a" : "#dc2626")) + '">' + (tk ? tk.me.l : 0) + " / " + (tk ? tk.tgtL : A_DAY_LINK) + "</b>"
+    + (function () {
+      var w = tk ? aDayReasonOf(tk.ds) : "";
+      if (w) return '　<span style="background:#fff3bf;color:#7a4b00;font-weight:700;padding:2px 7px;border-radius:6px">今日原因：' + esc(w) + "</span>";
+      return (tk && tk.okS && tk.okL) ? '　<span style="color:#16a34a;font-weight:700">今日已达标 ✅</span>' : '　<span style="color:#dc2626;font-weight:700">今日还没做完，补上就变绿</span>';
+    })()
     + '<br>本周合计：已剪 <b>' + sumD + "</b> / 目标 <b>" + sumT + "</b> 条　完成度 <b>" + pct + "%</b>"
     + '<br><span style="color:#6b7280">号主已经剪掉的（切片/挂链）会自动扣掉，你只需补剩下的；多剪的自动結转到下一天，下一天目标就变少。</span>'
     + "</div>"
