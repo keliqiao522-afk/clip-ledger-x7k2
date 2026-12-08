@@ -9169,6 +9169,16 @@ function aDailyRows(ws) {
   }
   return out;
 }
+function aDayNote(ds) {
+  var dn = aStore().dayNotes || {};
+  return dn[ds] || "";
+}
+function aDayNoteSet(ds, v) {
+  var o = aStore();
+  o.dayNotes = o.dayNotes || {};
+  if (v && v.trim()) o.dayNotes[ds] = v.trim(); else delete o.dayNotes[ds];
+  aSaveStore(o);
+}
 function aRowNote(ws, t) {
   var rn = aStore().rowNotes || {};
   return (rn[ws] || {})[t] || "";
@@ -9195,7 +9205,8 @@ function aDailyPanel(ws) {
       + '<td style="color:' + (badS ? "#dc2626" : "#16a34a") + ';font-weight:700">' + r.me.s + " / " + r.tgtS + "</td>"
       + '<td style="color:' + (badL ? "#dc2626" : "#16a34a") + ';font-weight:700">' + r.me.l + " / " + r.tgtL + "</td>"
       + '<td style="color:#6b7280">' + (r.od.s || r.od.l ? ("号主已剪 切片" + r.od.s + "·挂链" + r.od.l) : "—") + "</td>"
-      + "<td>" + (st.length ? st.join("　") : '<span class="badge g">达标</span>') + "</td></tr>";
+      + "<td>" + (st.length ? st.join("　") : '<span class="badge g">达标</span>') + "</td>"
+      + '<td><input type="text" style="width:100%;min-width:210px;' + (st.length && !aDayNote(r.ds) ? "border-color:#dc2626;background:#fff5f5" : "") + '" value="' + esc(aDayNote(r.ds)) + '" placeholder="' + (st.length ? "为什么没剪完？" : "—") + '" onchange="aDayNoteSet(\'' + r.ds + '\',this.value)"></td></tr>';
   });
   var tk = rows.filter(function (r) { return r.ds === td; })[0] || rows[0];
   var pct = sumT > 0 ? Math.min(100, Math.round(sumD * 100 / sumT)) : 0;
@@ -9208,7 +9219,7 @@ function aDailyPanel(ws) {
     + '<br>本周合计：已剪 <b>' + sumD + "</b> / 目标 <b>" + sumT + "</b> 条　完成度 <b>" + pct + "%</b>"
     + '<br><span style="color:#6b7280">号主已经剪掉的（切片/挂链）会自动扣掉，你只需补剩下的；多剪的自动結转到下一天，下一天目标就变少。</span>'
     + "</div>"
-    + '<table class="rec a-tbl"><thead><tr><th>日期</th><th>切片 已剪/目标</th><th>挂链 已剪/目标</th><th>号主已剪</th><th>状态</th></tr></thead><tbody>'
+    + '<table class="rec a-tbl"><thead><tr><th>日期</th><th>切片 已剪/目标</th><th>挂链 已剪/目标</th><th>号主已剪</th><th>状态</th><th style="min-width:230px">未完成原因<br><span style="font-weight:400;color:#8792a2">（没剪完就写一句）</span></th></tr></thead><tbody>'
     + html + "</tbody></table></div>";
   return head;
 }
@@ -9286,14 +9297,26 @@ function aAddEntry() {
   var d = ($("aDate") && $("aDate").value) || today();
   var t = $("aType").value, pr = $("aProj").value, lk = $("aLink").value;
   var n = Math.round(num($("aNum").value));
-  if (!(n > 0)) { try { toast("条数要填大于 0"); } catch (e) { } return; }
+  var rs = ($("aReason") && $("aReason").value || "").trim();
+  if (!(n > 0)) {
+    if (!rs) { try { toast("条数要填大于 0；没剪就写一句原因"); } catch (e) { } return; }
+    var o0 = aStore();
+    o0.dayNotes = o0.dayNotes || {};
+    o0.dayNotes[d] = rs;
+    aSaveStore(o0);
+    try { $("aReason").value = ""; } catch (e) { }
+    renderA();
+    try { toast("已记 " + d + " 未完成原因：" + rs); } catch (e) { }
+    return;
+  }
   var o = aStore();
   o.items.push({
     id: String(Date.now()), date: d, ws: mondayOf(d), t: t, p: pr,
     link: lk === "1" ? 1 : 0, n: n, at: new Date().toISOString()
   });
+  if (rs) { o.dayNotes = o.dayNotes || {}; o.dayNotes[d] = rs; }
   aSaveStore(o);
-  try { $("aNum").value = ""; } catch (e) { }
+  try { $("aNum").value = ""; $("aReason").value = ""; } catch (e) { }
   renderA();
   try { toast("已登记：" + d + " · " + t + " · " + pr + " · " + (lk === "1" ? "挂链" : "不挂链") + " " + n + " 条"); } catch (e) { }
 }
@@ -9699,8 +9722,11 @@ function renderA() {
     + '<div class="fld"><label>项目</label><select id="aProj" style="width:96px"><option value="YH">YH</option><option value="XC">XC</option></select></div>'
     + '<div class="fld"><label>挂链</label><select id="aLink" style="width:110px"><option value="1">挂链</option><option value="0">不挂链</option></select></div>'
     + '<div class="fld"><label>条数</label><input type="number" min="1" id="aNum" style="width:90px" placeholder="几条"></div>'
+    + '<div class="fld"><label>没剪的原因（条数不填时也要写）</label><input type="text" id="aReason" style="width:260px" placeholder="例：素材没到 / 请假 / 改稿重剪"></div>'
     + '<button class="mini blue" style="height:36px" onclick="aAddEntry()">＋ 登记</button>'
-    + "</div></div>";
+    + "</div>"
+    + '<div style="color:#8792a2;font-size:12px;margin-top:6px">条数填了就是剪了几条；条数不填只写原因，就记成当天「未完成原因」，会显示在下面每天的表格里。</div>'
+    + "</div>";
 
   /* 进度表 */
   html += '<table class="rec a-tbl"><thead><tr>'
