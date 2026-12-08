@@ -6061,10 +6061,11 @@ function _mtBuildMonth(k, list) {
   var wds = _mtWorkdaysOf(list, k), totW = 0;
   for (j = 0; j < wds.length; j++) totW += wds[j];
   if (!totW || !qT) return null;
+  /* 每周总量 = 月目标 ÷ 周数（周日休息只影响日均：条数 ÷ 6 天，不改变每周总量） */
   var colQ = [], colM = [], colY = [];
   for (j = 0; j < n; j++) {
-    colQ.push(Math.round(qT * wds[j] / totW));
-    colM.push(Math.round(mT * wds[j] / totW));
+    colQ.push(Math.round(qT / n));
+    colM.push(Math.round(mT / n));
     colY.push(Math.round(colQ[j] / 2));
   }
   _fixSum(colQ, qT); _fixSum(colM, mT); _fixSum(colY, yT);
@@ -6122,7 +6123,7 @@ function applyMonthTgtToWeek(i) {
   try { saveWeekCard(i); } catch (e2) { }
   try {
     alert("已按「" + mtRangeLabelOf(k) + "」摊到这一周（" + rec.ws + " ~ " + weekEndOf(rec.ws)
-      + "，本周工作日 " + mm.wds[idx] + " 天，周日休息）：\n\n" + res.lines.join("\n")
+      + "，本周工作日 " + mm.wds[idx] + " 天，周日休息不排，日均 " + (mm.wds[idx] > 0 ? (res.q / mm.wds[idx]).toFixed(1) : "-") + " 条）：\n\n" + res.lines.join("\n")
       + "\n\n这一周 " + res.q + " 条；挂在混剪 " + RULE_LINK_WEEK + " 条；YH " + res.yh + " / XC " + (res.q - res.yh) + "。");
   } catch (e3) { }
 }
@@ -6138,7 +6139,8 @@ function applyMonthTgtToAllWeeks(i) {
     var iw = weekTables.indexOf(rw);
     if (iw >= 0) { try { refreshWeekTable(iw); } catch (e) { } }
     sum += res.q;
-    out.push(list[w] + " ~ " + weekEndOf(list[w]) + "　工作日 " + mm.wds[w] + " 天　" + res.q + " 条（YH " + res.yh + " / XC " + (res.q - res.yh) + "）");
+    var per = mm.wds[w] > 0 ? (res.q / mm.wds[w]).toFixed(1) : "-";
+    out.push(list[w] + " ~ " + weekEndOf(list[w]) + "　" + res.q + " 条（YH " + res.yh + " / XC " + (res.q - res.yh) + "）　工作日 " + mm.wds[w] + " 天 · 日均 " + per + " 条（周日休息）");
   }
   try { saveWeekTables(true); } catch (e4) { }
   try { renderSheetList(); refreshProg(); renderWeekDone(); } catch (e5) { }
@@ -6157,7 +6159,7 @@ function applyMonthTgtToAllWeeks(i) {
     if (monthQ > 0) chk.push(t + " 月 " + monthQ + " → 各周合计 " + q4 + (q4 === monthQ ? " ✅" : " ✗") + "（挂 " + l4 + "，我剪 " + m4 + "，YH " + y4 + "）");
   }
   try {
-    alert("已按「" + mtRangeLabelOf(k) + "」排到 " + list.length + " 张周卡（周日休息，按工作日天数摊）：\n\n"
+    alert("已按「" + mtRangeLabelOf(k) + "」排到 " + list.length + " 张周卡（每周日休息，条数按工作日摊成日均）：\n\n"
       + out.join("\n")
       + "\n\n逐形式核对（各周合计 vs 月度目标）：\n" + chk.join("\n")
       + "\n\n挂链：每周固定 " + RULE_LINK_WEEK + " 条（YH 14 / XC 14，全部在混剪），合计 " + sumLink + " 条"
