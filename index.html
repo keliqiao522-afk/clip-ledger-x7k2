@@ -8642,7 +8642,7 @@ function aStore() {
 }
 function aSaveStore(o, noPush) {
   try { localStorage.setItem(KEY_A, JSON.stringify(o)); } catch (e) { }
-  if (!noPush && aMode()) aPushCloud();
+  if (!noPush && aMode()) aPushDirect();
 }
 function aItemsOf(ws) {
   return aStore().items.filter(function (it) { return it.ws === ws; })
@@ -8782,7 +8782,67 @@ function aSetNote(ws, v) { var o = aStore(); o.notes[ws] = v; aSaveStore(o); }
 /* ===== A 端免登录同步：A 写到一个公开小仓库，号主页面自动拉回来合并 ===== */
 var A_RELAY = "https://ntfy.sh/clipA7291xq4zm";
 var A_PUSH_T = "clipAPushAtV1";
-function aPushState(s) { try { var e = $("aSyncChip"); if (e) { e.textContent = s === "ok" ? "☁ A 的登记已同步给号主" : (s === "ing" ? "☁ 正在同步…" : "⚠ 没同步成功（网络问题，稍后再点一次登记）"); e.style.color = s === "ok" ? "#059669" : (s === "ing" ? "#2563eb" : "#b45309"); } } catch (e2) { } }
+var A_CLOUD_KEY = "clipALogV1";
+var A_CLOUD_OFF = false;   /* 云端不收匿名写时置 true，自动回到中转站兜底 */
+var aDirectT = null, aDirectBusy = false;
+function aLogMergeJS(L, C) {
+  L = L || {}; C = C || {};
+  var items = [], idx = {}, i;
+  (C.items || []).forEach(function (it) { if (!it) return; idx[String(it.id)] = items.length; items.push(it); });
+  (L.items || []).forEach(function (it) {
+    if (!it) return;
+    var k = String(it.id);
+    if (idx[k] === undefined) { idx[k] = items.length; items.push(it); return; }
+    if (String(it.at || "") > String(items[idx[k]].at || "")) items[idx[k]] = it;
+  });
+  var del = {};
+  (C.del || []).forEach(function (x) { del[String(x)] = 1; });
+  (L.del || []).forEach(function (x) { del[String(x)] = 1; });
+  var dl = []; for (var d in del) dl.push(d);
+  var notes = {};
+  for (i in (C.notes || {})) if (Object.prototype.hasOwnProperty.call(C.notes, i)) notes[i] = C.notes[i];
+  for (i in (L.notes || {})) if (Object.prototype.hasOwnProperty.call(L.notes, i)) notes[i] = L.notes[i];
+  items = items.filter(function (it) { return !del[String(it.id)]; });
+  return { items: items, notes: notes, del: dl };
+}
+/* A 端直写云端：先取云端那一份，按登记 id 合并，再整条写回。不需要登录。 */
+function aPushDirect() {
+  if (A_CLOUD_OFF) { aPushCloud(); return; }
+  var c = window.__cloud || {};
+  if (!c.full || !c.key) { aPushCloud(); return; }
+  if (aDirectBusy) { if (aDirectT) clearTimeout(aDirectT); aDirectT = setTimeout(aPushDirect, 900); return; }
+  var o = aStore();
+  var mine = { items: (o.items || []).filter(function (it) { return !it.rx; }), notes: o.notes || {}, del: o.del || [] };
+  if (!mine.items.length && !mine.del.length) { aPushState("cloud"); return; }
+  aDirectBusy = true; aPushState("ing");
+  var url = c.full + "?select=value&key=eq." + A_CLOUD_KEY + "&apikey=" + encodeURIComponent(c.key);
+  fetch(url).then(function (r) { return r.ok ? r.json() : []; }).then(function (rows) {
+    var cloudObj = null;
+    try { cloudObj = JSON.parse(String((rows && rows[0] && rows[0].value) || "null")); } catch (e0) { cloudObj = null; }
+    var merged = aLogMergeJS(mine, cloudObj || {});
+    return fetch(c.full + "?on_conflict=key", {
+      method: "POST",
+      headers: { "apikey": c.key, "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify([{ key: A_CLOUD_KEY, value: JSON.stringify(merged), updated_at: new Date().toISOString() }])
+    }).then(function (r2) {
+      if (r2 && (r2.status === 401 || r2.status === 403)) { A_CLOUD_OFF = true; throw new Error("denied"); }
+      if (!r2 || !r2.ok) throw new Error("HTTP " + (r2 && r2.status));
+      try { localStorage.setItem(A_PUSH_T, String(Date.now())); } catch (e1) { }
+      aDirectBusy = false;
+      aPushState("cloud");
+    });
+  }).catch(function () {
+    aDirectBusy = false;
+    if (A_CLOUD_OFF) { aPushState("fail"); aPushCloud(); }
+    else { aPushState("fail"); aPushCloud(); }
+  });
+}
+
+function aPushState(s) { try { var e = $("aSyncChip"); if (e) {
+      var m = { ok: "☁ A 的登记已同步给号主", ing: "☁ 正在同步…", cloud: "☁ 已直连云端（不用登录）", fail: "⚠ 没同步成功（网络问题，稍后再点一次登记）" };
+      e.textContent = m[s] || m.fail;
+      e.style.color = (s === "ok" || s === "cloud") ? "#059669" : (s === "ing" ? "#2563eb" : "#b45309");
+    } } catch (e2) { } }
 function aPushCloud() {
   try {
     var o = aStore();
@@ -9616,7 +9676,7 @@ window.addEventListener("load", function () {
   if(!aMode()){
     setTimeout(function(){try{dedupAData();aMergeIntoData();}catch(e4){}},1200);
   }else{
-    setTimeout(function(){try{var o=aStore();if(o.items&&o.items.length)aPushCloud();}catch(e3){}},1500);
+    setTimeout(function(){try{var o=aStore();if(o.items&&o.items.length)aPushDirect();}catch(e3){}},1500);
   }
 }catch(e){}});</script>
 </body>
