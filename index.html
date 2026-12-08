@@ -6041,7 +6041,7 @@ function applyMonthTgtToAllWeeks(i) {
   try { renderSheetList(); refreshProg(); renderWeekDone(); } catch (e5) { }
   try {
     alert("已把「" + mtRangeLabelOf(k) + "」按 " + out.length + " 周排完：\n\n" + out.join("\n")
-      + "\n\n四周合计 " + sum + " 条；月度目标 " + monthTot + " 条" + (sum === monthTot ? "（正好对上 ✅）" : "（差 " + (monthTot - sum) + " 条，四舍五入零头）")
+      + "\n\n各周合计 " + sum + " 条；月度目标 " + monthTot + " 条" + (sum === monthTot ? "（正好对上 ✅）" : "（差 " + (monthTot - sum) + " 条，四舍五入零头）")
       + "\n\n每一周都存好了，想改哪周就在那张卡上改格子再点「保存这一周」。");
   } catch (e6) { }
 }
