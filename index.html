@@ -6052,7 +6052,8 @@ function _mtEvenWeeks(list, k) {
     for (var t = 0; t < TYPES.length && !done; t++) {
       var rh = rowOf(recs[hi], TYPES[t]), rl = rowOf(recs[lo], TYPES[t]);
       var qh = num(rh.l) + num(rh.n), ql = num(rl.l) + num(rl.n);
-      if (qh > ql && qh > 0) {
+      /* 只挪「不是我自己剪」的那部分，免得把我剪数吃掉 */
+      if (qh > ql && qh > 0 && (qh - 1) >= num(rh.me)) {
         if (num(rh.n) > 0) rh.n = num(rh.n) - 1;
         else if (num(rh.l) > 0) rh.l = num(rh.l) - 1;
         else continue;
