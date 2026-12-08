@@ -258,6 +258,7 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
   var SB_URL = "https://pgcwhsirjmntwbqwzomu.supabase.co";
   var SB_KEY = "sb_publishable_tbvdFyg9_xlmQ-wlF9bH-Q_40ASN_Kc";
   var FULL   = SB_URL + "/rest/v1/app_state";
+  try { window.__cloud = { url: SB_URL, key: SB_KEY, full: FULL }; } catch (eC) { }
   var AUTHK  = "clipCloudAuthV1";
   var LASTEM = "cloudLastEmail";
   var CREDK  = "clipCloudCredV1";
@@ -8929,6 +8930,7 @@ function renderA() {
     + "<div><b>" + pct + "%</b><span>完成进度</span></div>"
     + "</div><div class=\"a-bar\"><i style=\"width:" + pct + "%\"></i></div>"
     + '<div class="legend" style="margin:10px 0 0">' + tip + ' <span id="aSyncChip" style="color:#059669"></span>' + "</div>"
+    + '<div class="legend" id="aStatLine" style="margin:6px 0 0;color:#374151"></div>'
     + '<div class="a-kou" style="margin:10px 0 0;background:#f0f7ff;border:1px solid #cfe3ff;border-radius:8px;padding:9px 11px;font-size:13px;line-height:1.7">'
     + "<b>本周任务清单：</b>要剪 <b>" + need + "</b> 条 ＝ 挂链 <b>" + needL + "</b> 条"
     + (lkTxt ? "（" + lkTxt + "）" : "") + " ＋ 不挂链 <b>" + needN + "</b> 条"
@@ -9008,6 +9010,43 @@ function renderA() {
   try { aSelCount(); } catch (eSel) { }
   var t = $("aTip");
   if (t) t.textContent = "已剪 " + done + " / " + need + " 条";
+  try { aStatLine(); } catch (eSt) { }
+}
+
+/* A 端自检：本机登记 vs 在线表，一眼看出有没有传上去 */
+var aCloudCache = null, aCloudAt = 0;
+function aStatLine() {
+  var el = $("aStatLine");
+  if (!el) return;
+  var items = aStore().items || [];
+  var latest = "";
+  items.forEach(function (it) { if (it.date && it.date > latest) latest = it.date; });
+  function paint() {
+    var s = "本机登记 <b>" + items.length + "</b> 条" + (latest ? "（最新 " + mds(latest) + "）" : "");
+    if (!aCloudCache) { el.innerHTML = s + " ｜ 在线表 读取中…"; return; }
+    s += " ｜ 在线表 <b>" + aCloudCache.n + "</b> 条" + (aCloudCache.latest ? "（最新 " + mds(aCloudCache.latest) + "）" : "");
+    if (!aCloudCache.n) s += '　<b style="color:#b45309">在线表里还没有 A 的登记</b>';
+    else if (aCloudCache.miss > 0) s += '　<b style="color:#b45309">有 ' + aCloudCache.miss + ' 条还没进在线表：请在一台已登录的电脑上打开一次页面</b>';
+    else s += '　<b style="color:#059669">已全部同步</b>';
+    el.innerHTML = s;
+  }
+  paint();
+  if (aCloudCache && Date.now() - aCloudAt < 30000) return;
+  var c = window.__cloud || {};
+  if (!c.full) return;
+  var u = c.full + "?select=value&key=eq.clipALogV1&apikey=" + encodeURIComponent(c.key || "");
+  fetch(u).then(function (r) { return r.ok ? r.json() : null; }).then(function (rows) {
+    var o = null;
+    if (rows && rows.length) { try { o = JSON.parse(String(rows[0].value || "null").replace(/^\uFEFF/, "")); } catch (e) { o = null; } }
+    var cItems = (o && o.items) ? o.items : [];
+    var ids = {}, cl = "";
+    cItems.forEach(function (it) { if (it) { ids[String(it.id)] = 1; if (it.date && it.date > cl) cl = it.date; } });
+    var miss = 0;
+    items.forEach(function (it) { if (!ids[String(it.id)]) miss++; });
+    aCloudCache = { n: cItems.length, latest: cl, miss: miss };
+    aCloudAt = Date.now();
+    paint();
+  }).catch(function () { });
 }
 
 /* 给号主（主界面）看：A 交上来的登记 */
