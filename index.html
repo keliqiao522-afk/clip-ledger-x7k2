@@ -6192,6 +6192,7 @@ function applyMonthTgtToAllWeeks(i) {
     out.push(w.ws + " ~ " + weekEndOf(w.ws) + "　" + res.q + " 条（YH " + res.yh + " / XC " + (res.q - res.yh) + "）");
   }
   try { _mtEvenWeeks(list, k); } catch (e10) { }
+  try { _mtSpreadYH(list, k); } catch (e12) { }
   var out2 = [], sum2 = 0, yhSum2 = 0;
   for (var q9 = 0; q9 < list.length; q9++) {
     var r9 = findWeekTable(list[q9]); if (!r9) continue;
@@ -6202,7 +6203,6 @@ function applyMonthTgtToAllWeeks(i) {
     out2.push(r9.ws + " ~ " + weekEndOf(r9.ws) + "　" + qq9 + " 条（YH " + yh9 + " / XC " + (qq9 - yh9) + "）");
   }
   out = out2; sum = sum2;
-  try { _mtSpreadYH(list, k); } catch (e12) { }
   try { saveWeekTables(true); } catch (e4) { }
   try { renderSheetList(); refreshProg(); renderWeekDone(); } catch (e5) { }
   /* 逐形式核对：四周加起来 vs 月目标 */
