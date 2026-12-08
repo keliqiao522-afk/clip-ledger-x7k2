@@ -5861,6 +5861,42 @@ function saveWeekCard(i) {
   if ($("sheetList")) setTimeout(function () { }, 0);
   try { toast("已保存这一周"); } catch (e) { }
 }
+/* 一键把「月度目标」摊成本周：按这一周落在该目标周期里的天数占比分配 */
+function _dayNum(ds) { return Math.round(new Date(ds + "T00:00:00").getTime() / 86400000); }
+function applyMonthTgtToWeek(i) {
+  var rec = weekTables[i]; if (!rec) return;
+  var ws = rec.ws, we = weekEndOf(ws);
+  var k = periodKeyOfDate(ws), rng = mtRangeOf(k);
+  var start = rng[0], end = rng[1];
+  var perDays = Math.max(1, _dayNum(end) - _dayNum(start) + 1);
+  var ovA = _dayNum(ws) > _dayNum(start) ? ws : start;
+  var ovB = _dayNum(we) < _dayNum(end) ? we : end;
+  var ov = _dayNum(ovB) - _dayNum(ovA) + 1;
+  if (ov <= 0) { try { toast("这一周不在「" + mtRangeLabelOf(k) + "」里，先在月度目标那切到对应周期"); } catch (e) { } return; }
+  var ratio = ov / perDays;
+  var d = monthTgtData(k);
+  var sumQ = 0, empty = true;
+  for (var ti = 0; ti < TYPES.length; ti++) {
+    var t = TYPES[ti], o = d[t] || {};
+    var lk = num(o.link), nl = num(o.nolink), ls = num(o.linkSub), sb = num(o.sub);
+    var totLink = lk + ls;
+    var totNoLink = nl + Math.max(0, sb - ls);
+    if (totLink + totNoLink > 0) empty = false;
+    var r = rowOf(rec, t);
+    r.l = Math.round(totLink * ratio);
+    r.n = Math.round(totNoLink * ratio);
+    var mine = Math.round((lk + nl) * ratio);
+    if (mine > r.l + r.n) mine = r.l + r.n;
+    r.me = mine;
+    sumQ += r.l + r.n;
+  }
+  if (empty) { try { toast("「" + mtRangeLabelOf(k) + "」的月度目标还是空的，先去填月度目标"); } catch (e) { } return; }
+  rec.wtot = sumQ;
+  rec.upd = Date.now();
+  try { refreshWeekTable(i); } catch (e1) { }
+  try { saveWeekCard(i); } catch (e2) { }
+  try { toast("已按「" + mtRangeLabelOf(k) + "」摊到本周：共 " + sumQ + " 条（含 " + ov + "/" + perDays + " 天）。不合适直接改格子再保存"); } catch (e3) { }
+}
 /* 把上一周的目标照搬填到这一周（不带款号明细/风格；条数与我/A、YH/XC 拆分一并照搬） */
 function copyLastWeekTarget(i) {
   var cur = weekTables[i]; if (!cur) return;
@@ -8499,6 +8535,7 @@ function renderSheetList() {
       + '<button class="mini" onclick="expCard(\'plan\',\'img\',' + i + ',\'full\')" title="含挂链/不挂链/我/A剪辑/YH/XC 全部">导出C·完整</button>'
       + '<button class="mini" onclick="expCard(\'plan\',\'csv\',' + i + ',\'A\')" title="同 A 模板的表格文件">CSV</button>'
       + '<button class="mini" onclick="jumpMonthTgt()" title="周目标从月度目标来，去改月度目标">月度目标</button>'
+      + '<button class="mini blue" onclick="applyMonthTgtToWeek(' + i + ')" title="按「月度目标」把这一周该做多少条摊出来：挂链/不挂链/我自己剪，一次填好">📅 一键生成本周目标</button>'
       + '<button class="mini blue" onclick="copyLastWeekTarget(' + i + ')" title="把上一周的目标（总量/账号/周度目标/各类型挂链·不挂链/挂链YH·XC）填到这一周，不带款号明细">📋 套用上周目标</button>'
       + '<button class="mini savebig" onclick="saveWeekCard(' + i + ')">保存这一周</button>'
       + '<button class="mini" onclick="restoreWeekBak()" title="万一数据被覆盖，回到上一份本机备份">恢复上一份</button>'
