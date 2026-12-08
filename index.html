@@ -5906,20 +5906,35 @@ function applyMonthTgtToWeek(i) {
   var k = best.k, rng = mtRangeOf(k), start = rng[0], end = rng[1];
   var perDays = Math.max(1, _wkDayNum(end) - _wkDayNum(start) + 1);
   var ratio = best.ov / perDays;
-  var d = monthTgtData(k), sumQ = 0, sumLink = 0, sumNo = 0, lines = [];
+  var d = monthTgtData(k), sumQ = 0, sumLink = 0, sumNo = 0, sumYH = 0, lines = [];
   for (var ti = 0; ti < TYPES.length; ti++) {
     var t = TYPES[ti], o = d[t] || {};
     var lk = num(o.link), nl = num(o.nolink), ls = num(o.linkSub), sb = num(o.sub);
+    var yhM = num(o.yh), xcM = num(o.xc);
+    var ratioYH = (yhM + xcM) > 0 ? yhM / (yhM + xcM) : 0.5;   /* 该类型 YH 占比，没填就各一半 */
     var totLink = lk + ls;
     var totNoLink = nl + Math.max(0, sb - ls);
     var r = rowOf(rec, t);
     r.l = Math.round(totLink * ratio);
     r.n = Math.round(totNoLink * ratio);
+    var q = r.l + r.n;
     var mine = Math.round((lk + nl) * ratio);
-    if (mine > r.l + r.n) mine = r.l + r.n;
+    if (mine > q) mine = q;
     r.me = mine;
-    sumQ += r.l + r.n; sumLink += r.l; sumNo += r.n;
-    if (r.l + r.n > 0) lines.push(t + " " + (r.l + r.n) + "（挂 " + r.l + "/不挂 " + r.n + "，我剪 " + mine + "）");
+    var sub = q - mine;
+    /* 项目拆：YH / XC 按月度目标里该类型的 YH:XC 占比走；两个都在这一行里分完 */
+    var meY = Math.round(mine * ratioYH); if (meY > mine) meY = mine;
+    var subY = Math.round(sub * ratioYH); if (subY > sub) subY = sub;
+    if (meY + subY > q) subY = Math.max(0, q - meY);
+    r.meY = meY; r.subY = subY;
+    r.yh = meY + subY;                                    /* 这一行 YH 目标（我＋A） */
+    /* A 要剪里挂链几条：月度里给了「剪辑挂链」就按比例搬；没给就留空按挂链占比估 */
+    if (ls > 0) { var sl = Math.round(ls * ratio); r.subL = (sl > sub ? sub : sl); }
+    else { r.subL = null; }
+    /* 挂链拆两个号：①＝YH 号 */
+    r.l1 = Math.round(r.l * ratioYH) > r.l ? r.l : Math.round(r.l * ratioYH);
+    sumQ += q; sumLink += r.l; sumNo += r.n; sumYH += meY + subY;
+    if (q > 0) lines.push(t + " " + q + "（挂 " + r.l + "/不挂 " + r.n + "，我剪 " + mine + "，YH " + (meY + subY) + "/XC " + (q - meY - subY) + "）");
   }
   rec.wtot = sumQ;
   rec.upd = Date.now();
@@ -5927,7 +5942,10 @@ function applyMonthTgtToWeek(i) {
   try { saveWeekCard(i); } catch (e2) { }
   try {
     alert("已按「" + mtRangeLabelOf(k) + "」摊到本周（这一周占该周期 " + best.ov + "/" + perDays + " 天）：\n\n"
-      + lines.join("\n") + "\n\n合计 " + sumQ + " 条（挂链 " + sumLink + " / 不挂链 " + sumNo + "），已自动保存。\n不合适直接改格子再点「保存这一周」。");
+      + lines.join("\n")
+      + "\n\n合计 " + sumQ + " 条（挂链 " + sumLink + " / 不挂链 " + sumNo + "）"
+      + "\n项目拆：" + "YH " + sumYH + " ＋ XC " + (sumQ - sumYH) + " ＝ " + sumQ + "（按月度目标里各类型的 YH:XC 比例分）"
+      + "\n已自动保存。不合适直接改格子再点「保存这一周」。");
   } catch (e3) { }
 }
 /* 把上一周的目标照搬填到这一周（不带款号明细/风格；条数与我/A、YH/XC 拆分一并照搬） */
