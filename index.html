@@ -6045,8 +6045,10 @@ function _seqFill(rowTot, colTot) {
   for (i = 0; i < R; i++) m[i][C - 1] = rem[i] < 0 ? 0 : rem[i];
   return m;
 }
+var RULE_LINK_DAY = 4;      /* 每个自然日 4 条挂链：YH 2 + XC 2 */
 function _mtBuildMonth(k, list) {
   var d = monthTgtData(k), n = list.length, i, j;
+  var rng0 = mtRangeOf(k)[0], rng1 = mtRangeOf(k)[1];
   var QT = [], LT = [], MT = [], YT = [], qT = 0, mT = 0, yT = 0, lT = 0;
   for (i = 0; i < TYPES.length; i++) {
     var t = TYPES[i], o = d[t] || {};
@@ -6067,7 +6069,14 @@ function _mtBuildMonth(k, list) {
     colQ.push(Math.round(qT * wds[j] / totW));
     colM.push(Math.round(mT * wds[j] / totW));
     colY.push(Math.round(colQ[j] / 2));
-    colL.push(Math.min(colQ[j], RULE_LINK_WEEK));
+    /* 挂链只算本月内的日子：每天 4 条（YH2+XC2），周日也挂，邻月天数不计 */
+    var dm = 0;
+    for (var dd = 0; dd < 7; dd++) {
+      var tt = new Date(list[j] + "T00:00:00"); tt.setDate(tt.getDate() + dd);
+      var dn2 = _wkDayNum(ymd(tt));
+      if (dn2 >= _wkDayNum(rng0) && dn2 <= _wkDayNum(rng1)) dm++;
+    }
+    colL.push(Math.min(colQ[j], RULE_LINK_DAY * dm));
   }
   _fixSum(colQ, qT); _fixSum(colM, mT); _fixSum(colY, yT);
   var Qm = _seqFill(QT, colQ), Mm = _seqFill(MT, colM), Ym = _seqFill(YT, colY);
@@ -6096,10 +6105,10 @@ function _mtWriteWeek(rec, mm, w) {
     var t = TYPES[i], q = mm.Q[i][w], l = Math.min(q, mm.L[i][w]), nn = q - l;
     var me = Math.min(q, mm.M[i][w]), sub = q - me;
     var yh = Math.min(q, mm.Y[i][w]);
-    if (t === "混剪" && q > 0) {          /* 挂链每天 YH2 + XC2 → 一周至少各 14 */
-      var need = Math.min(q, 14);
+    if (t === "混剪" && q > 0) {          /* 挂链每天 YH2 + XC2 */
+      var need = Math.min(q, Math.round(l / 2));
       if (yh < need) yh = need;
-      if (q - yh < 14) yh = Math.max(0, q - 14);
+      if (q - yh < need) yh = Math.max(0, q - need);
     }
     var meY = q > 0 ? Math.round(yh * me / q) : 0;
     if (meY > me) meY = me;
@@ -6176,7 +6185,7 @@ function applyMonthTgtToAllWeeks(i) {
     alert("已按「" + mtRangeLabelOf(k) + "」排到 " + list.length + " 张周卡（整月覆盖 · 周日休息 · 按工作日天数摊）：\n\n"
       + out.join("\n")
       + "\n\n逐形式核对（各周合计 vs 月度目标）：\n" + chk.join("\n")
-      + "\n\n挂链（硬需求）：每天 4 条（YH 2 / XC 2），七天都算，每周 " + RULE_LINK_WEEK + " 条，合计 " + sumLink + " 条"
+      + "\n\n挂链（硬需求）：每天 4 条（YH 2 / XC 2），周日也挂；只算本月内的日子，合计 " + sumLink + " 条（" + RULE_LINK_DAY + " × 本月天数）"
       + "\n总计 " + sum + " / 月目标 " + mm.qT + (allOk && sum === mm.qT ? "　全部对上 ✅" : "　有零头属正常"));
   } catch (e6) { }
 }
@@ -6265,9 +6274,13 @@ function _mcalBody(k, list, mm) {
       if (!q) continue;
       /* 挂链：一周 28 条铺满 7 天（每天 4 条，周日也挂，不分休息日） */
       if (l > 0) {
-        for (var x7 = 0; x7 < 7; x7++) {
-          var a7 = Math.floor((x7 + 1) * l / 7) - Math.floor(x7 * l / 7);
-          if (a7 > 0) { cells[x7].f[TYPES[ti]] = (cells[x7].f[TYPES[ti]] || 0) + a7; cells[x7].fL = (cells[x7].fL || 0) + a7; cells[x7].l += a7; }
+        var inAll = [];
+        for (var x8 = 0; x8 < 7; x8++) if (cells[x8].kind !== "out") inAll.push(x8);
+        var m7 = inAll.length, b7 = Math.floor(l / m7), r7 = l - b7 * m7;
+        for (var x7 = 0; x7 < m7; x7++) {
+          var a7 = b7 + (Math.floor((x7 + 1) * r7 / m7) > Math.floor(x7 * r7 / m7) ? 1 : 0);
+          var ci = inAll[x7];
+          if (a7 > 0) { cells[ci].f[TYPES[ti]] = (cells[ci].f[TYPES[ti]] || 0) + a7; cells[ci].l += a7; }
         }
       }
       /* 不挂链：只摊到本月工作日（周日休息） */
@@ -6335,7 +6348,7 @@ function _mcalBody(k, list, mm) {
       + '<div style="font-size:11px;color:#6b7280">日均 ' + per + "</div></td></tr>";
   }
   return '<table style="border-collapse:collapse;width:100%"><thead><tr>' + th + "</tr></thead><tbody>" + td + "</tbody></table>"
-    + '<div style="margin-top:10px;font-size:12px;color:#6b7280">说明：挂链是硬需求——每天 4 条（YH 2 / XC 2），七天都排，周日也挂；其余条数 = 该周每个形式 ÷ 本周工作日，周日休息不排；跨月的周只算本月内的日子。'
+    + '<div style="margin-top:10px;font-size:12px;color:#6b7280">说明：挂链是硬需求——每天 4 条（YH 2 / XC 2），周日也挂，只算本月内的日子；其余条数 = 该周每个形式 ÷ 本周工作日，周日休息不排；跨月的周只算本月内的日子。'
     + "目标来自「月度目标」里 " + k.replace("-", ".") + " 这一月的设定。</div>";
 }
 /* 把上一周的目标照搬填到这一周（不带款号明细/风格；条数与我/A、YH/XC 拆分一并照搬） */
