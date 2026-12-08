@@ -6158,8 +6158,9 @@ function applyMonthTgtToAllWeeks(i) {
     var iw = weekTables.indexOf(rw);
     if (iw >= 0) { try { refreshWeekTable(iw); } catch (e) { } }
     sum += res.q;
-    var per = mm.wds[w] > 0 ? (res.q / mm.wds[w]).toFixed(1) : "-";
-    out.push("【" + list[w] + " ~ " + weekEndOf(list[w]) + "】" + res.q + " 条（YH " + res.yh + " / XC " + (res.q - res.yh) + "）　工作日 " + mm.wds[w] + " 天 · 日均 " + per + " 条");
+    var dw = mm.days ? mm.days[w] : mm.wds[w];
+    var per = dw > 0 ? (res.q / dw).toFixed(1) : "-";
+    out.push("【" + list[w] + " ~ " + weekEndOf(list[w]) + "】" + res.q + " 条（YH " + res.yh + " / XC " + (res.q - res.yh) + "）　本月 " + dw + " 天 · 日均 " + per + " 条");
     out.push("　" + res.lines.join("；"));
   }
   try { saveWeekTables(true); } catch (e4) { }
@@ -6186,7 +6187,7 @@ function applyMonthTgtToAllWeeks(i) {
     if (monthQ > 0) chk.push(t + " 月 " + monthQ + " → 各周合计 " + q4 + (q4 === monthQ ? " ✅" : " ✗") + "（挂 " + l4 + "，我剪 " + m4 + "，YH " + y4 + "）");
   }
   try {
-    alert("已按「" + mtRangeLabelOf(k) + "」排到 " + list.length + " 张周卡（整月覆盖 · 周日休息 · 按工作日天数摊）：\n\n"
+    alert("已按「" + mtRangeLabelOf(k) + "」排到 " + list.length + " 张周卡（月目标 " + mm.qT + " 条 ÷ 本月 " + mm.daysTotal + " 天 = 日均 " + (mm.qT / mm.daysTotal).toFixed(1) + " 条，再乘各周天数）：\n\n"
       + out.join("\n")
       + "\n\n逐形式核对（各周合计 vs 月度目标）：\n" + chk.join("\n")
       + "\n\n挂链（硬需求）：每天 4 条（YH 2 / XC 2），周日也挂；只算本月内的日子，合计 " + sumLink + " 条（" + RULE_LINK_DAY + " × 本月天数）"
