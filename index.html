@@ -5861,41 +5861,74 @@ function saveWeekCard(i) {
   if ($("sheetList")) setTimeout(function () { }, 0);
   try { toast("已保存这一周"); } catch (e) { }
 }
-/* 一键把「月度目标」摊成本周：按这一周落在该目标周期里的天数占比分配 */
-function _dayNum(ds) { return Math.round(new Date(ds + "T00:00:00").getTime() / 86400000); }
+/* 一键把「月度目标」摊成本周：按这一周落在目标周期里的天数占比分配
+   目标周期不认死当前模式——自然月/半月期谁有数就用谁，避免「点了没反应」 */
+function _wkDayNum(ds) { return Math.round(new Date(ds + "T00:00:00").getTime() / 86400000); }
+function _mtCandKeys(ws, we) {
+  var keys = [], d = new Date(ws + "T00:00:00"), guard = 0;
+  while (guard < 10) {
+    var ds = ymd(d);
+    if (_wkDayNum(ds) > _wkDayNum(we)) break;
+    var m = ds.slice(0, 7);
+    var cand = [periodKeyOfDate(ds), m, "H" + m];
+    for (var j = 0; j < cand.length; j++) if (keys.indexOf(cand[j]) === -1) keys.push(cand[j]);
+    d.setDate(d.getDate() + 1); guard++;
+  }
+  return keys;
+}
+function _mtTotalOf(k) {
+  var dd = monthTgtData(k), tot = 0;
+  for (var i = 0; i < TYPES.length; i++) {
+    var o = dd[TYPES[i]] || {};
+    tot += num(o.link) + num(o.nolink) + num(o.sub);
+  }
+  return tot;
+}
 function applyMonthTgtToWeek(i) {
-  var rec = weekTables[i]; if (!rec) return;
+  var rec = weekTables[i]; if (!rec) { try { alert("没找到这一周的数据，刷新页面再试"); } catch (e) { } return; }
   var ws = rec.ws, we = weekEndOf(ws);
-  var k = periodKeyOfDate(ws), rng = mtRangeOf(k);
-  var start = rng[0], end = rng[1];
-  var perDays = Math.max(1, _dayNum(end) - _dayNum(start) + 1);
-  var ovA = _dayNum(ws) > _dayNum(start) ? ws : start;
-  var ovB = _dayNum(we) < _dayNum(end) ? we : end;
-  var ov = _dayNum(ovB) - _dayNum(ovA) + 1;
-  if (ov <= 0) { try { toast("这一周不在「" + mtRangeLabelOf(k) + "」里，先在月度目标那切到对应周期"); } catch (e) { } return; }
-  var ratio = ov / perDays;
-  var d = monthTgtData(k);
-  var sumQ = 0, empty = true;
+  var cands = _mtCandKeys(ws, we), best = null, bestScore = 0;
+  for (var c = 0; c < cands.length; c++) {
+    var k = cands[c], tot = _mtTotalOf(k);
+    if (!tot) continue;
+    var rg = mtRangeOf(k);
+    var a = _wkDayNum(ws) > _wkDayNum(rg[0]) ? ws : rg[0];
+    var b = _wkDayNum(we) < _wkDayNum(rg[1]) ? we : rg[1];
+    var ov = _wkDayNum(b) - _wkDayNum(a) + 1;
+    if (ov <= 0) continue;
+    var sc = tot * ov;
+    if (sc > bestScore) { bestScore = sc; best = { k: k, tot: tot, ov: ov, start: rg[0], end: rg[1] }; }
+  }
+  if (!best) {
+    try { alert("这一周（" + ws + " ~ " + we + "）对着的月度目标都是空的。\n先去「⚙ 设定目标」把 " + ws.slice(0, 7) + " 的月度目标填好并保存，再回来点这个按钮。"); } catch (e) { }
+    return;
+  }
+  var k = best.k, rng = mtRangeOf(k), start = rng[0], end = rng[1];
+  var perDays = Math.max(1, _wkDayNum(end) - _wkDayNum(start) + 1);
+  var ratio = best.ov / perDays;
+  var d = monthTgtData(k), sumQ = 0, sumLink = 0, sumNo = 0, lines = [];
   for (var ti = 0; ti < TYPES.length; ti++) {
     var t = TYPES[ti], o = d[t] || {};
     var lk = num(o.link), nl = num(o.nolink), ls = num(o.linkSub), sb = num(o.sub);
     var totLink = lk + ls;
     var totNoLink = nl + Math.max(0, sb - ls);
-    if (totLink + totNoLink > 0) empty = false;
     var r = rowOf(rec, t);
     r.l = Math.round(totLink * ratio);
     r.n = Math.round(totNoLink * ratio);
     var mine = Math.round((lk + nl) * ratio);
     if (mine > r.l + r.n) mine = r.l + r.n;
     r.me = mine;
-    sumQ += r.l + r.n;
+    sumQ += r.l + r.n; sumLink += r.l; sumNo += r.n;
+    if (r.l + r.n > 0) lines.push(t + " " + (r.l + r.n) + "（挂 " + r.l + "/不挂 " + r.n + "，我剪 " + mine + "）");
   }
-  if (empty) { try { toast("「" + mtRangeLabelOf(k) + "」的月度目标还是空的，先去填月度目标"); } catch (e) { } return; }
   rec.wtot = sumQ;
   rec.upd = Date.now();
   try { refreshWeekTable(i); } catch (e1) { }
   try { saveWeekCard(i); } catch (e2) { }
-  try { toast("已按「" + mtRangeLabelOf(k) + "」摊到本周：共 " + sumQ + " 条（含 " + ov + "/" + perDays + " 天）。不合适直接改格子再保存"); } catch (e3) { }
+  try {
+    alert("已按「" + mtRangeLabelOf(k) + "」摊到本周（这一周占该周期 " + best.ov + "/" + perDays + " 天）：\n\n"
+      + lines.join("\n") + "\n\n合计 " + sumQ + " 条（挂链 " + sumLink + " / 不挂链 " + sumNo + "），已自动保存。\n不合适直接改格子再点「保存这一周」。");
+  } catch (e3) { }
 }
 /* 把上一周的目标照搬填到这一周（不带款号明细/风格；条数与我/A、YH/XC 拆分一并照搬） */
 function copyLastWeekTarget(i) {
