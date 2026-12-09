@@ -8534,21 +8534,27 @@ function renderProg() {
   if ($("pgAimK")) $("pgAimK").textContent = (custom ? "这段" : "本期") + "剪辑目标（我剪＋下属剪）";
   if ($("pgDoneK")) $("pgDoneK").textContent = (custom ? "这段" : "本期") + "已剪（我剪＋下属剪）";
   var rTgt = custom ? (findRangeTgt(PROG_CUSTOM.start, PROG_CUSTOM.end) || { me: 0, sub: 0 }) : null;
+  var rgT = rangeTargets(rg.start, rg.end);
+  PROG_GOAL = rgT;
+  /* 自定义时段只有手填过目标才用手填，否则也按周计划摊 */
+  var useManual = !!(custom && rTgt && (num(rTgt.me) + num(rTgt.sub)) > 0);
   var meAim = 0, subAim = 0, meDone = 0, subDone = 0;
-  if (custom) {
-    meAim = num(rTgt.me); subAim = num(rTgt.sub);
-    TYPES.forEach(function (t) { meDone += byMe[t].l + byMe[t].n; subDone += bySub[t].l + bySub[t].n; });
-  } else {
-    var rgT = rangeTargets(rg.start, rg.end);
-    PROG_GOAL = rgT;
-    TYPES.forEach(function (t) {
-      var g = rgT.byType[t] || { link: 0, nolink: 0, sub: 0 };
-      meAim += Math.max(0, g.link + g.nolink - g.sub);
-      subAim += g.sub;
-      meDone += byMe[t].l + byMe[t].n;
-      subDone += bySub[t].l + bySub[t].n;
-    });
-  }
+  TYPES.forEach(function (t) {
+    var g = (rgT.byType && rgT.byType[t]) || { link: 0, nolink: 0, sub: 0 };
+    if (useManual) {
+      var all = 0, allSum = 0;
+      TYPES.forEach(function (x) { var gg = rgT.byType[x] || {}; allSum += num(gg.link) + num(gg.nolink); });
+      var base = num(g.link) + num(g.nolink);
+      var f2 = allSum > 0 ? base / allSum : 0;
+      meAim += Math.round(num(rTgt.me) * f2);
+      subAim += Math.round(num(rTgt.sub) * f2);
+    } else {
+      meAim += Math.max(0, num(g.link) + num(g.nolink) - num(g.sub));
+      subAim += num(g.sub);
+    }
+    meDone += byMe[t].l + byMe[t].n;
+    subDone += bySub[t].l + bySub[t].n;
+  });
   var aim = meAim + subAim, dn = meDone + subDone;
   var gap = Math.max(0, aim - dn);
   var rate = aim > 0 ? Math.min(100, Math.round(dn / aim * 100)) : 0;
@@ -8563,7 +8569,7 @@ function renderProg() {
   var html = "";
   TYPES.forEach(function (t) {
     var md = byMe[t].l + byMe[t].n, sd = bySub[t].l + bySub[t].n;
-    if (custom) {
+    if (custom && useManual) {
       html += "<tr><td>" + t + "</td><td>—</td><td>" + md + '<div class="wd">挂 ' + byMe[t].l + " / 不挂 " + byMe[t].n + "</div></td>"
         + "<td>—</td><td>" + sd + '<div class="wd">挂 ' + bySub[t].l + " / 不挂 " + bySub[t].n + "</div></td>"
         + "<td><b>" + (md + sd) + "</b></td><td>—</td></tr>";
