@@ -580,6 +580,13 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
     });
   }
 
+  /* 只推一个键（A 的登记收到后写进在线表用） */
+  window.__pushOneKey = function (k, v, cb) {
+    try {
+      if (!logged()) { if (cb) cb(false); return; }
+      postKeys([{ key: k, value: v }], 0, cb || function () { });
+    } catch (e) { if (cb) cb(false); }
+  };
   /* ---- 两台设备的周表按「记录 + 格子」合并：谁新听谁的，空的地方用另一台补 ---- */
   function wkMerge(L, C) {
     var out = [], idx = {};
@@ -9281,7 +9288,7 @@ function aStore() {
 }
 function aSaveStore(o, noPush) {
   try { localStorage.setItem(KEY_A, JSON.stringify(o)); } catch (e) { }
-  if (!noPush && aMode()) { try { aNetPush(); } catch (e) { } }
+  if (!noPush && aMode()) { try { aPushCloud(); } catch (e) { } }
 }
 function aItemsOf(ws) {
   return aStore().items.filter(function (it) { return it.ws === ws; })
@@ -9450,8 +9457,6 @@ var A_RELAY = "https://ntfy.sh/clipA7291xq4zm";
 var A_PUSH_T = "clipAPushAtV1";
 var A_CLOUD_KEY = "clipALogV1";
 var A_CLOUD_OFF = false;   /* 云端不收匿名写时置 true，自动回到中转站兜底 */
-/* 实时小仓库：A 端写完直接 PUT 上去，号主页面每 20 秒拉一次，两边合并去重 */
-var A_API = "https://api.restful-api.dev/objects/ff808181a2289a8e01a25869317d0c5f";
 var aDirectT = null, aDirectBusy = false;
 function aLogMergeJS(L, C) {
   L = L || {}; C = C || {};
@@ -9569,29 +9574,10 @@ function aPushDirect() {
 }
 
 function aPushState(s) { try { var e = $("aSyncChip"); if (e) {
-      var m = { ok: "☁ 已发到中转，号主打开主台就自动进在线表", ing: "☁ 正在同步…", cloud: "☁ 已同步给号主", net: "☁ 已实时同步，号主那边 20 秒内能看到", fail: "⚠ 这次没发出去，点上面的「刷新」再登记一次" };
+      var m = { ok: "☁ 已发出，号主页面开着 12 秒内自动并进来", ing: "☁ 正在同步…", cloud: "☁ 已同步给号主", net: "☁ 已实时同步", fail: "⚠ 这次没发出去，点上面的「刷新」再登记一次" };
       e.textContent = m[s] || m.fail;
       e.style.color = (s === "ok" || s === "cloud" || s === "net") ? "#059669" : (s === "ing" ? "#2563eb" : "#b45309");
     } } catch (e2) { } }
-/* A 端实时同步：把本机登记并进小仓库整份写回，失败才退回 ntfy 中转 */
-function aNetPush() {
-  var o = aStore();
-  var mine = { items: (o.items || []).filter(function (it) { return !it.rx; }), notes: o.notes || {}, del: o.del || [],
-    dayNotes: o.dayNotes || {}, rowNotes: o.rowNotes || {},
-    misses: (o.misses || []).filter(function (m) { return !m.rx; }) };
-  if (!mine.items.length && !mine.misses.length && !mine.del.length) { aPushState("net"); return; }
-  aPushState("ing");
-  fetch(A_API).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-    var remote = (j && j.data) || {};
-    var merged = aLogMergeJS(mine, remote);
-    merged.at = new Date().toISOString();
-    return fetch(A_API, { method: "PUT", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: "clipA-ledger-7291", data: merged }) });
-  }).then(function (r2) {
-    if (!r2 || !r2.ok) throw new Error("bad");
-    aPushState("net");
-  }).catch(function () { aPushState("fail"); try { aPushCloud(); } catch (e2) { } });
-}
 function aPushCloud() {
   try {
     var o = aStore();
@@ -9821,60 +9807,11 @@ function aPullCloud() {
       try { dataChanged = aMergeIntoData(); } catch (e9) { }
       if (changed || dataChanged) {
         aSaveStore(o, true);
+        try { if (window.__pushOneKey) window.__pushOneKey(KEY_A, localStorage.getItem(KEY_A) || "{}"); } catch (eK) { }
         try { renderSheetList(); renderWeekDone(); refreshProg(); } catch (e) { }
         try { toast("已同步 A 剪辑交上来的登记"); } catch (e) { }
       }
     });
-  }).catch(function () { });
-}
-/* 主台实时拉：A 端写进小仓库的东西，20 秒内并进本机 + 台账 */
-function aNetPull() {
-  if (aMode()) return;
-  fetch(A_API).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-    var R = j && j.data;
-    if (!R || (!R.items && !R.misses && !R.dayNotes)) return;
-    var o = aStore(), changed = false, k;
-    (R.del || []).forEach(function (id) {
-      var b = o.items.length;
-      o.items = o.items.filter(function (it) { return String(it.id) !== String(id); });
-      if (o.items.length !== b) changed = true;
-    });
-    (R.items || []).forEach(function (it) {
-      var i = -1;
-      for (var q = 0; q < o.items.length; q++) if (String(o.items[q].id) === String(it.id)) { i = q; break; }
-      if (i < 0) { it.rx = 1; o.items.push(it); changed = true; }
-      else if (String(it.at || "") > String(o.items[i].at || "")) { o.items[i] = it; changed = true; }
-    });
-    o.notes = o.notes || {};
-    for (k in (R.notes || {})) if (Object.prototype.hasOwnProperty.call(R.notes, k) && o.notes[k] !== R.notes[k]) { o.notes[k] = R.notes[k]; changed = true; }
-    o.dayNotes = o.dayNotes || {};
-    for (k in (R.dayNotes || {})) if (Object.prototype.hasOwnProperty.call(R.dayNotes, k) && R.dayNotes[k] && o.dayNotes[k] !== R.dayNotes[k]) { o.dayNotes[k] = R.dayNotes[k]; changed = true; }
-    o.rowNotes = o.rowNotes || {};
-    for (k in (R.rowNotes || {})) {
-      if (!Object.prototype.hasOwnProperty.call(R.rowNotes, k)) continue;
-      o.rowNotes[k] = o.rowNotes[k] || {};
-      for (var t in R.rowNotes[k]) if (R.rowNotes[k][t] && o.rowNotes[k][t] !== R.rowNotes[k][t]) { o.rowNotes[k][t] = R.rowNotes[k][t]; changed = true; }
-    }
-    o.misses = o.misses || [];
-    (R.misses || []).forEach(function (m) {
-      var i = -1;
-      for (var q2 = 0; q2 < o.misses.length; q2++) if (String(o.misses[q2].id) === String(m.id)) { i = q2; break; }
-      if (i < 0) { m.rx = 1; o.misses.push(m); changed = true; }
-      else if (String(m.at || "") > String(o.misses[i].at || "")) { o.misses[i] = m; changed = true; }
-    });
-    if ((R.del || []).length) {
-      var bm = o.misses.length;
-      o.misses = o.misses.filter(function (m) { return (R.del || []).indexOf(String(m.id)) < 0; });
-      if (o.misses.length !== bm) changed = true;
-    }
-    if (!changed) return;
-    try { localStorage.setItem(KEY_A, JSON.stringify(o)); } catch (eA) { }
-    var dc = false;
-    try { dc = aMergeIntoData(); } catch (e9) { }
-    try { aSaveStore(o, true); } catch (eB) { }
-    if (dc) { try { renderRecords(); } catch (eC) { } }
-    try { renderSheetList(); renderWeekDone(); refreshProg(); } catch (eD) { }
-    try { toast("已实时同步 A 交上来的登记"); } catch (eE) { }
   }).catch(function () { });
 }
 function aRefreshNow() {
@@ -9908,7 +9845,7 @@ function renderA() {
   var pct = need > 0 ? Math.min(100, Math.round(done * 100 / need)) : 0;
   var lkTxt = rows.filter(function (x) { return x.sL > 0; }).map(function (x) { return x.r.t + " " + x.sL; }).join("、");
   var nlTxt = rows.filter(function (x) { return x.sN > 0; }).map(function (x) { return x.r.t + " " + x.sN; }).join("、");
-  var tip = "不用登录：登记完自动同步（先发中转，号主打开主台就进在线表）";
+  var tip = "不用登录：每登记一笔就立刻发出，号主页面开着的话 12 秒内自动并进来（页面关着也没事，最多存 12 小时）";
   var nm = (p.rec && p.rec.product) ? ("｜" + p.rec.product) : "";
 
   var html = "";
@@ -10037,7 +9974,7 @@ function aStatLine() {
     if (!aCloudCache) { el.innerHTML = s + " ｜ 在线表 读取中…"; return; }
     s += " ｜ 在线表 <b>" + aCloudCache.n + "</b> 条" + (aCloudCache.latest ? "（最新 " + mds(aCloudCache.latest) + "）" : "");
     if (!aCloudCache.n) s += '　<b style="color:#b45309">在线表里还没有 A 的登记</b>';
-    else if (aCloudCache.miss > 0) s += '　<b style="color:#b45309">有 ' + aCloudCache.miss + ' 条还没进在线表：请在一台已登录的电脑上打开一次页面</b>';
+    else if (aCloudCache.miss > 0) s += '　<b style="color:#b45309">有 ' + aCloudCache.miss + ' 条已经发出去了，等号主页面接收（号主登录的页面会自动补进在线表）</b>';
     else s += '　<b style="color:#059669">已全部同步</b>';
     el.innerHTML = s;
   }
@@ -10644,14 +10581,13 @@ window.addEventListener("load", function () {
 </script>
 <script>window.addEventListener('load',function(){try{
   setTimeout(aPullCloud,800);
-  setInterval(aPullCloud,45000);
+  setInterval(function(){try{aPullCloud();}catch(eP){}},12000);
   if (aMode()) { setTimeout(aPullPlanCloud, 500); setInterval(aPullPlanCloud, 300000); }
   if(!aMode()){
     setTimeout(function(){try{dedupAData();aMergeIntoData();}catch(e4){}},1200);
-    setTimeout(function(){try{aNetPull();}catch(e5){}},900);
-    setInterval(function(){try{if(!document.hidden)aNetPull();}catch(e6){}},20000);
   }else{
-    setTimeout(function(){try{var o=aStore();if((o.items&&o.items.length)||(o.misses&&o.misses.length))aNetPush();}catch(e3){}},1500);
+    setTimeout(function(){try{aPushCloud();}catch(e3){}},1500);
+    setInterval(function(){try{if(!document.hidden)aPushCloud();}catch(e3b){}},60000);
   }
 }catch(e){}});</script>
 </body>
