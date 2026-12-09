@@ -1393,7 +1393,9 @@ body.mode-a h1 { font-size: 22px; }
 </style>
 
 <style id="recFootCss">
-.rec tfoot td{position:sticky;bottom:0;background:#f7f9fc;border-top:2px solid #e3e9f2;font-weight:600;color:#1f2937;z-index:2}
+.recwrap{max-height:62vh;overflow:auto}
+.rec thead th{position:sticky;top:0;background:#f7f9fc;z-index:3}
+.rec tfoot td{position:sticky;bottom:0;background:#f2f6fc;border-top:2px solid #dbe4f0;font-weight:700;color:#1f2937;z-index:4;box-shadow:0 -2px 6px rgba(16,24,40,.06)}
 .rec tfoot tr.tot td{font-size:13px}
 </style>
 <style id="glanceCss">
@@ -1741,7 +1743,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
       <input type="date" id="recTo" onchange="recCustomRange()" style="padding:4px 6px;border:1px solid #dfe3e8;border-radius:6px;font-size:12px">
       <span id="recCount" style="color:#374151;font-weight:600"></span>
     </div>
-    <div class="scroll"><table class="rec"><thead id="recHead"></thead><tbody id="recBody"></tbody><tfoot id="recFoot"></tfoot></table></div>
+    <div class="scroll recwrap"><table class="rec"><thead id="recHead"></thead><tbody id="recBody"></tbody><tfoot id="recFoot"></tfoot></table></div>
     <p class="legend">单元格为「挂链 / 不挂链」；点「明细」展开当天剪的具体素材。账号和款号也在列表里，导出 CSV 会带上。</p>
   </div>
 
