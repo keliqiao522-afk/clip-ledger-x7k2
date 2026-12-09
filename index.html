@@ -7467,6 +7467,8 @@ function resetShootMonth() {
   var d = new Date();
   shootMonthStr = d.getFullYear() + "-" + pad(d.getMonth() + 1);
   localStorage.setItem(KEY_SHOOT_SEL, shootMonthStr);
+  shootFrom = ""; shootTo = "";
+  localStorage.removeItem(KEY_SHOOT_FROM); localStorage.removeItem(KEY_SHOOT_TO); localStorage.removeItem(KEY_SHOOT_DAY);
   renderShootPlan();
 }
 function shootMonthBase() {
