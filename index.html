@@ -9159,7 +9159,8 @@ function shareALink() {
 function aMode() { try { return /(?:^|[?&])a=1(?:&|$)/.test(location.search || ""); } catch (e) { return false; } }
 var KEY_A = "clipALogV1";
 /* ===== 每日硬指标：切片 4 条（YH2 + XC2）＋ 挂链 2 条 ===== */
-var A_DAY_SLICE = 4, A_DAY_LINK = 2;
+var A_DAY_SLICE = 4, A_DAY_LINK = 4;   /* 合计：切片 4（YH2+XC2）、挂链 4（YH2+XC2） */
+var A_DAY_BASE = { YH: { s: 2, l: 2 }, XC: { s: 2, l: 2 } };
 function aOwnerDone(dateStr) {
   var s = 0, l = 0;
   try {
@@ -9175,6 +9176,38 @@ function aOwnerDone(dateStr) {
   } catch (e) { }
   return { s: s, l: l };
 }
+function aOwnerByProj(ds) {
+  var o = { YH: { s: 0, l: 0 }, XC: { s: 0, l: 0 } };
+  try {
+    (data || []).forEach(function (rec) {
+      if (String(rec.date) !== String(ds)) return;
+      var p = String(rec.aProj || rec.account || "").toUpperCase();
+      if (p !== "YH" && p !== "XC") return;
+      var its = rec.items || {};
+      for (var k in its) if (its.hasOwnProperty(k)) {
+        var v = its[k] || {};
+        var ln = num(v.link) || 0;
+        o[p].s += ln + (num(v.nolink) || 0);
+        o[p].l += ln;
+      }
+    });
+  } catch (e) { }
+  return o;
+}
+function aMyByProj(ds) {
+  var o = { YH: { s: 0, l: 0 }, XC: { s: 0, l: 0 } };
+  try {
+    aStore().items.forEach(function (it) {
+      if (String(it.date) !== String(ds)) return;
+      var p = String(it.p || "").toUpperCase();
+      if (p !== "YH" && p !== "XC") return;
+      var n = num(it.n) || 0;
+      if (it.t === "切片") o[p].s += n;
+      if (it.link) o[p].l += n;
+    });
+  } catch (e) { }
+  return o;
+}
 function aMyDone(dateStr) {
   var s = 0, l = 0;
   aStore().items.forEach(function (it) {
@@ -9186,17 +9219,31 @@ function aMyDone(dateStr) {
   return { s: s, l: l };
 }
 function aDailyRows(ws) {
-  var out = [], carryS = 0, carryL = 0, d = new Date(ws + "T00:00:00");
+  var out = [];
+  var carry = { YH: { s: 0, l: 0 }, XC: { s: 0, l: 0 } };
+  var d = new Date(ws + "T00:00:00");
   for (var i = 0; i < 7; i++) {
     var ds = ymd(d);
-    var od = aOwnerDone(ds), md = aMyDone(ds);
-    var needS = Math.max(0, A_DAY_SLICE - od.s), needL = Math.max(0, A_DAY_LINK - od.l);
-    var useS = Math.min(carryS, needS), useL = Math.min(carryL, needL);
-    var tgtS = Math.max(0, needS - useS), tgtL = Math.max(0, needL - useL);
-    var okS = md.s >= tgtS, okL = md.l >= tgtL;
-    out.push({ ds: ds, od: od, me: md, needS: needS, needL: needL, tgtS: tgtS, tgtL: tgtL, okS: okS, okL: okL, carryS: useS, carryL: useL });
-    carryS = Math.max(0, carryS - useS) + Math.max(0, md.s - tgtS);
-    carryL = Math.max(0, carryL - useL) + Math.max(0, md.l - tgtL);
+    var od = aOwnerByProj(ds), md = aMyByProj(ds);
+    var row = { ds: ds, detail: {}, okS: true, okL: true, tgtS: 0, tgtL: 0, meS: 0, meL: 0, odS: 0, odL: 0 };
+    ["YH", "XC"].forEach(function (p) {
+      var needS = Math.max(0, A_DAY_BASE[p].s - od[p].s);
+      var needL = Math.max(0, A_DAY_BASE[p].l - od[p].l);
+      var useS = Math.min(carry[p].s, needS), useL = Math.min(carry[p].l, needL);
+      var tS = Math.max(0, needS - useS), tL = Math.max(0, needL - useL);
+      var okS = md[p].s >= tS, okL = md[p].l >= tL;
+      if (!okS) row.okS = false;
+      if (!okL) row.okL = false;
+      row.detail[p] = { tS: tS, tL: tL, meS: md[p].s, meL: md[p].l, okS: okS, okL: okL, dS: tS - md[p].s, dL: tL - md[p].l };
+      row.tgtS += tS; row.tgtL += tL;
+      row.meS += md[p].s; row.meL += md[p].l;
+      row.odS += od[p].s; row.odL += od[p].l;
+      carry[p].s = Math.max(0, carry[p].s - useS) + Math.max(0, md[p].s - tS);
+      carry[p].l = Math.max(0, carry[p].l - useL) + Math.max(0, md[p].l - tL);
+    });
+    row.me = { s: row.meS, l: row.meL };
+    row.od = { s: row.odS, l: row.odL };
+    out.push(row);
     d.setDate(d.getDate() + 1);
   }
   return out;
@@ -9242,26 +9289,41 @@ function aDailyPanel(ws) {
     var isT = (r.ds === td);
     var badS = !r.okS, badL = !r.okL;
     var why = aDayReasonOf(r.ds);
-    var st = [];
-    if (badS) st.push('<span style="color:#dc2626;font-weight:700">切片差 ' + (r.tgtS - r.me.s) + "</span>");
-    if (badL) st.push('<span style="color:#dc2626;font-weight:700">挂链差 ' + (r.tgtL - r.me.l) + "</span>");
+    var st = [], dS = [], dL = [];
+    ["YH", "XC"].forEach(function (p) {
+      var x = r.detail[p] || {};
+      if (!x.okS) dS.push(p + " " + x.dS);
+      if (!x.okL) dL.push(p + " " + x.dL);
+    });
+    if (badS) st.push('<span style="color:#dc2626;font-weight:700">切片差 ' + dS.join("·") + "</span>");
+    if (badL) st.push('<span style="color:#dc2626;font-weight:700">挂链差 ' + dL.join("·") + "</span>");
     var statusCell = why
       ? '<span style="background:#fff3bf;color:#7a4b00;font-weight:700;padding:2px 7px;border-radius:6px;display:inline-block;line-height:1.5">' + esc(why) + "</span>"
       : (st.length ? st.join("　") : '<span class="badge g">达标</span>');
     html += '<tr style="' + (isT ? "background:#fffdf5;" : "") + '">'
       + "<td>" + r.ds.slice(5) + (isT ? ' <span class="badge b">今天</span>' : "") + "</td>"
-      + '<td style="color:' + (why ? "#6b7280" : (badS ? "#dc2626" : "#16a34a")) + ';font-weight:700">' + r.me.s + " / " + r.tgtS + "</td>"
-      + '<td style="color:' + (why ? "#6b7280" : (badL ? "#dc2626" : "#16a34a")) + ';font-weight:700">' + r.me.l + " / " + r.tgtL + "</td>"
+      + '<td style="color:' + (why ? "#6b7280" : (badS ? "#dc2626" : "#16a34a")) + ';font-weight:700">' + r.me.s + " / " + r.tgtS
+      + '<div style="font-weight:400;font-size:11px;color:#6b7280">YH ' + r.detail.YH.meS + "/" + r.detail.YH.tS + " · XC " + r.detail.XC.meS + "/" + r.detail.XC.tS + "</div></td>"
+      + '<td style="color:' + (why ? "#6b7280" : (badL ? "#dc2626" : "#16a34a")) + ';font-weight:700">' + r.me.l + " / " + r.tgtL
+      + '<div style="font-weight:400;font-size:11px;color:#6b7280">YH ' + r.detail.YH.meL + "/" + r.detail.YH.tL + " · XC " + r.detail.XC.meL + "/" + r.detail.XC.tL + "</div></td>"
       + '<td style="color:#6b7280">' + (r.od.s || r.od.l ? ("号主已剪 切片" + r.od.s + "·挂链" + r.od.l) : "—") + "</td>"
       + "<td>" + statusCell + "</td></tr>";
   });
   var tk = rows.filter(function (r) { return r.ds === td; })[0] || rows[0];
   var pct = sumT > 0 ? Math.min(100, Math.round(sumD * 100 / sumT)) : 0;
   var head = '<div class="a-card" style="margin-bottom:14px;border-left:4px solid #2563eb">'
-    + '<h4 style="margin:0 0 8px;font-size:15px">每日硬指标：切片 ' + A_DAY_SLICE + " 条（YH 2 + XC 2）＋ 挂链 " + A_DAY_LINK + " 条</h4>"
+    + '<h4 style="margin:0 0 8px;font-size:15px">每日硬指标：切片 YH 2 + XC 2　｜　挂链 YH 2 + XC 2（每天共 8 条）</h4>"
     + '<div style="font-size:13px;line-height:1.8;margin-bottom:8px">'
-    + "今天（" + (tk ? tk.ds.slice(5) : "-") + "）：切片 <b style=\"color:" + (tk && aDayReasonOf(tk.ds) ? "#6b7280" : (tk && tk.okS ? "#16a34a" : "#dc2626")) + '">' + (tk ? tk.me.s : 0) + " / " + (tk ? tk.tgtS : A_DAY_SLICE) + "</b>"
-    + "　挂链 <b style=\"color:" + (tk && aDayReasonOf(tk.ds) ? "#6b7280" : (tk && tk.okL ? "#16a34a" : "#dc2626")) + '">' + (tk ? tk.me.l : 0) + " / " + (tk ? tk.tgtL : A_DAY_LINK) + "</b>"
+    + (function () {
+      var cw = tk ? aDayReasonOf(tk.ds) : "";
+      var cS = cw ? "#6b7280" : (tk && tk.okS ? "#16a34a" : "#dc2626");
+      var cL = cw ? "#6b7280" : (tk && tk.okL ? "#16a34a" : "#dc2626");
+      var t = tk || { detail: { YH: { meS: 0, tS: 2, meL: 0, tL: 2 }, XC: { meS: 0, tS: 2, meL: 0, tL: 2 } }, me: { s: 0, l: 0 }, tgtS: 4, tgtL: 4 };
+      return "今天（" + (tk ? tk.ds.slice(5) : "-") + "）：切片 <b style=\"color:" + cS + '">' + t.me.s + " / " + t.tgtS + "</b>"
+        + "<span style=\"color:#6b7280;font-weight:400;font-size:12px\">（YH " + t.detail.YH.meS + "/" + t.detail.YH.tS + " · XC " + t.detail.XC.meS + "/" + t.detail.XC.tS + "）</span>"
+        + "　挂链 <b style=\"color:" + cL + '">' + t.me.l + " / " + t.tgtL + "</b>"
+        + "<span style=\"color:#6b7280;font-weight:400;font-size:12px\">（YH " + t.detail.YH.meL + "/" + t.detail.YH.tL + " · XC " + t.detail.XC.meL + "/" + t.detail.XC.tL + "）</span>";
+    })()
     + (function () {
       var w = tk ? aDayReasonOf(tk.ds) : "";
       if (w) return '　<span style="background:#fff3bf;color:#7a4b00;font-weight:700;padding:2px 7px;border-radius:6px">今日原因：' + esc(w) + "</span>";
