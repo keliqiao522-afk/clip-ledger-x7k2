@@ -1511,7 +1511,7 @@ body.mode-a h1 { font-size: 22px; }
     </div>
     <div class="scroll">
       <table class="wk">
-        <thead><tr><th rowspan="2">产出形式</th><th colspan="4">周目标（月度目标自动分）</th><th colspan="4">本周已完成（台账）</th><th rowspan="2">剩余<br><span style="font-weight:400">（目标−已完成）</span></th></tr>
+        <thead><tr><th rowspan="2">产出形式</th><th colspan="4" id="wkGoalCap">周目标</th><th colspan="4">本周已完成（台账）</th><th rowspan="2">剩余<br><span style="font-weight:400">（目标−已完成）</span></th></tr>
         <tr><th>挂链</th><th>不挂链</th><th>下属剪</th><th>小计</th><th>挂链</th><th>不挂链</th><th>下属剪</th><th>小计</th></tr></thead>
         <tbody id="weekDoneBody"></tbody>
       </table>
@@ -5798,6 +5798,7 @@ function renderWeekDone() {
   var rec = findWeekTable(ws) || { ws: ws, name: "", account: "", goal: "", rows: {} };
   TYPES.forEach(function (t) { if (!rec.rows[t]) rec.rows[t] = { l: 0, n: 0, style: "" }; });
   var wg = weekTargetTotals(ws), wt = wg.tot;
+  if ($("wkGoalCap")) $("wkGoalCap").innerHTML = wg.planBased ? "周目标（取周计划表保存的数）" : "周目标（月度目标自动分）";
   $("weekDoneHead").innerHTML = "周次：<b>" + esc(rec.name || (ws + " ~ " + we + "（" + weekLabel(ws) + "）")) + "</b>"
     + "　发布账号：" + (esc(rec.account) || "—")
     + "　<b>本周目标（" + (wg.planBased ? "取周计划表保存的数" : "按月度目标自动分") + "）：拍摄 " + wt.shoot + " 条 ｜ 剪辑 " + wt.edit + " 条（挂链 " + wt.link + " / 不挂链 " + wt.nolink + " ｜ 我剪 " + wt.sum + " · 下属剪 " + wt.sub + "）</b>"
@@ -5840,14 +5841,13 @@ function renderWeekDone() {
   var cToday = weekCounts(today(), today());
   TYPES.forEach(function (t) { dsum += cToday[t].l + cToday[t].n; });
   dag = (function () {
-    var w = weekTargetOf(wsT), o = { sum: 0, shoot: 0 };
-    TYPES.forEach(function (t) { o.sum += Math.round((w[t].sum || 0) / 7); o.shoot += Math.round((w[t].shoot || 0) / 7); });
-    return o;
+    var wT = weekTargetTotals(wsT).tot;
+    return { sum: Math.round((wT.sum || 0) / 7), shoot: Math.round((wT.shoot || 0) / 7) };
   })();
   if ($("dTgt")) $("dTgt").innerHTML = dag.sum + "<small>条</small>";
   if ($("dDone")) $("dDone").innerHTML = dsum + "<small>条</small>";
   if ($("dLeft")) $("dLeft").innerHTML = Math.max(0, dag.sum - dsum) + "<small>条</small>";
-  if ($("dNote")) $("dNote").textContent = "今日目标＝本周目标÷7 · 今天 " + today() + " 已登记 " + dsum + " 条";
+  if ($("dNote")) $("dNote").textContent = "今日目标＝本周我剪目标 " + (wt.sum || 0) + " ÷ 7 · 今天 " + today() + " 已登记 " + dsum + " 条";
   try { renderAReasons(ws); } catch (eR) { }
 }
 function setStyle(ws, t, v) {
