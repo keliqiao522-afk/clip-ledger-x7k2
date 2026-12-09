@@ -1467,7 +1467,7 @@ body.mode-a h1 { font-size: 22px; }
         <tbody id="progBody"></tbody>
       </table>
     </div>
-    <p class="legend">目标来自「月度目标」：我剪目标＝挂链＋不挂链，下属剪目标＝总剪辑目标−我剪。「我已剪 / 下属已剪」按剪辑登记里的「谁剪」分开算，不再混在一起。</p>
+    <p class="legend">剪辑目标取「周计划表」里保存的数（我剪目标＝挂链＋不挂链−下属剪；下属剪目标＝周表里填的下属条数），按时段里每天的归属摊过来，改周计划这里立刻跟着变。「我已剪 / 下属已剪」按剪辑登记里的「谁剪」分开算，不再混在一起。</p>
 
     <h2 style="margin:18px 0 10px">拍摄量 / 剪辑量（整期总账）</h2>
     <div class="scroll">
@@ -8621,8 +8621,17 @@ function renderProg() {
     if (r.owner === "sub") subDone += s; else meDone += s;
   });
   var sAim = num(shootTgt.shoot);
-  var meAim = num(shootTgt.editMe), subAim = num(shootTgt.editSub);
-  if (meAim + subAim !== num(shootTgt.edit)) { meAim = num(shootTgt.edit); subAim = 0; }
+  /* 剪辑目标也取周计划表保存的数：把区间内每一天归到所在周，按天摊后累加 */
+  var g2 = rangeTargets(rg.start, rg.end), meAim = 0, subAim = 0;
+  TYPES.forEach(function (t) {
+    var q = (g2.byType && g2.byType[t]) || { link: 0, nolink: 0, sub: 0 };
+    meAim += Math.max(0, num(q.link) + num(q.nolink) - num(q.sub));
+    subAim += num(q.sub);
+  });
+  if (PROG_CUSTOM) {
+    var rc2 = findRangeTgt(PROG_CUSTOM.start, PROG_CUSTOM.end);
+    if (rc2 && (num(rc2.me) + num(rc2.sub)) > 0) { meAim = num(rc2.me); subAim = num(rc2.sub); }
+  }
   var shotDone = shotsInRange(rg);
   function row(name, sub, aim, planned, done) {
     var gap = Math.max(0, aim - done);
