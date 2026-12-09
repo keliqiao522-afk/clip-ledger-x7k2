@@ -1693,7 +1693,10 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
   <div class="box" style="padding:10px 16px">
     <div class="legend" style="margin:0">这里只做<b>按天登记</b>：<b>一天一笔</b>（同一天换账号可再记一笔）。你填的是<b>那一天</b>剪了多少条，保存后自动加进<b>本周（周一~周日）</b>、<b>本期（15日~次月14日）</b>、<b>自然月</b>三处统计，不用你算周/月。进度和目标对比只看第一页「进度总览」。</div>
   </div>
-  <div class="box">
+  <details class="minor" id="ledgerEntry">
+  <summary>＋ 新增 / 编辑一天记录<span class="tag">默认收起，点开填写；一天一笔，我 / 下属分开记，存完自动进周月统计</span></summary>
+  <div class="inner" style="padding-top:2px">
+<div class="box">
     <div class="flds">
       <div class="fld"><label>日期（这条记在哪一天 · 按天）</label><div><input type="date" id="logDate" onchange="checkDup()"><span class="wd on" id="dateWd"></span></div><span class="legend" id="logCtxText" style="margin:4px 0 0;display:block"></span></div>
       <div class="fld"><label>这批是谁剪的（我 / 下属）</label><select id="logOwner" style="padding:8px 10px;font-size:13px"><option value="">我</option><option value="sub">下属</option></select></div>
@@ -1718,9 +1721,23 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
     </div>
   </div>
 
+    </div>
+</details>
+
   <div class="box">
     <div class="listhead"><h2>已登记记录（一天一笔 · 自动进周/月统计）</h2><input id="kw" placeholder="搜日期 / 备注 / 素材" oninput="debInput('kw',renderRecords)"></div>
-    <div class="scroll"><table class="rec"><thead id="recHead"></thead><tbody id="recBody"></tbody></table></div>
+    <div class="nav" style="gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 8px;font-size:12px">
+      <button class="mini" id="rfWeek" onclick="setRecFilter('week')">本周</button>
+      <button class="mini" id="rfMonth" onclick="setRecFilter('month')">本月</button>
+      <button class="mini" id="rfCycle" onclick="setRecFilter('cycle')">本期</button>
+      <button class="mini" id="rfAll" onclick="setRecFilter('all')">全部</button>
+      <span style="color:#6b7280;padding-left:6px;border-left:1px solid #e5e7eb">按日期</span>
+      <input type="date" id="recFrom" onchange="recCustomRange()" style="padding:4px 6px;border:1px solid #dfe3e8;border-radius:6px;font-size:12px">
+      <span style="color:#6b7280">到</span>
+      <input type="date" id="recTo" onchange="recCustomRange()" style="padding:4px 6px;border:1px solid #dfe3e8;border-radius:6px;font-size:12px">
+      <span id="recCount" style="color:#374151;font-weight:600"></span>
+    </div>
+    <div class="scroll"><table class="rec"><thead id="recHead"></thead><tbody id="recBody"></tbody><tfoot id="recFoot"></tfoot></table></div>
     <p class="legend">单元格为「挂链 / 不挂链」；点「明细」展开当天剪的具体素材。账号和款号也在列表里，导出 CSV 会带上。</p>
   </div>
 
@@ -2976,6 +2993,7 @@ function saveDay() {
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 function editRec(id) {
+  try { var le = document.getElementById("ledgerEntry"); if (le) le.open = true; } catch (e) { }
   var rec = null;
   for (var i = 0; i < data.length; i++) if (data[i].id === id) rec = data[i];
   if (!rec) return;
@@ -3021,16 +3039,61 @@ function refreshProg() {
     if (el) el.innerHTML = weekFootText(weekTables[i].ws);
   }
 }
+var REC_FILTER = { mode: "all", from: "", to: "" };
+function recFilterRange() {
+  if (REC_FILTER.mode === "custom") return { start: REC_FILTER.from || "", end: REC_FILTER.to || "" };
+  if (REC_FILTER.mode === "week") { var ws = mondayOf(today()); return { start: ws, end: weekEndOf(ws) }; }
+  if (REC_FILTER.mode === "month") { var t1 = today(), y1 = num(t1.slice(0, 4)), m1 = num(t1.slice(5, 7)); return { start: t1.slice(0, 7) + "-01", end: t1.slice(0, 7) + "-" + pad(daysInMonthOf(y1, m1)) }; }
+  if (REC_FILTER.mode === "cycle") { var r1 = currentRange(); return { start: r1.start, end: r1.end }; }
+  return { start: "", end: "" };
+}
+function setRecFilter(m) {
+  REC_FILTER.mode = m; REC_FILTER.from = ""; REC_FILTER.to = "";
+  var r = recFilterRange();
+  if ($("recFrom")) $("recFrom").value = r.start || "";
+  if ($("recTo")) $("recTo").value = r.end || "";
+  renderRecords();
+}
+function recCustomRange() {
+  var a = $("recFrom") ? $("recFrom").value : "", b = $("recTo") ? $("recTo").value : "";
+  REC_FILTER.mode = "custom"; REC_FILTER.from = a; REC_FILTER.to = b;
+  renderRecords();
+}
 function renderRecords() {
   $("recHead").innerHTML = "<tr><th>日期</th><th>账号</th><th>谁剪</th>" + TYPES.map(function (t) { return "<th>" + t + "</th>"; }).join("") + "<th>当日合计</th><th>款号</th><th>备注</th><th>未完成原因</th><th>操作</th></tr>";
   var kw = $("kw").value.trim().toLowerCase();
+  var rf = recFilterRange();
+  /* 快捷筛选按钮高亮 */
+  ["week", "month", "cycle", "all"].forEach(function (k) {
+    var b = $("rf" + k.charAt(0).toUpperCase() + k.slice(1));
+    if (b) b.className = (REC_FILTER.mode === k ? "mini blue" : "mini");
+  });
+  if ($("recFrom") && !$("recFrom").value) $("recFrom").value = rf.start || "";
+  if ($("recTo") && !$("recTo").value) $("recTo").value = rf.end || "";
   var list = data.filter(function (r) {
+    if (rf.start && r.date < rf.start) return false;
+    if (rf.end && r.date > rf.end) return false;
     if (!kw) return true;
     var hay = r.date + " " + (r.note || "") + " " + (r.aWhy || "");
     for (var n in r.items) if (r.items.hasOwnProperty(n)) hay += " " + n + " " + (r.items[n].detail || "");
     return hay.toLowerCase().indexOf(kw) > -1;
   }).sort(function (a, b) { return b.date.localeCompare(a.date); });
-  if (!list.length) { $("recBody").innerHTML = '<tr><td colspan="' + (TYPES.length + 8) + '"><div class="empty">还没有记录，先在上面填一天的数据吧</div></td></tr>'; return; }
+  var tot = {}, grand = 0;
+  TYPES.forEach(function (t) { tot[t] = { l: 0, n: 0 }; });
+  list.forEach(function (r) {
+    TYPES.forEach(function (t) {
+      var it = r.items[t]; if (!it) return;
+      tot[t].l += num(it.link); tot[t].n += num(it.nolink);
+      grand += num(it.link) + num(it.nolink);
+    });
+  });
+  if ($("recFoot")) {
+    $("recFoot").innerHTML = '<tr class="tot"><td>合计 ' + list.length + ' 笔</td><td>—</td><td>—</td>'
+      + TYPES.map(function (t) { return "<td><b>" + tot[t].l + "</b> / " + tot[t].n + "</td>"; }).join("")
+      + "<td><b>" + grand + "</b></td><td colspan=\"4\"></td></tr>";
+  }
+  if ($("recCount")) $("recCount").textContent = "这一段 " + list.length + " 笔 · 共 " + grand + " 条" + (rf.start ? "（" + mds(rf.start) + " ~ " + mds(rf.end || rf.start) + "）" : "");
+  if (!list.length) { $("recBody").innerHTML = '<tr><td colspan="' + (TYPES.length + 8) + '"><div class="empty">这段时间还没有记录，换个时间段或点「全部」看看</div></td></tr>'; return; }
   $("recBody").innerHTML = list.map(function (r) {
     var sum = 0, hasDetail = false, dets = [];
     TYPES.forEach(function (t) {
