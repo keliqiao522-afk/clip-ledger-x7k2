@@ -82,10 +82,15 @@ td,th{word-break:break-word;overflow-wrap:break-word}
 .wd{color:#9ca3af;font-size:12px;margin-left:5px;white-space:nowrap}
 .wd.on{color:#2563eb;font-weight:600}
 .ops{display:flex;gap:5px;justify-content:flex-start;flex-wrap:wrap}
-/* 计划列表：操作列钉在右边，窗口窄也不会被挤出去 */
-.plantbl td:last-child{position:sticky;right:0;background:#fff;min-width:238px;box-shadow:-8px 0 10px -8px rgba(15,23,42,.22)}
-.plantbl thead th:last-child{position:sticky;right:0;background:#f8fafc;z-index:3;box-shadow:-8px 0 10px -8px rgba(15,23,42,.22)}
-.plantbl tbody tr:hover td:last-child{background:#fbfdff}
+/* 计划列表：列宽收一收，操作列按钮换行也不掉出去 */
+.plantbl{min-width:0!important;width:100%}
+.plantbl th:nth-child(1){width:28px}
+.plantbl th:nth-child(4){width:92px}
+.plantbl th:nth-child(9){width:210px}
+.plantbl th:nth-child(10){width:66px}
+.plantbl th:nth-child(14){width:236px}
+.plantbl td:nth-child(9){max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plantbl td:nth-child(4){word-break:break-all}
 .mini{background:#f1f3f6;color:#4b5563;border:none;border-radius:6px;padding:5px 9px;font-size:12px;cursor:pointer}
 .mini.red{background:#fef2f2;color:#dc2626}
 .mini.blue{background:#eff6ff;color:#2563eb}
