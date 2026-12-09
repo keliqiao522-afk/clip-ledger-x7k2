@@ -81,7 +81,11 @@ button:active{transform:scale(.98)}
 td,th{word-break:break-word;overflow-wrap:break-word}
 .wd{color:#9ca3af;font-size:12px;margin-left:5px;white-space:nowrap}
 .wd.on{color:#2563eb;font-weight:600}
-.ops{display:flex;gap:5px;justify-content:flex-start}
+.ops{display:flex;gap:5px;justify-content:flex-start;flex-wrap:wrap}
+/* 计划列表：操作列钉在右边，窗口窄也不会被挤出去 */
+.plantbl td:last-child{position:sticky;right:0;background:#fff;min-width:238px;box-shadow:-8px 0 10px -8px rgba(15,23,42,.22)}
+.plantbl thead th:last-child{position:sticky;right:0;background:#f8fafc;z-index:3;box-shadow:-8px 0 10px -8px rgba(15,23,42,.22)}
+.plantbl tbody tr:hover td:last-child{background:#fbfdff}
 .mini{background:#f1f3f6;color:#4b5563;border:none;border-radius:6px;padding:5px 9px;font-size:12px;cursor:pointer}
 .mini.red{background:#fef2f2;color:#dc2626}
 .mini.blue{background:#eff6ff;color:#2563eb}
@@ -1809,11 +1813,12 @@ body.mode-a h1 { font-size: 22px; }
       <button class="mini" onclick="copySelLinksNamed()">复制「日期+计划+链接」</button>
       <button class="mini green" onclick="exportSelLinksCsv()">导出选中链接表 CSV</button>
       <button class="mini green" onclick="exportSelScripts()">导出选中文案 CSV</button>
+      <button class="mini green" onclick="exportSelScriptImgs()">导出选中文案图</button>
       <button class="mini" onclick="prepSelOnly()">准备单（选中）</button>
       <span class="legend" style="margin:0" id="pSelHint">先在上面勾选要导出的计划</span>
     </div>
     <div class="scroll">
-      <table class="rec" style="min-width:920px">
+      <table class="rec plantbl" style="min-width:920px">
         <thead><tr><th style="width:30px"><input type="checkbox" id="pAllChk" onchange="planSelAllChk(this.checked)"></th><th>日期</th><th>周次</th><th>计划</th><th>类型</th><th>数量</th><th>A剪辑</th><th>状态</th><th>文案</th><th>图片</th><th>链接</th><th>准备</th><th>产出</th><th>操作</th></tr></thead>
         <tbody id="planBody"></tbody>
       </table>
@@ -4480,6 +4485,11 @@ function exportScripts(planId) {
 }
 
 /* ---- 导出台词图片 ---- */
+function exportSelScriptImgs() {
+  var ids = Object.keys(planSelSet || {}).filter(function (k) { return planSelSet[k]; });
+  if (!ids.length) { alert("先勾选要导的几条计划"); return; }
+  exportScriptImage(ids);
+}
 function exportScriptImage(planId) {
   var FONT = "'Microsoft YaHei','PingFang SC','Hiragino Sans GB',sans-serif";
   function f(size, bold) { return (bold ? "bold " : "") + size + "px " + FONT; }
@@ -4489,7 +4499,11 @@ function exportScriptImage(planId) {
   var lineW = W - PAD * 2 - noW - shotW - durW;
 
   var groups = [];
-  var src = (planId ? plans.filter(function (p) { return p.id === planId; }) : plans.slice());
+  var src;
+  if (Array.isArray(planId)) {
+    var pick = {}; planId.forEach(function (x) { pick[String(x)] = 1; });
+    src = plans.filter(function (p) { return pick[String(p.id)]; });
+  } else src = (planId ? plans.filter(function (p) { return p.id === planId; }) : plans.slice());
   src.sort(function (a, b) { return a.date.localeCompare(b.date); }).forEach(function (p) {
     var rows = [];
     (p.items || []).forEach(function (it) {
