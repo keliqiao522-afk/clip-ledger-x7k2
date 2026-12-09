@@ -2054,13 +2054,39 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 <div id="pane-shoot" class="pane" style="display:none">
   <div class="box">
     <div class="period stickybar">
-      <div class="nav" style="gap:10px">
+      <div class="nav" style="gap:10px;flex-wrap:wrap;align-items:center">
         <button onclick="shiftShoot(-1)">‹ 上个月</button>
         <b id="shootMonth">—</b>
         <button onclick="shiftShoot(1)">下个月 ›</button>
         <input type="month" id="shootMonthPick" onchange="setShootMonth(this.value)" style="padding:6px 8px;font-size:13px">
+        <button class="mini green" onclick="saveShootPage()">保存</button>
+        <span class="legend" style="margin:0" id="shootSummary"></span>
       </div>
-      <div class="nav" style="gap:8px;margin-top:8px;flex-wrap:wrap">
+      <div id="shootWeekRec" class="legend" style="margin:8px 0 0;background:#f8fafc;border:1px solid #e8ecf0;border-radius:8px;padding:7px 10px"></div>
+      <details class="minor" style="margin:10px 0 0">
+        <summary>批量工具与导出<span class="tag">套模板 · 截图识别 · 粘贴导入 · 导出图片 / CSV · 清空本月</span></summary>
+        <div class="inner" style="padding-top:4px">
+          <div class="ops" style="display:flex;gap:6px;flex-wrap:wrap">
+            <button class="mini blue" onclick="applyShootTemplate()">套用通用周模板</button>
+            <button class="mini blue" onclick="applyShootTemplateForce()">按模板重排整月</button>
+            <button class="mini blue" onclick="openShootOcr()">🖼 截图识别</button>
+            <button class="mini" onclick="copyPrevShootMonth()">复制上个月</button>
+            <button class="mini" onclick="openShootPaste()">📋 粘贴导入</button>
+            <button class="mini green" onclick="exportShootWeekImg()">导出全部计划图片</button>
+            <button class="mini" onclick="exportShootWeekCsv()">导出CSV</button>
+            <button class="mini red" onclick="clearShootMonth()">清空本月</button>
+          </div>
+          <div class="legend" style="margin:8px 0 0;line-height:1.9">示例：<b>场地</b> 公司室内 ｜ <b>拍摄需求</b> 口播 1 + 随拍 8 ｜ <b>拍摄时段</b> 09:00–12:00 ｜ <b>拍摄款号</b> 7988 × 1（周计划表和进度总览会自动汇总）</div>
+        </div>
+      </details>
+      </div>
+    <div class="grandline" id="weekGoalLine"></div>
+    <div class="secttl">本月拍摄日历 <span id="shootCalInfo"></span></div>
+    <div id="shootCal" class="calgrid"></div>
+    <details class="minor" id="shootTableWrap">
+      <summary>按天填写（表格视图）<span class="tag">点日历上的任意一天，会自动展开并跳到那一天</span></summary>
+      <div class="inner" style="padding-top:4px">
+      <div class="nav" style="gap:8px;flex-wrap:wrap;margin:0 0 8px">
         <button class="mini" onclick="shootWeekShift(-1)">‹ 上一周</button>
         <button class="mini" onclick="selShootWeek()">本周</button>
         <button class="mini" onclick="shootWeekShift(1)">下一周 ›</button>
@@ -2071,31 +2097,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
         <input type="date" id="shootToPick" onchange="setShootRange('to',this.value)" style="padding:6px 8px;font-size:13px" title="结束日期">
         <button class="mini" onclick="clearShootDate()">取消选中</button>
         <button class="mini" onclick="resetShootMonth()">回到本月</button>
-        <button class="mini green" onclick="saveShootPage()">保存</button>
       </div>
-      <span class="legend" style="margin:6px 0 0;display:block" id="shootSummary"></span>
-      </div>
-      <div id="shootWeekRec" class="legend" style="margin:8px 0 0;background:#f8fafc;border:1px solid #e8ecf0;border-radius:8px;padding:7px 10px"></div>
-      <div class="ops" style="display:flex;gap:6px;flex-wrap:wrap">
-        <button class="mini blue" onclick="applyShootTemplate()">套用通用周模板</button>
-        <button class="mini blue" onclick="applyShootTemplateForce()">按模板重排整月</button>
-        <button class="mini blue" onclick="openShootOcr()">🖼 截图识别</button>
-        <button class="mini" onclick="copyPrevShootMonth()">复制上个月</button>
-        <button class="mini" onclick="openShootPaste()">📋 粘贴导入</button>
-        <button class="mini green" onclick="exportShootWeekImg()">导出全部计划图片</button>
-        <button class="mini" onclick="exportShootWeekCsv()">导出CSV</button>
-        <button class="mini red" onclick="clearShootMonth()">清空本月</button>
-      </div>
-      <div class="legend" style="flex-basis:100%;margin:2px 0 0;line-height:1.9">
-        填写示例（只在这里举例一次）：<b>场地</b> 公司室内 ｜ <b>拍摄需求</b> 口播 1 + 随拍 8 ｜ <b>拍摄时段</b> 09:00–12:00（右边自动算几小时）｜ <b>拍摄款号</b> 7988 × 1（要多拍一款点＋加款号；周计划表和进度总览会自动汇总）
-      </div>
-    </div>
-    <div class="grandline" id="weekGoalLine"></div>
-    <div class="secttl">本月拍摄日历 <span id="shootCalInfo"></span></div>
-    <div id="shootCal" class="calgrid"></div>
-    <details class="minor" id="shootTableWrap">
-      <summary>按天填写（表格视图）<span class="tag">点日历上的任意一天，会自动展开并跳到那一天</span></summary>
-      <div class="inner">
     <div class="scroll shootscroll">
       <table class="wk" style="min-width:0">
         <colgroup><col style="width:44px"><col style="width:54px"><col style="width:98px"><col style="width:120px"><col><col style="width:180px"><col style="width:176px"></colgroup>
