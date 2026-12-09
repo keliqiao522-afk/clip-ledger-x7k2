@@ -1392,6 +1392,23 @@ body.mode-a h1 { font-size: 22px; }
 .a-ro { color: #374151; font-weight: 600; }
 </style>
 
+<style id="calCss">
+.calgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:0 0 16px}
+.calhead{font-size:12px;color:#94a3b8;text-align:center;padding:2px 0}
+.calcell{min-height:88px;border:1px solid #eef1f5;border-radius:8px;padding:6px 7px;background:#fcfdff;font-size:12px;cursor:pointer;overflow:hidden}
+.calcell.blank{background:transparent;border:none;cursor:default}
+.calcell.has{background:#f4f8ff;border-color:#dbe7ff}
+.calcell.today{border-color:#f59e0b;box-shadow:0 0 0 2px rgba(245,158,11,.15)}
+.calcell:hover{border-color:#93b4f7}
+.calcell .cd{display:flex;justify-content:space-between;align-items:center}
+.calcell .cd b{font-size:13px;color:#1f2937}
+.calcell .cn{font-style:normal;background:#2563eb;color:#fff;border-radius:999px;padding:1px 6px;font-size:11px}
+.calcell .cp{color:#111827;font-weight:600;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.calcell .cc2{color:#6b7280;margin-top:2px;line-height:1.35;max-height:2.7em;overflow:hidden}
+.calcell .ck{color:#7c3aed;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.calcell .ct{color:#2563eb;margin-top:2px}
+@media(max-width:760px){.calcell{min-height:64px}.calcell .cc2{display:none}}
+</style>
 <style id="pgSlim">
 .pgNav{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:#fff;border:1px solid #e5e9ef;border-radius:10px;padding:7px 10px;margin:0 0 12px;font-size:12px}
 .pgNav b{color:#374151;font-weight:600}
@@ -2074,7 +2091,11 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
       </div>
     </div>
     <div class="grandline" id="weekGoalLine"></div>
-    <div class="secttl">本周拍摄安排 <span>场地 / 拍什么 / 拍几条 / 款号，往后排到整月，页面整体滚动，不再卡小滚轮</span></div>
+    <div class="secttl">本月拍摄日历 <span id="shootCalInfo"></span></div>
+    <div id="shootCal" class="calgrid"></div>
+    <details class="minor" id="shootTableWrap">
+      <summary>按天填写（表格视图）<span class="tag">点日历上的任意一天，会自动展开并跳到那一天</span></summary>
+      <div class="inner">
     <div class="scroll shootscroll">
       <table class="wk" style="min-width:0">
         <colgroup><col style="width:44px"><col style="width:54px"><col style="width:98px"><col style="width:120px"><col><col style="width:180px"><col style="width:176px"></colgroup>
@@ -2082,6 +2103,8 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
         <tbody id="shootBodyShot"></tbody>
       </table>
     </div>
+      </div>
+    </details>
   </div>
 </div>
 
@@ -7716,11 +7739,52 @@ function renderShootPlan() {
   }
   shootSummaryText();
   shootWeekRecText();
+  try { shootCalRender(); } catch (eCal) { }
   fillShootExpWeek();
   if (shootFrom) {
     var row = document.getElementById("sd-" + shootFrom);
     if (row && row.scrollIntoView) row.scrollIntoView({ block: "center" });
   }
+}
+function shootCalRender() {
+  var el = document.getElementById("shootCal");
+  if (!el) return;
+  var first = shootMonthBase(), y = first.getFullYear(), m = first.getMonth();
+  var last = new Date(y, m + 1, 0).getDate();
+  var startWd = (new Date(y, m, 1).getDay() + 6) % 7;
+  var todayS = today(), h = "", mShot = 0, mDays = 0;
+  ["一", "二", "三", "四", "五", "六", "日"].forEach(function (w) { h += '<div class="calhead">' + w + "</div>"; });
+  for (var b = 0; b < startWd; b++) h += '<div class="calcell blank"></div>';
+  for (var d = 1; d <= last; d++) {
+    var ds = y + "-" + pad(m + 1) + "-" + pad(d);
+    var rec = shootPlan[ds] || {};
+    var n = shootDayN(ds);
+    var has = (String(rec.place || "").trim() || String(rec.detail || "").trim() || n);
+    if (n) mShot += n;
+    if (has) mDays++;
+    var codes = (rec.codes || []).filter(function (c) { return String(c.c || "").trim() || num(c.q); })
+      .map(function (c) { return String(c.c || "") + (num(c.q) ? "×" + num(c.q) : ""); }).join(" ");
+    h += '<div class="calcell' + (has ? " has" : "") + (ds === todayS ? " today" : "") + '" onclick="calPickDay(\'' + ds + '\')" title="点一下跳到下面这天去填">'
+      + '<div class="cd"><b>' + d + "</b>" + (n ? '<i class="cn">' + n + " 条</i>" : "") + "</div>"
+      + (String(rec.place || "").trim() ? '<div class="cp">' + esc(rec.place) + "</div>" : "")
+      + (String(rec.detail || "").trim() ? '<div class="cc2">' + esc(String(rec.detail).slice(0, 30)) + "</div>" : "")
+      + (codes ? '<div class="ck">' + esc(codes) + "</div>" : "")
+      + (rec.t1 && rec.t2 ? '<div class="ct">' + rec.t1 + "–" + rec.t2 + "</div>" : "")
+      + "</div>";
+  }
+  el.innerHTML = h;
+  var info = document.getElementById("shootCalInfo");
+  if (info) info.textContent = y + "年" + (m + 1) + "月：已排 " + mDays + " 天 · 共 " + mShot + " 条";
+}
+function calPickDay(ds) {
+  shootFrom = ds; shootTo = ds;
+  try { localStorage.setItem(KEY_SHOOT_FROM, shootFrom); localStorage.setItem(KEY_SHOOT_TO, shootTo); } catch (e) { }
+  shootMonthStr = ds.slice(0, 7);
+  try { localStorage.setItem(KEY_SHOOT_SEL, shootMonthStr); } catch (e) { }
+  var w = document.getElementById("shootTableWrap");
+  if (w) w.open = true;
+  renderShootPlan();
+  setTimeout(function () { var r = document.getElementById("sd-" + ds); if (r && r.scrollIntoView) r.scrollIntoView({ behavior: "smooth", block: "center" }); }, 80);
 }
 function shootSummaryText() {
   var span = shootSpan(), n = 0, filled = 0, shot = 0, editN = 0;
@@ -7745,6 +7809,7 @@ function shootSummaryText() {
     txt = span.s.getFullYear() + "年" + (span.s.getMonth() + 1) + "月共 " + n + " 天，已填 " + filled + " 天，拍摄共 " + shot + " 条";
   }
   $("shootSummary").textContent = txt;
+  try { shootCalRender(); } catch (eCal2) { }
 }
 function applyShootTemplate() {
   if (!confirm("把本月还没填的日期套用通用周模板？已经写过的不覆盖。")) return;
