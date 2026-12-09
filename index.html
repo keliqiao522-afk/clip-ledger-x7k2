@@ -9312,7 +9312,7 @@ function aDailyPanel(ws) {
   var tk = rows.filter(function (r) { return r.ds === td; })[0] || rows[0];
   var pct = sumT > 0 ? Math.min(100, Math.round(sumD * 100 / sumT)) : 0;
   var head = '<div class="a-card" style="margin-bottom:14px;border-left:4px solid #2563eb">'
-    + '<h4 style="margin:0 0 8px;font-size:15px">每日硬指标：切片 YH 2 + XC 2　｜　挂链 YH 2 + XC 2（每天共 8 条）</h4>"
+    + '<h4 style="margin:0 0 8px;font-size:15px">每日硬指标：切片 YH 2 + XC 2　｜　挂链 YH 2 + XC 2（每天共 8 条）</h4>'
     + '<div style="font-size:13px;line-height:1.8;margin-bottom:8px">'
     + (function () {
       var cw = tk ? aDayReasonOf(tk.ds) : "";
