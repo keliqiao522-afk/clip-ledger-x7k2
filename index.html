@@ -2403,8 +2403,9 @@ function openTgtModal() {
   if (b.tagName === "DETAILS") { b._wasOpen = b.open; b.open = true; }
   b.classList.add("tgtModal");
   var cb = $("mtCloseBtn");
-  if (!cb) { cb = document.createElement("button"); cb.id = "mtCloseBtn"; cb.className = "mini"; cb.textContent = "关闭 ✕"; cb.onclick = closeTgtModal; b.appendChild(cb); }
+  if (!cb) { cb = document.createElement("button"); cb.id = "mtCloseBtn"; cb.className = "mini"; cb.textContent = "关闭 ✕"; cb.setAttribute("onclick", "closeTgtModal()"); b.appendChild(cb); }
   cb.style.display = "inline-block";
+  if (!window.__tgtEsc) { window.__tgtEsc = 1; document.addEventListener("keydown", function (e) { if (e.key === "Escape") { try { closeTgtModal(); } catch (x) { } } }); }
   try { renderMonthTgt(); } catch (e) { }
   document.body.style.overflow = "hidden";
   ov.scrollTop = 0;
