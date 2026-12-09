@@ -9281,7 +9281,7 @@ function aStore() {
 }
 function aSaveStore(o, noPush) {
   try { localStorage.setItem(KEY_A, JSON.stringify(o)); } catch (e) { }
-  if (!noPush && aMode()) aPushDirect();
+  if (!noPush && aMode()) { try { aNetPush(); } catch (e) { } }
 }
 function aItemsOf(ws) {
   return aStore().items.filter(function (it) { return it.ws === ws; })
@@ -9450,6 +9450,8 @@ var A_RELAY = "https://ntfy.sh/clipA7291xq4zm";
 var A_PUSH_T = "clipAPushAtV1";
 var A_CLOUD_KEY = "clipALogV1";
 var A_CLOUD_OFF = false;   /* 云端不收匿名写时置 true，自动回到中转站兜底 */
+/* 实时小仓库：A 端写完直接 PUT 上去，号主页面每 20 秒拉一次，两边合并去重 */
+var A_API = "https://api.restful-api.dev/objects/ff808181a2289a8e01a25869317d0c5f";
 var aDirectT = null, aDirectBusy = false;
 function aLogMergeJS(L, C) {
   L = L || {}; C = C || {};
@@ -9567,10 +9569,29 @@ function aPushDirect() {
 }
 
 function aPushState(s) { try { var e = $("aSyncChip"); if (e) {
-      var m = { ok: "☁ 已发到中转，号主打开主台就自动进在线表", ing: "☁ 正在同步…", cloud: "☁ 已同步给号主", fail: "⚠ 这次没发出去，点上面的「刷新」再登记一次" };
+      var m = { ok: "☁ 已发到中转，号主打开主台就自动进在线表", ing: "☁ 正在同步…", cloud: "☁ 已同步给号主", net: "☁ 已实时同步，号主那边 20 秒内能看到", fail: "⚠ 这次没发出去，点上面的「刷新」再登记一次" };
       e.textContent = m[s] || m.fail;
-      e.style.color = (s === "ok" || s === "cloud") ? "#059669" : (s === "ing" ? "#2563eb" : "#b45309");
+      e.style.color = (s === "ok" || s === "cloud" || s === "net") ? "#059669" : (s === "ing" ? "#2563eb" : "#b45309");
     } } catch (e2) { } }
+/* A 端实时同步：把本机登记并进小仓库整份写回，失败才退回 ntfy 中转 */
+function aNetPush() {
+  var o = aStore();
+  var mine = { items: (o.items || []).filter(function (it) { return !it.rx; }), notes: o.notes || {}, del: o.del || [],
+    dayNotes: o.dayNotes || {}, rowNotes: o.rowNotes || {},
+    misses: (o.misses || []).filter(function (m) { return !m.rx; }) };
+  if (!mine.items.length && !mine.misses.length && !mine.del.length) { aPushState("net"); return; }
+  aPushState("ing");
+  fetch(A_API).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+    var remote = (j && j.data) || {};
+    var merged = aLogMergeJS(mine, remote);
+    merged.at = new Date().toISOString();
+    return fetch(A_API, { method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "clipA-ledger-7291", data: merged }) });
+  }).then(function (r2) {
+    if (!r2 || !r2.ok) throw new Error("bad");
+    aPushState("net");
+  }).catch(function () { aPushState("fail"); try { aPushCloud(); } catch (e2) { } });
+}
 function aPushCloud() {
   try {
     var o = aStore();
@@ -9804,6 +9825,56 @@ function aPullCloud() {
         try { toast("已同步 A 剪辑交上来的登记"); } catch (e) { }
       }
     });
+  }).catch(function () { });
+}
+/* 主台实时拉：A 端写进小仓库的东西，20 秒内并进本机 + 台账 */
+function aNetPull() {
+  if (aMode()) return;
+  fetch(A_API).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+    var R = j && j.data;
+    if (!R || (!R.items && !R.misses && !R.dayNotes)) return;
+    var o = aStore(), changed = false, k;
+    (R.del || []).forEach(function (id) {
+      var b = o.items.length;
+      o.items = o.items.filter(function (it) { return String(it.id) !== String(id); });
+      if (o.items.length !== b) changed = true;
+    });
+    (R.items || []).forEach(function (it) {
+      var i = -1;
+      for (var q = 0; q < o.items.length; q++) if (String(o.items[q].id) === String(it.id)) { i = q; break; }
+      if (i < 0) { it.rx = 1; o.items.push(it); changed = true; }
+      else if (String(it.at || "") > String(o.items[i].at || "")) { o.items[i] = it; changed = true; }
+    });
+    o.notes = o.notes || {};
+    for (k in (R.notes || {})) if (Object.prototype.hasOwnProperty.call(R.notes, k) && o.notes[k] !== R.notes[k]) { o.notes[k] = R.notes[k]; changed = true; }
+    o.dayNotes = o.dayNotes || {};
+    for (k in (R.dayNotes || {})) if (Object.prototype.hasOwnProperty.call(R.dayNotes, k) && R.dayNotes[k] && o.dayNotes[k] !== R.dayNotes[k]) { o.dayNotes[k] = R.dayNotes[k]; changed = true; }
+    o.rowNotes = o.rowNotes || {};
+    for (k in (R.rowNotes || {})) {
+      if (!Object.prototype.hasOwnProperty.call(R.rowNotes, k)) continue;
+      o.rowNotes[k] = o.rowNotes[k] || {};
+      for (var t in R.rowNotes[k]) if (R.rowNotes[k][t] && o.rowNotes[k][t] !== R.rowNotes[k][t]) { o.rowNotes[k][t] = R.rowNotes[k][t]; changed = true; }
+    }
+    o.misses = o.misses || [];
+    (R.misses || []).forEach(function (m) {
+      var i = -1;
+      for (var q2 = 0; q2 < o.misses.length; q2++) if (String(o.misses[q2].id) === String(m.id)) { i = q2; break; }
+      if (i < 0) { m.rx = 1; o.misses.push(m); changed = true; }
+      else if (String(m.at || "") > String(o.misses[i].at || "")) { o.misses[i] = m; changed = true; }
+    });
+    if ((R.del || []).length) {
+      var bm = o.misses.length;
+      o.misses = o.misses.filter(function (m) { return (R.del || []).indexOf(String(m.id)) < 0; });
+      if (o.misses.length !== bm) changed = true;
+    }
+    if (!changed) return;
+    try { localStorage.setItem(KEY_A, JSON.stringify(o)); } catch (eA) { }
+    var dc = false;
+    try { dc = aMergeIntoData(); } catch (e9) { }
+    try { aSaveStore(o, true); } catch (eB) { }
+    if (dc) { try { renderRecords(); } catch (eC) { } }
+    try { renderSheetList(); renderWeekDone(); refreshProg(); } catch (eD) { }
+    try { toast("已实时同步 A 交上来的登记"); } catch (eE) { }
   }).catch(function () { });
 }
 function aRefreshNow() {
@@ -10577,8 +10648,10 @@ window.addEventListener("load", function () {
   if (aMode()) { setTimeout(aPullPlanCloud, 500); setInterval(aPullPlanCloud, 300000); }
   if(!aMode()){
     setTimeout(function(){try{dedupAData();aMergeIntoData();}catch(e4){}},1200);
+    setTimeout(function(){try{aNetPull();}catch(e5){}},900);
+    setInterval(function(){try{if(!document.hidden)aNetPull();}catch(e6){}},20000);
   }else{
-    setTimeout(function(){try{var o=aStore();if(o.items&&o.items.length)aPushDirect();}catch(e3){}},1500);
+    setTimeout(function(){try{var o=aStore();if((o.items&&o.items.length)||(o.misses&&o.misses.length))aNetPush();}catch(e3){}},1500);
   }
 }catch(e){}});</script>
 </body>
