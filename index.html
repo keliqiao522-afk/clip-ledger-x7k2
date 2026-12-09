@@ -5959,8 +5959,8 @@ function renderWeekGlance(o) {
   if (tgt > 0 && leftAll === 0) { concl = "🎉 本周目标已全部完成（" + done + " / " + tgt + " 条）"; okCls = " ok"; }
   else if (leftDays === 0) { concl = "本周已过完，还差 " + leftAll + " 条没做完" + (diff < 0 ? "，时间进度 " + timePct + "%，完成率 " + pct + "%" : ""); }
   else {
-    var needAll = Math.ceil(leftAll / leftDays), needMe = Math.ceil(meLeft / leftDays), needSub = Math.ceil(subLeft / leftDays);
-    concl = "还差 <b>" + leftAll + "</b> 条，只剩 <b>" + leftDays + "</b> 天 → 每天要补 <b>" + needAll + "</b> 条（我 " + needMe + " + 下属 " + needSub + "）"
+    var needMe = Math.ceil(meLeft / leftDays), needSub = Math.ceil(subLeft / leftDays), needAll = needMe + needSub;
+    concl = "还差 <b>" + leftAll + "</b> 条，只剩 <b>" + leftDays + "</b> 天 → 每天至少补 <b>" + needAll + "</b> 条（我 " + needMe + " + 下属 " + needSub + "）"
       + "　<span style='color:#92400e'>时间已过 " + timePct + "%，完成 " + pct + "%</span>";
   }
   function cell(name, d, t, extra) {
