@@ -1392,6 +1392,27 @@ body.mode-a h1 { font-size: 22px; }
 .a-ro { color: #374151; font-weight: 600; }
 </style>
 
+<style id="pgSlim">
+.pgNav{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:#fff;border:1px solid #e5e9ef;border-radius:10px;padding:7px 10px;margin:0 0 12px;font-size:12px}
+.pgNav b{color:#374151;font-weight:600}
+.pgNav a{color:#2563eb;text-decoration:none;padding:3px 8px;border-radius:6px;background:#f2f6ff}
+.pgNav a:hover{background:#e4edff}
+.stats.k4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.stats.k3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.stats.k4 .card,.stats.k3 .card{min-width:0;padding:10px 12px;box-shadow:none;border:1px solid #eef1f5}
+.stats.k4 .card .v{font-size:22px}
+.stats.k3 .card .v{font-size:19px}
+.stats.k3 .card .k{font-size:11px}
+details.minor{background:#fff;border:1px solid #e5e9ef;border-radius:12px;margin-bottom:12px;box-shadow:0 1px 3px rgba(16,24,40,.05)}
+details.minor>summary{list-style:none;cursor:pointer;padding:11px 16px;font-size:13px;font-weight:600;color:#374151;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+details.minor>summary::-webkit-details-marker{display:none}
+details.minor>summary::before{content:"\25B8";color:#9ca3af;font-size:11px}
+details.minor[open]>summary::before{content:"\25BE"}
+details.minor>.inner{padding:0 16px 14px}
+details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
+@media(max-width:860px){.stats.k4,.stats.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+
 <h1>剪辑素材登记</h1>
 <p class="sub">素材台账 · 周计划 · 执行结果，自动同步到云端</p>
 
@@ -1425,7 +1446,14 @@ body.mode-a h1 { font-size: 22px; }
 
 <!-- ================= 进度总览 ================= -->
 <div id="pane-prog" class="pane">
-  <div class="box">
+  <div class="pgNav">
+    <b>快速看</b>
+    <a onclick="document.getElementById('pgBox1').scrollIntoView({behavior:'smooth',block:'start'})">① 本期总进度</a>
+    <a onclick="document.getElementById('pgWeek').scrollIntoView({behavior:'smooth',block:'start'})">② 本周 / 今日</a>
+    <a onclick="document.getElementById('aReasonBox').scrollIntoView({behavior:'smooth',block:'start'})">③ 未完成原因</a>
+    <a onclick="document.getElementById('mtBox').scrollIntoView({behavior:'smooth',block:'start'})">④ 月度目标</a>
+  </div>
+  <div class="box" id="pgBox1">
     <div class="period">
       <div class="seg">
         <button id="segCycle" class="on" onclick="setMode('cycle')">本期（15日～次月14日）</button>
@@ -1439,7 +1467,10 @@ body.mode-a h1 { font-size: 22px; }
       </div>
       <div class="ops"><button class="mini blue" id="btnSetTgt" onclick="openTgtModal()">⚙ 设定目标</button></div>
     </div>
-    <div class="nav" style="gap:8px;margin:-4px 0 10px;flex-wrap:wrap;background:#f8fafc;border:1px solid #eef1f6;border-radius:10px;padding:8px 10px">
+    <details class="minor" style="margin:0 0 12px">
+      <summary>自己选时段看进度<span class="tag">可选：填两个日期，只算你选的区间，不动下面的本期口径</span></summary>
+      <div class="inner" style="padding-top:4px">
+    <div class="nav" style="gap:8px;flex-wrap:wrap;background:#f8fafc;border:1px solid #eef1f6;border-radius:10px;padding:8px 10px">
       <span style="font-size:12px;color:#374151;font-weight:600">自己选时段看进度</span>
       <input type="date" id="pgFrom" style="padding:4px 6px;border:1px solid #dfe3e8;border-radius:6px;font-size:12px">
       <span style="font-size:12px;color:#6b7280">~</span>
@@ -1453,8 +1484,9 @@ body.mode-a h1 { font-size: 22px; }
       <button class="mini" onclick="pgResetCustom()">退出自定义</button>
       <span id="pgCustomHint" style="font-size:12px;color:#6b7280"></span>
     </div>
-    <p class="legend" style="margin:-6px 0 10px">口径：<b>本期＝每月 15 日～次月 14 日（半个月）</b>，上面「‹ 上一期 / 下一期 ›」翻的也是这半个月，不是自然月。</p>
-    <div class="stats">
+      </div>
+    </details>
+    <div class="stats k4">
       <div class="card"><div class="k" id="pgAimK">本期剪辑目标（我剪＋下属剪）</div><div class="v" id="pgAim">0<small>条</small></div><div class="wd" id="pgAimSub">—</div></div>
       <div class="card"><div class="k" id="pgDoneK">本期已剪（我剪＋下属剪）</div><div class="v" id="pgDone">0<small>条</small></div><div class="wd" id="pgDoneSub">—</div><div class="bar"><i class="g" id="pgBar" style="width:0"></i></div></div>
       <div class="card"><div class="k">还差多少</div><div class="v" id="pgGap">0<small>条</small></div></div>
@@ -1469,19 +1501,23 @@ body.mode-a h1 { font-size: 22px; }
     </div>
     <p class="legend">剪辑目标取「周计划表」里保存的数（我剪目标＝挂链＋不挂链−下属剪；下属剪目标＝周表里填的下属条数），按时段里每天的归属摊过来，改周计划这里立刻跟着变。「我已剪 / 下属已剪」按剪辑登记里的「谁剪」分开算，不再混在一起。</p>
 
-    <h2 style="margin:18px 0 10px">拍摄量 / 剪辑量（整期总账）</h2>
+    <details class="minor" style="margin-top:14px">
+      <summary>拍摄量 / 剪辑量（整期总账）<span class="tag">拍多少、我剪多少、下属剪多少，一起对总盘</span></summary>
+      <div class="inner" style="padding-top:4px">
     <div class="scroll">
       <table class="sum">
         <thead><tr><th>项目</th><th>目标</th><th>已排（计划）</th><th>已完成（实际）</th><th>还差</th><th style="width:220px">完成进度</th></tr></thead>
         <tbody id="progBody2"></tbody>
       </table>
     </div>
-    <p class="legend">拍摄：只算我拍的，已完成按执行结果里登记的已拍量。剪辑：按剪辑登记里「谁剪」分别算我剪 / 下属剪，目标在「月度目标」里分别填。</p>
+    <p class="legend">拍摄：只算我拍的，已完成按执行结果里登记的已拍量。剪辑：按剪辑登记里「谁剪」分别算我剪 / 下属剪，目标取周计划表保存的数。</p>
+      </div>
+    </details>
   </div>
 
-    <div class="box">
+    <div class="box" id="pgWeek">
     <div class="listhead">
-      <h2>周计划 · 周完成量（周一 ~ 周日，周目标取周计划表保存的数）</h2>
+      <h2>本周 / 今日（周一 ~ 周日，目标取周计划表保存的数）</h2>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         <button class="mini blue" onclick="exportWeekSheet('done','img')">导出周完成量（表格图）</button>
         <button class="mini" onclick="exportWeekSheet('plan','img')">导出周计划（表格图）</button>
@@ -1498,7 +1534,7 @@ body.mode-a h1 { font-size: 22px; }
       <span class="legend" style="margin:0">选任意一天，就显示那一天所在的那一周</span>
     </div>
     <div id="weekDoneHead" class="legend" style="margin:0 0 10px"></div>
-    <div class="stats" style="margin-bottom:10px">
+    <div class="stats k3">
       <div class="card"><div class="k">本周我剪目标</div><div class="v" id="wkTgt">0<small>条</small></div></div>
       <div class="card"><div class="k">本周我剪已完成</div><div class="v" id="wkDone">0<small>条</small></div></div>
       <div class="card"><div class="k">本周我剪剩余</div><div class="v" id="wkLeft">0<small>条</small></div></div>
@@ -1518,12 +1554,14 @@ body.mode-a h1 { font-size: 22px; }
     </div>
     <p class="legend" id="dNote" style="margin:8px 0 0"></p>
     <div id="aReasonBox"></div>
-    <p class="legend">周目标＝「月度目标」按当月天数摊到这一周（跨月就把两段加起来），四舍五入取整；今日目标＝本周目标÷7。完成量按台账登记的真实条数算。</p>
+    <p class="legend">周目标取「周计划表」这一周保存的数，改周表这里立刻变；今日目标＝本周我剪目标 ÷ 7（四舍五入）。完成量按台账登记的真实条数算。</p>
   </div>
 
-<div class="box" id="mtBox">
+<details class="minor" id="mtBox">
+    <summary>④ 月度目标设定（<span id="mtRangeLabel">自然月 1 日～月底</span>）<span class="tag">单独一套，只有当某一周没建周计划表时才用它兜底；日常请直接改「周计划表」</span></summary>
+    <div class="inner">
     <div class="listhead">
-      <h2>目标设定（<span id="mtRangeLabel">自然月 1 日～月底</span> · 单独一套 · 可导出）</h2>
+      <h2 style="display:none">目标设定（<span id="mtRangeLabel2">自然月 1 日～月底</span> · 单独一套 · 可导出）</h2>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         <input type="month" id="mtMonth" onchange="renderMonthTgt()" style="padding:6px 8px;font-size:13px;border:1px solid #dfe3e8;border-radius:8px">
         <select id="mtMode" onchange="mtSetMode(this.value)" style="padding:6px 8px;font-size:13px;border:1px solid #dfe3e8;border-radius:8px;background:#fff">
@@ -1553,8 +1591,9 @@ body.mode-a h1 { font-size: 22px; }
 
       <button class="ghost" onclick="copyMonthTgtPrev()">复制上月目标</button>
     </div>
-    <p class="legend">一个月一套目标：口径选「自然月」就按 1 日～月底算，选「半月期」就按 15 日～次月 14 日算，日期框选哪个月，就是该口径下的那一期；周目标会按这个口径自动摊到每周。拍摄列只有真会拍的类型能填，切片 / 混剪属于剪辑形式，这里固定不参与拍摄。</p>
-  </div>
+    <p class="legend">一个月一套目标：口径选「自然月」就按 1 日～月底算，选「半月期」就按 15 日～次月 14 日算，日期框选哪个月，就是该口径下的那一期。拍摄列只有真会拍的类型能填，切片 / 混剪属于剪辑形式，这里固定不参与拍摄。</p>
+    </div>
+  </details>
   <div class="box" id="targetPanel" style="display:none">
     <div class="listhead"><h2>目标设置 · 本期目标（<span id="tgtPeriod">—</span>）</h2><span class="legend">改完点保存，统计即刻按新目标计算</span></div>
     <p class="legend" style="margin:-4px 0 12px">⚠️ 这里填的是<b>「本期」</b>的目标：本期＝每月 15 日～次月 14 日（<b>半个月</b>），<b>不是周目标、也不是自然月目标</b>；自然月的目标在上面「月度目标」那块单独填。</p>
@@ -2361,6 +2400,7 @@ function openTgtModal() {
   if (!ov) { ov = document.createElement("div"); ov.id = "tgtOverlay"; ov.onclick = function (e) { if (e.target === ov) closeTgtModal(); }; document.body.appendChild(ov); }
   ov.style.display = "block";
   if (b.parentNode !== ov) ov.appendChild(b);
+  if (b.tagName === "DETAILS") { b._wasOpen = b.open; b.open = true; }
   b.classList.add("tgtModal");
   var cb = $("mtCloseBtn");
   if (!cb) { cb = document.createElement("button"); cb.id = "mtCloseBtn"; cb.className = "mini"; cb.textContent = "关闭 ✕"; cb.onclick = closeTgtModal; b.appendChild(cb); }
@@ -2371,7 +2411,7 @@ function openTgtModal() {
 }
 function closeTgtModal() {
   var b = $("mtBox"), ov = $("tgtOverlay"), cb = $("mtCloseBtn");
-  if (b) { b.classList.remove("tgtModal"); if (b._home && b._home.p) b._home.p.insertBefore(b, b._home.n); }
+  if (b) { b.classList.remove("tgtModal"); if (b.tagName === "DETAILS" && b._wasOpen === false) b.open = false; if (b._home && b._home.p) b._home.p.insertBefore(b, b._home.n); }
   if (cb) cb.style.display = "none";
   if (ov) ov.style.display = "none";
   document.body.style.overflow = "";
