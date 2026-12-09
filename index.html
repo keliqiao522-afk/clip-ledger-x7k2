@@ -5713,6 +5713,34 @@ function weekTargetOf(ws) {
   return acc;
 }
 function weekTargetTotals(ws) {
+  var recP = findWeekTable(ws), hasPlan = false;
+  if (recP && recP.rows) {
+    TYPES.forEach(function (t) {
+      var r = recP.rows[t] || {};
+      if (num(r.l) > 0 || num(r.n) > 0) hasPlan = true;
+    });
+  }
+  if (!hasPlan) return weekTargetTotalsAuto(ws);
+  /* 周计划表里保存过的挂链 / 不挂链就是本周目标，不再按月度目标重新摊 */
+  var w = weekTargetOf(ws);
+  TYPES.forEach(function (t) {
+    var r = recP.rows[t] || {};
+    var l = num(r.l), n = num(r.n);
+    var meRaw = (r.me === undefined || r.me === null || r.me === "") ? null : num(r.me);
+    var subRaw = (r.sub === undefined || r.sub === null || r.sub === "") ? null : num(r.sub);
+    var sub = (subRaw !== null) ? subRaw : Math.max(0, (l + n) - (meRaw || 0));
+    if (sub > l + n) sub = l + n;
+    w[t].link = l; w[t].nolink = n; w[t].sub = sub;
+    w[t].sum = Math.max(0, (l + n) - sub);
+    w[t].edit = l + n;
+  });
+  var totP = { shoot: 0, link: 0, nolink: 0, sub: 0, sum: 0, edit: 0 };
+  TYPES.forEach(function (t) {
+    ["shoot", "link", "nolink", "sub", "sum", "edit"].forEach(function (f) { totP[f] += w[t][f] || 0; });
+  });
+  return { byType: w, tot: totP, planBased: true };
+}
+function weekTargetTotalsAuto(ws) {
   var w = weekTargetOf(ws);
   /* 周计划表里手动改过的下属剪，优先于月度目标自动分 */
   var rec0 = findWeekTable(ws);
@@ -5772,7 +5800,7 @@ function renderWeekDone() {
   var wg = weekTargetTotals(ws), wt = wg.tot;
   $("weekDoneHead").innerHTML = "周次：<b>" + esc(rec.name || (ws + " ~ " + we + "（" + weekLabel(ws) + "）")) + "</b>"
     + "　发布账号：" + (esc(rec.account) || "—")
-    + "　<b>本周目标（按月度目标自动分）：拍摄 " + wt.shoot + " 条 ｜ 剪辑 " + wt.edit + " 条（挂链 " + wt.link + " / 不挂链 " + wt.nolink + " / 下属剪 " + wt.sub + "）</b>"
+    + "　<b>本周目标（" + (wg.planBased ? "取周计划表保存的数" : "按月度目标自动分") + "）：拍摄 " + wt.shoot + " 条 ｜ 剪辑 " + wt.edit + " 条（挂链 " + wt.link + " / 不挂链 " + wt.nolink + " ｜ 我剪 " + wt.sum + " · 下属剪 " + wt.sub + "）</b>"
     + (weekLinkTgtOf(rec).has ? "　<b style=\"color:#2563eb\">挂链目标（手填）YH " + (weekLinkTgtOf(rec).yh || 0) + " ／ XC " + (weekLinkTgtOf(rec).xc || 0) + "</b>" : "")
     + "　累计拍摄：<b>" + weekCodesCount(ws) + "</b> 款";
   var split = weekCountsBy(ws, we), c = weekCounts(ws, we);
@@ -5781,7 +5809,7 @@ function renderWeekDone() {
     var g = wg.byType[t], cm = split.me[t], cs = split.sub[t];
     tl += g.link; tn += g.nolink; ts += g.sub;
     dl += cm.l; dn += cm.n; ds += cs.l + cs.n;
-    var gsum = g.link + g.nolink + g.sub;
+    var gsum = (g.sum || 0) + (g.sub || 0);
     var dsum = cm.l + cm.n + cs.l + cs.n;
     var left = Math.max(0, gsum - dsum);
     html += "<tr><td>" + t + "</td>"
@@ -5794,7 +5822,7 @@ function renderWeekDone() {
       + '<td class="sumcell">' + dsum + "</td>"
       + '<td class="' + (left > 0 ? "leftcell" : "sumcell") + '">' + left + "</td></tr>";
   });
-  var gtSum = tl + tn + ts, dtSum = dl + dn + ds;
+  var gtSum = (wt.sum || 0) + (wt.sub || 0), dtSum = dl + dn + ds;
   html += '<tr class="tot"><td>合计（本周）</td>'
     + "<td>" + tl + "</td><td>" + tn + '</td><td class="subcell">' + ts + "</td><td>" + gtSum + "</td>"
     + "<td>" + dl + "</td><td>" + dn + '</td><td class="subcell">' + ds + '</td><td class="sumcell">' + dtSum + "</td>"
