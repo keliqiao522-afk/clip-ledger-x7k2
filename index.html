@@ -1392,6 +1392,10 @@ body.mode-a h1 { font-size: 22px; }
 .a-ro { color: #374151; font-weight: 600; }
 </style>
 
+<style id="recFootCss">
+.rec tfoot td{position:sticky;bottom:0;background:#f7f9fc;border-top:2px solid #e3e9f2;font-weight:600;color:#1f2937;z-index:2}
+.rec tfoot tr.tot td{font-size:13px}
+</style>
 <style id="glanceCss">
 .glance{background:linear-gradient(180deg,#f7fbff,#fff);border:1px solid #e0eafd;border-radius:12px;padding:14px 16px;margin-bottom:12px}
 .glance .gline{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}
@@ -3039,6 +3043,14 @@ function refreshProg() {
     if (el) el.innerHTML = weekFootText(weekTables[i].ws);
   }
 }
+function uniqWhy(t) {
+  if (!t) return "";
+  var seen = {}, out = [];
+  String(t).split("；").forEach(function (x) {
+    x = x.trim(); if (!x) return; if (seen[x]) return; seen[x] = 1; out.push(x);
+  });
+  return out.join("；");
+}
 var REC_FILTER = { mode: "all", from: "", to: "" };
 function recFilterRange() {
   if (REC_FILTER.mode === "custom") return { start: REC_FILTER.from || "", end: REC_FILTER.to || "" };
@@ -3089,7 +3101,7 @@ function renderRecords() {
   });
   if ($("recFoot")) {
     $("recFoot").innerHTML = '<tr class="tot"><td>合计 ' + list.length + ' 笔</td><td>—</td><td>—</td>'
-      + TYPES.map(function (t) { return "<td><b>" + tot[t].l + "</b> / " + tot[t].n + "</td>"; }).join("")
+      + TYPES.map(function (t) { return (tot[t].l + tot[t].n) ? ("<td><b>" + tot[t].l + "</b> / " + tot[t].n + "</td>") : '<td><span class="zero">—</span></td>'; }).join("")
       + "<td><b>" + grand + "</b></td><td colspan=\"4\"></td></tr>";
   }
   if ($("recCount")) $("recCount").textContent = "这一段 " + list.length + " 笔 · 共 " + grand + " 条" + (rf.start ? "（" + mds(rf.start) + " ~ " + mds(rf.end || rf.start) + "）" : "");
@@ -3106,7 +3118,7 @@ function renderRecords() {
       return '<td><span class="pair"><b>' + (it.link || 0) + "</b> / <span>" + (it.nolink || 0) + "</span></span></td>";
     }).join("");
     return "<tr><td>" + r.date + wdHtml(r.date) + '<div class="wktag">' + weekLabel(r.date) + "</div></td><td>" + (esc(r.account) || '<span class="zero">—</span>') + "</td><td>" + (r.owner === "sub" ? "下属" : "我") + "</td>" + cells + "<td><b>" + sum + '</b></td><td class="prepcell">' + (logCodesText(r.codes) || '<span class="zero">—</span>') + '</td><td class="note">' + (esc(r.note) || "—") + "</td>"
-      + '<td class="note">' + (r.aWhy ? '<span style="color:#dc2626;font-weight:700">' + esc(r.aWhy) + "</span>" : '<span class="zero">—</span>') + "</td>"
+      + '<td class="note">' + (uniqWhy(r.aWhy) ? '<span style="color:#dc2626;font-weight:700">' + esc(uniqWhy(r.aWhy)) + "</span>" : '<span class="zero">—</span>') + "</td>"
       + '<td><div class="ops">' + (hasDetail ? '<button class="mini blue" onclick="toggleDetail(' + r.id + ')">明细</button>' : "")
       + (r.aDate ? '<span style="font-size:12px;color:#059669">A 自己改</span></div></td></tr>' : '<button class="mini" onclick="editRec(' + r.id + ')">编辑</button>' + '<button class="mini red" onclick="delRec(' + r.id + ')">删除</button></div></td></tr>')
       + '<tr class="detail" id="d' + r.id + '" style="display:none"><td colspan="' + (TYPES.length + 8) + '">' + (dets.join(" ｜ ") || "无素材备注") + (logCodesText(r.codes) ? " ｜ 款号：" + logCodesText(r.codes) : "") + "</td></tr>";
