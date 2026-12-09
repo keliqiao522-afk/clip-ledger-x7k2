@@ -8476,6 +8476,38 @@ function progRange() {
 }
 function shiftProg(d) { PROG_CUSTOM = null; offset += d; progOffset = offset; render(); renderProg(); }
 function resetProg() { PROG_CUSTOM = null; offset = 0; progOffset = 0; render(); renderProg(); }
+/* 时段目标：把区间里每一天归到它所在那一周，取周计划表保存的目标按天摊，累加后再四舍五入 */
+var PROG_GOAL = null;
+function rangeTargets(start, end) {
+  var acc = {};
+  TYPES.forEach(function (t) { acc[t] = { link: 0, nolink: 0, sub: 0 }; });
+  var weeks = {}, planBased = false;
+  var d = new Date(start + "T00:00:00"), de = new Date(end + "T00:00:00");
+  while (d <= de) {
+    var ws = mondayOf(ymd(d));
+    weeks[ws] = (weeks[ws] || 0) + 1;
+    d.setDate(d.getDate() + 1);
+  }
+  Object.keys(weeks).forEach(function (ws) {
+    var tot;
+    try { tot = weekTargetTotals(ws); } catch (e) { return; }
+    if (tot && tot.planBased) planBased = true;
+    var f = weeks[ws] / 7;
+    TYPES.forEach(function (t) {
+      var g = (tot && tot.byType[t]) || {};
+      acc[t].link += num(g.link) * f;
+      acc[t].nolink += num(g.nolink) * f;
+      acc[t].sub += num(g.sub) * f;
+    });
+  });
+  TYPES.forEach(function (t) {
+    acc[t].link = Math.round(acc[t].link);
+    acc[t].nolink = Math.round(acc[t].nolink);
+    acc[t].sub = Math.round(acc[t].sub);
+    acc[t].sum = Math.max(0, acc[t].link + acc[t].nolink - acc[t].sub);
+  });
+  return { byType: acc, planBased: planBased };
+}
 function renderProg() {
   var rg = progRange();
   if ($("progRange")) $("progRange").textContent = rg.label;
@@ -8507,11 +8539,12 @@ function renderProg() {
     meAim = num(rTgt.me); subAim = num(rTgt.sub);
     TYPES.forEach(function (t) { meDone += byMe[t].l + byMe[t].n; subDone += bySub[t].l + bySub[t].n; });
   } else {
+    var rgT = rangeTargets(rg.start, rg.end);
+    PROG_GOAL = rgT;
     TYPES.forEach(function (t) {
-      var g = targets[t] || {};
-      var a = num(g.tLink) + num(g.tNoLink);
-      meAim += a;
-      subAim += Math.max(0, num(g.tTot) - a);
+      var g = rgT.byType[t] || { link: 0, nolink: 0, sub: 0 };
+      meAim += Math.max(0, g.link + g.nolink - g.sub);
+      subAim += g.sub;
       meDone += byMe[t].l + byMe[t].n;
       subDone += bySub[t].l + bySub[t].n;
     });
@@ -8536,12 +8569,12 @@ function renderProg() {
         + "<td><b>" + (md + sd) + "</b></td><td>—</td></tr>";
       return;
     }
-    var g = targets[t] || {};
-    var ta = num(g.tLink) + num(g.tNoLink);
-    var sa = Math.max(0, num(g.tTot) - ta);
+    var g = (PROG_GOAL && PROG_GOAL.byType[t]) || { link: 0, nolink: 0, sub: 0 };
+    var ta = Math.max(0, g.link + g.nolink - g.sub);
+    var sa = g.sub;
     var tg = Math.max(0, ta + sa - md - sd);
     html += "<tr><td>" + t + "</td>"
-      + "<td><b>" + ta + '</b><div class="wd">挂 ' + num(g.tLink) + " / 不挂 " + num(g.tNoLink) + "</div></td>"
+      + "<td><b>" + ta + '</b><div class="wd">挂 ' + g.link + " / 不挂 " + g.nolink + "</div></td>"
       + "<td>" + md + '<div class="wd">挂 ' + byMe[t].l + " / 不挂 " + byMe[t].n + "</div></td>"
       + "<td><b>" + sa + "</b></td>"
       + "<td>" + sd + '<div class="wd">挂 ' + bySub[t].l + " / 不挂 " + bySub[t].n + "</div></td>"
