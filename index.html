@@ -1392,6 +1392,26 @@ body.mode-a h1 { font-size: 22px; }
 .a-ro { color: #374151; font-weight: 600; }
 </style>
 
+<style id="glanceCss">
+.glance{background:linear-gradient(180deg,#f7fbff,#fff);border:1px solid #e0eafd;border-radius:12px;padding:14px 16px;margin-bottom:12px}
+.glance .gline{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.glance .gpct{font-size:30px;font-weight:800;color:#111827;letter-spacing:.5px;line-height:1}
+.glance .gpct small{font-size:13px;font-weight:500;color:#6b7280;margin-left:8px}
+.glance .gbadge{font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;border:1px solid}
+.glance .gbar{height:10px;background:#eef2f8;border-radius:6px;overflow:hidden;position:relative}
+.glance .gbar i{display:block;height:100%;border-radius:6px}
+.glance .gtick{position:absolute;top:-3px;width:2px;height:16px;background:#f59e0b;border-radius:2px}
+.glance .gsplit{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.glance .gcell{background:#fff;border:1px solid #eef1f5;border-radius:10px;padding:9px 11px}
+.glance .gcell .t{font-size:12px;color:#6b7280}
+.glance .gcell .n{font-size:19px;font-weight:700;margin-top:2px;color:#111827}
+.glance .gcell .n em{font-style:normal;font-size:12px;color:#9ca3af;font-weight:400;margin-left:2px}
+.glance .gcell .b{height:6px;border-radius:4px;background:#eef2f8;margin-top:7px;overflow:hidden}
+.glance .gcell .b i{display:block;height:100%;border-radius:4px}
+.glance .gconcl{margin-top:11px;font-size:13px;color:#7c2d12;background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:9px 11px;line-height:1.6}
+.glance .gconcl.ok{background:#ecfdf5;border-color:#a7f3d0;color:#065f46}
+@media(max-width:760px){.glance .gsplit{grid-template-columns:1fr}}
+</style>
 <style id="calCss">
 .calgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:0 0 16px}
 .calhead{font-size:12px;color:#94a3b8;text-align:center;padding:2px 0}
@@ -1552,7 +1572,8 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
       <span class="legend" style="margin:0">选任意一天，就显示那一天所在的那一周</span>
     </div>
     <div id="weekDoneHead" class="legend" style="margin:0 0 10px"></div>
-    <div class="stats k3">
+    <div class="glance" id="weekGlance"></div>
+    <div class="stats k3" style="display:none">
       <div class="card"><div class="k">本周我剪目标</div><div class="v" id="wkTgt">0<small>条</small></div></div>
       <div class="card"><div class="k">本周我剪已完成</div><div class="v" id="wkDone">0<small>条</small></div></div>
       <div class="card"><div class="k">本周我剪剩余</div><div class="v" id="wkLeft">0<small>条</small></div></div>
@@ -5915,7 +5936,51 @@ function renderWeekDone() {
   if ($("dDone")) $("dDone").innerHTML = dsum + "<small>条</small>";
   if ($("dLeft")) $("dLeft").innerHTML = Math.max(0, dag.sum - dsum) + "<small>条</small>";
   if ($("dNote")) $("dNote").textContent = "今日目标＝本周我剪目标 " + (wt.sum || 0) + " ÷ 7 · 今天 " + today() + " 已登记 " + dsum + " 条";
+  try { renderWeekGlance({ meTgt: wt.sum || 0, meDone: doneSum, subTgt: wt.sub || 0, subDone: ds, dTgt: dag.sum || 0, dDone: dsum, ws: ws, we: we }); } catch (eG) { }
   try { renderAReasons(ws); } catch (eR) { }
+}
+function renderWeekGlance(o) {
+  var el = document.getElementById("weekGlance");
+  if (!el) return;
+  var tgt = (o.meTgt || 0) + (o.subTgt || 0), done = (o.meDone || 0) + (o.subDone || 0);
+  var pct = tgt > 0 ? Math.round(done / tgt * 100) : 0;
+  var tS = today(), passed;
+  if (tS < o.ws) passed = 0; else if (tS > o.we) passed = 7;
+  else passed = Math.round((new Date(tS + "T00:00:00") - new Date(o.ws + "T00:00:00")) / 86400000) + 1;
+  var timePct = Math.round(passed / 7 * 100);
+  var diff = pct - timePct;
+  var col = diff >= -5 ? "#16a34a" : (diff >= -20 ? "#f59e0b" : "#dc2626");
+  var bgc = diff >= -5 ? "#ecfdf5" : (diff >= -20 ? "#fffbeb" : "#fef2f2");
+  var bdc = diff >= -5 ? "#a7f3d0" : (diff >= -20 ? "#fde68a" : "#fecaca");
+  var badge = diff >= -5 ? "进度正常" : (diff >= -20 ? "稍微落后" : "明显落后");
+  var leftAll = Math.max(0, tgt - done), leftDays = Math.max(0, 7 - passed);
+  var meLeft = Math.max(0, (o.meTgt || 0) - (o.meDone || 0)), subLeft = Math.max(0, (o.subTgt || 0) - (o.subDone || 0));
+  var concl, okCls = "";
+  if (tgt > 0 && leftAll === 0) { concl = "🎉 本周目标已全部完成（" + done + " / " + tgt + " 条）"; okCls = " ok"; }
+  else if (leftDays === 0) { concl = "本周已过完，还差 " + leftAll + " 条没做完" + (diff < 0 ? "，时间进度 " + timePct + "%，完成率 " + pct + "%" : ""); }
+  else {
+    var needAll = Math.ceil(leftAll / leftDays), needMe = Math.ceil(meLeft / leftDays), needSub = Math.ceil(subLeft / leftDays);
+    concl = "还差 <b>" + leftAll + "</b> 条，只剩 <b>" + leftDays + "</b> 天 → 每天要补 <b>" + needAll + "</b> 条（我 " + needMe + " + 下属 " + needSub + "）"
+      + "　<span style='color:#92400e'>时间已过 " + timePct + "%，完成 " + pct + "%</span>";
+  }
+  function cell(name, d, t, extra) {
+    var p = t > 0 ? Math.min(100, Math.round(d / t * 100)) : 0;
+    var cc = p >= 100 ? "#16a34a" : (p >= 50 ? "#2563eb" : "#f59e0b");
+    return '<div class="gcell"><div class="t">' + name + "</div>"
+      + '<div class="n">' + d + "<em>/ " + t + " 条</em>" + (extra ? " <em>" + extra + "</em>" : "") + "</div>"
+      + '<div class="b"><i style="width:' + p + "%;background:" + cc + '"></i></div></div>';
+  }
+  el.innerHTML = '<div class="gline">'
+    + '<div class="gpct" style="color:' + col + '">' + pct + '%<small>本周总进度　' + done + " / " + tgt + " 条</small></div>"
+    + '<div class="gbadge" style="color:' + col + ";background:" + bgc + ";border-color:" + bdc + '">' + badge + "（时间进度 " + timePct + "%）</div>"
+    + "</div>"
+    + '<div class="gbar"><i style="width:' + Math.min(100, pct) + "%;background:" + col + '"></i><span class="gtick" style="left:' + Math.min(100, timePct) + '%"></span></div>'
+    + '<div class="gsplit">'
+    + cell("我剪", o.meDone || 0, o.meTgt || 0, "剩 " + meLeft)
+    + cell("下属剪", o.subDone || 0, o.subTgt || 0, "剩 " + subLeft)
+    + cell("今天", o.dDone || 0, o.dTgt || 0, (o.dTgt > 0 && o.dDone >= o.dTgt) ? "今日达标 ✅" : "还没做完")
+    + "</div>"
+    + '<div class="gconcl' + okCls + '">' + concl + "</div>";
 }
 function setStyle(ws, t, v) {
   var rec = ensureWeekTable(ws);
