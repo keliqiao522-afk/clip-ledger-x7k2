@@ -11066,6 +11066,7 @@ window.addEventListener("load", function () {
   setTimeout(aPullCloud,800);
   setInterval(function(){try{aPullCloud();}catch(eP){}},12000);
   setInterval(function(){try{aPullCloudLog();}catch(eL2){}},30000);
+  setTimeout(function(){try{aRefreshNow();}catch(eI){}},1500);
   if (aMode()) { setTimeout(aPullPlanCloud, 500); setInterval(aPullPlanCloud, 300000); }
   if(!aMode()){
     setTimeout(function(){try{dedupAData();aMergeIntoData();}catch(e4){}},1200);
