@@ -11624,19 +11624,24 @@ function monthDayPlan(k) {
     for (m3 = 0; m3 < TYPES.length; m3++) ord.push(m3);
     ord.sort(function (a0, b0) { return (tw[TYPES[b0]].all || 0) - (tw[TYPES[a0]].all || 0); });
     for (var r2 = 0; r2 < rest; r2++) q[ord[r2 % ord.length]] += 1;
-    /* 我剪按比例拆到各类型，误差补到量最大的类型，保证当天我剪合计正好等于 meD */
-    var meQ = [], meSum = 0, bigI = 0;
-    for (m3 = 0; m3 < TYPES.length; m3++) {
-      meQ[m3] = (dayAll > 0) ? Math.round((q[m3] || 0) * meD / dayAll) : 0;
-      if (q[m3] > q[bigI]) bigI = m3;
-      meSum += meQ[m3];
-    }
-    var diffMe = meD - meSum;
-    if (diffMe !== 0) {
-      meQ[bigI] = Math.max(0, Math.min(q[bigI], meQ[bigI] + diffMe));
-      var fix = meD; meSum = 0;
-      for (m3 = 0; m3 < TYPES.length; m3++) meSum += meQ[m3];
-      if (meSum !== meD) { for (m3 = 0; m3 < TYPES.length && meSum < meD; m3++) { var add = Math.min(q[m3] - meQ[m3], meD - meSum); if (add > 0) { meQ[m3] += add; meSum += add; } } }
+    /* 我剪按比例拆到各类型（最大余额法，合计严格等于 meD） */
+    var meQ = [], m3b;
+    for (m3b = 0; m3b < TYPES.length; m3b++) meQ[m3b] = 0;
+    var rem = meD;
+    if (dayAll > 0 && meD > 0) {
+      for (m3b = 0; m3b < TYPES.length; m3b++) {
+        var v0 = Math.min(q[m3b] || 0, Math.floor((q[m3b] || 0) * meD / dayAll));
+        meQ[m3b] = v0; rem -= v0;
+      }
+      var ord3 = [];
+      for (m3b = 0; m3b < TYPES.length; m3b++) ord3.push(m3b);
+      ord3.sort(function (a0, b0) {
+        var fa = (q[b0] || 0) * meD / dayAll - Math.floor((q[b0] || 0) * meD / dayAll);
+        var fb = (q[a0] || 0) * meD / dayAll - Math.floor((q[a0] || 0) * meD / dayAll);
+        return fa - fb;
+      });
+      for (var k3 = 0; k3 < ord3.length && rem > 0; k3++) { var i3 = ord3[k3]; if (meQ[i3] < (q[i3] || 0)) { meQ[i3]++; rem--; } }
+      for (m3b = 0; m3b < TYPES.length && rem > 0; m3b++) { var ad = Math.min((q[m3b] || 0) - meQ[m3b], rem); if (ad > 0) { meQ[m3b] += ad; rem -= ad; } }
     }
     for (var m2 = 0; m2 < TYPES.length; m2++) {
       var ty = TYPES[m2], qq = q[m2] || 0, cw = tw[ty];
