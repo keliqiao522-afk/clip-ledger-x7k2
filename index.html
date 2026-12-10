@@ -1826,6 +1826,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
       <div class="card"><div class="k">下属剪目标</div><div class="v" id="mtEditSubVal">0<small>条</small></div></div>
       <div class="card"><div class="k">剪辑合计</div><div class="v" id="mtTotalVal">0<small>条</small></div><div class="wd" id="mtYHXCCard">—</div></div>
     </div>
+    <div id="mtCmp" class="legend" style="margin:0 0 10px"></div>
     <div class="scroll">
       <table class="sum">
         <thead><tr><th>内容类型</th><th style="width:118px">拍摄目标<br><span class="tgt" style="font-weight:400">（我拍）</span></th><th style="width:112px">挂链<br><span class="tgt" style="font-weight:400">（我剪）</span></th><th style="width:112px">不挂链<br><span class="tgt" style="font-weight:400">（我剪）</span></th><th style="width:100px">我剪小计</th><th style="width:112px">挂链<br><span class="tgt" style="font-weight:400">（剪辑）</span></th><th style="width:118px">剪辑目标<br><span class="tgt" style="font-weight:400">（下属剪）</span></th><th style="width:104px">YH 目标<br><span class="tgt" style="font-weight:400">（我剪＋下属）</span></th><th style="width:104px">XC 目标<br><span class="tgt" style="font-weight:400">（我剪＋下属）</span></th></tr></thead>
@@ -2678,6 +2679,40 @@ function monthTgtData(k) {
   return obj;
 }
 var AUTO_SHOOT = ["产品展示", "随拍"];   /* 这两类的拍摄目标＝我剪＋下属，跟着剪辑目标自动走 */
+
+/* 这个周期内「周计划表」目标合计 vs 上面填的月度（兜底）目标，两个数摆一起，差多少一眼看到 */
+function mtWeekSumOf(k) {
+  var r = mtRangeOf(k), y = num(r[0].slice(0, 4)), m = num(r[0].slice(5, 7)), d0 = num(r[0].slice(8, 10));
+  var end = r[1], seen = {}, me = 0, sub = 0, day = new Date(y, m - 1, d0);
+  for (var i = 0; i < 400; i++) {
+    var ds = day.getFullYear() + "-" + pad2(day.getMonth() + 1) + "-" + pad2(day.getDate());
+    if (ds > end) break;
+    var ws = mondayOf(ds);
+    if (!seen[ws]) {
+      seen[ws] = 1;
+      var t = weekTargetTotals(ws);
+      me += num(t.me); sub += num(t.sub);
+    }
+    day.setDate(day.getDate() + 1);
+  }
+  return { me: me, sub: sub, sum: me + sub, weeks: Object.keys(seen).length };
+}
+function renderMtCmp(k) {
+  var el = $("mtCmp"); if (!el) return;
+  try {
+    var wk = mtWeekSumOf(k);
+    var l = num($("mtL") ? 0 : 0), tot = 0;
+    for (var i = 0; i < TYPES.length; i++) tot += num($("mtL" + i).value) + num($("mtN" + i).value) + num($("mtSub" + i).value);
+    var mysub = 0, mme = 0;
+    for (var j = 0; j < TYPES.length; j++) { mme += num($("mtL" + j).value) + num($("mtN" + j).value); mysub += num($("mtSub" + j).value); }
+    var diff = tot - wk.sum;
+    el.innerHTML = "这个周期实际按<b>周计划表</b>算：<b>" + wk.sum + "</b> 条（我 " + wk.me + " ＋ A " + wk.sub + "，" + wk.weeks + " 周）"
+      + "　｜　上面填的兜底目标：<b>" + tot + "</b> 条（我 " + mme + " ＋ A " + mysub + "）"
+      + (diff === 0 ? "　<b style=\"color:#16a34a\">两边一致</b>"
+        : "　<b style=\"color:#d97706\">差 " + (diff > 0 ? diff : -diff) + " 条</b>（周表" + (diff > 0 ? "少" : "多") + "）")
+      + "　——实际按周表走；只有某一周没建周表，那一周才用这里的兜底值。";
+  } catch (e) { el.textContent = ""; }
+}
 function renderMonthTgt() {
   if (!$("mtBody")) return;
   if ($("mtMode")) $("mtMode").value = mtMode();
@@ -2709,6 +2744,7 @@ function renderMonthTgt() {
   if (!hint) { hint = document.createElement("div"); hint.id = "mtEmptyHint"; hint.className = "legend"; hint.style.margin = "8px 0 0"; if (tbl && tbl.parentNode) tbl.parentNode.insertBefore(hint, tbl.nextSibling); }
   var rec = monthTgtAll()[k];
   hint.textContent = rec && rec.types ? "" : "这套周期（" + mtRangeLabelOf(k) + "）还没填过目标，表格是空的，直接在上面填数字再保存就行。";
+  renderMtCmp(k);
   calcMonthTgt();
 }
 function calcMonthTgt() {
@@ -11630,7 +11666,7 @@ function renderLedProg() {
       + '</div>';
   }
   if ($("ledProgSum")) {
-    $("ledProgSum").innerHTML = '<span>本月目标 <b>' + tgtAll + '</b> 条</span>'
+    $("ledProgSum").innerHTML = '<span>本月目标（按周表）<b>' + tgtAll + '</b> 条</span>'
       + '<span>已剪 <b style="color:#0f766e">' + actAll + '</b> 条</span>'
       + '<span>到今天应完成 <b>' + tgtToDate + '</b> 条 · 实完成 <b>' + actToDate + '</b> 条</span>'
       + '<span>累计欠 <b style="color:' + ((DEF.me + DEF.sub) ? '#dc2626' : '#16a34a') + '">' + (DEF.me + DEF.sub) + '</b> 条（我 ' + DEF.me + ' · A ' + DEF.sub + '，' + lateDays + ' 天没够量）</span>';
