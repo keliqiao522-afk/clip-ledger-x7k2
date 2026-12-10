@@ -292,6 +292,16 @@ table.caldet tr.sum td{background:#f8fafc;font-weight:700}
 #ledCal td.miss .lgap{color:#dc2626}
 #ledCal td.rest .lnum{color:#94a3b8}
 #ledCal .lrest{font-size:11px;color:#94a3b8;margin-top:6px}
+#ledCal .todayBox{border:1px solid #e6e9ee;border-left:4px solid #dc2626;background:#fffafa;border-radius:10px;padding:8px 12px;margin:0 0 10px}
+#ledCal .todayBox.ok{border-left-color:#16a34a;background:#f7fdf9}
+.todayBox .tbHead{font-size:13px;font-weight:700;color:#111827;margin-bottom:4px}
+.todayBox .tbRow{font-size:13px;color:#374151;line-height:1.9}
+.todayBox .tbRow b{font-size:15px;color:#dc2626}
+.todayBox .who{display:inline-block;min-width:20px;text-align:center;border-radius:5px;font-size:11px;padding:0 5px;margin-right:4px}
+.todayBox .who.me{background:#ecfdf5;color:#0f766e;border:1px solid #bbf7d0}
+.todayBox .who.sub{background:#fffbeb;color:#b45309;border:1px solid #fde68a}
+.todayBox .tbList{color:#6b7280;margin-left:10px;font-size:12px}
+.todayBox .tbNote{color:#94a3b8;font-size:11px;margin-top:2px}
 #ledCal td.lwk{background:#f8fafc;cursor:default;border:none;text-align:center;font-size:12px;color:#334155;line-height:1.6;box-shadow:none}
 #ledCal td.lwk:hover{box-shadow:none;border:none}
 #ledOv{display:none;position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:99998;overflow:auto;padding:40px 16px}
@@ -1882,6 +1892,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
     </div>
     <p class="legend" style="margin:0 0 8px">每天一条进度条：<b>已完成 ÷ 当天目标</b>（当天目标＝那一周「周计划表」摊到这天，休息日不算）。灰条下面是「还差 N 条」；<b>鼠标移到某天</b>就能看到差在哪类、差几条，点一下看完整明细。</p>
     <div id="ledProgSum" style="font-size:13px;margin:2px 0 8px;display:flex;gap:10px;flex-wrap:wrap"></div>
+    <div id="ledToday"></div>
     <div class="calwrap"><div id="ledCal"></div></div>
   </div>
 
@@ -11583,11 +11594,38 @@ function renderLedProg() {
     tgtToDate += o1.tot; actToDate += acts[ds1].tot;
     if (acts[ds1].tot < o1.tot) { behind += (o1.tot - acts[ds1].tot); lateDays++; }
   }
+  /* 截至今天累计欠：谁的、差哪几类、差几条 */
+  var DEF = { me: 0, sub: 0, tMe: {}, tSub: {} };
+  for (var di = 0; di < days.length; di++) {
+    var dsd = days[di]; if (dsd > tk) break;
+    var od = D.map[dsd]; if (!od) continue;
+    var ad = acts[dsd];
+    for (var ti2 = 0; ti2 < TYPES.length; ti2++) {
+      var tt = TYPES[ti2], gd = od.t[tt] || {}, rd = ad.t[tt] || {};
+      var gme = num(gd.me), gsb = num(gd.sub), ame = num(rd.me), asb = num(rd.sub);
+      var dm = gme - ame; if (dm > 0) { DEF.tMe[tt] = (DEF.tMe[tt] || 0) + dm; DEF.me += dm; }
+      var dsub = gsb - asb; if (dsub > 0) { DEF.tSub[tt] = (DEF.tSub[tt] || 0) + dsub; DEF.sub += dsub; }
+    }
+  }
+  if ($("ledToday")) {
+    function chips(obj) {
+      var out = [];
+      for (var i3 = 0; i3 < TYPES.length; i3++) { var t3 = TYPES[i3], v3 = obj[t3] || 0; if (v3 > 0) out.push(t3 + ' ' + v3); }
+      return out.length ? out.join(' · ') : '都够了';
+    }
+    var dtot = DEF.me + DEF.sub;
+    $("ledToday").innerHTML = '<div class="todayBox' + (dtot ? '' : ' ok') + '">'
+      + '<div class="tbHead">今日还差（截至 ' + tk.slice(5) + '）<b style="color:' + (dtot ? '#dc2626' : '#16a34a') + '">' + dtot + '</b> 条</div>'
+      + '<div class="tbRow"><span class="who me">我</span> 还差 <b>' + DEF.me + '</b> 条<span class="tbList">' + chips(DEF.tMe) + '</span></div>'
+      + '<div class="tbRow"><span class="who sub">A</span> 还差 <b>' + DEF.sub + '</b> 条<span class="tbList">' + chips(DEF.tSub) + '</span></div>'
+      + '<div class="tbNote">按天累计到今天的差额，只显示在今天的日期上；明天自动挪到明天。</div>'
+      + '</div>';
+  }
   if ($("ledProgSum")) {
     $("ledProgSum").innerHTML = '<span>本月目标 <b>' + tgtAll + '</b> 条</span>'
       + '<span>已剪 <b style="color:#0f766e">' + actAll + '</b> 条</span>'
       + '<span>到今天应完成 <b>' + tgtToDate + '</b> 条 · 实完成 <b>' + actToDate + '</b> 条</span>'
-      + '<span>累计欠 <b style="color:' + (behind ? '#dc2626' : '#16a34a') + '">' + behind + '</b> 条（' + lateDays + ' 天没够量）</span>';
+      + '<span>累计欠 <b style="color:' + ((DEF.me + DEF.sub) ? '#dc2626' : '#16a34a') + '">' + (DEF.me + DEF.sub) + '</b> 条（我 ' + DEF.me + ' · A ' + DEF.sub + '，' + lateDays + ' 天没够量）</span>';
   }
   var wd = ["一", "二", "三", "四", "五", "六", "日"];
   var html = '<table class="lcal"><thead><tr>';
@@ -11631,10 +11669,15 @@ function renderLedProg() {
         inner += '<div class="lbar"><i style="width:0"></i></div>'
           + '<div class="ltxt" style="color:#94a3b8">计划 ' + o.tot + ' 条</div>'
           + '<div class="lgap" style="color:#94a3b8">还没到</div>';
+      } else if (ds === tk) {
+        var dt = DEF.me + DEF.sub;
+        inner += '<div class="lbar"><i class="low" style="width:' + pct2 + '%"></i></div>'
+          + '<div class="ltxt">' + a.tot + ' / ' + o.tot + ' 条</div>'
+          + '<div class="lgap" style="color:#dc2626;font-weight:700">今日还差 ' + dt + ' 条</div>';
       } else {
         inner += '<div class="lbar"><i class="' + c + '" style="width:' + pct2 + '%"></i></div>'
           + '<div class="ltxt">' + a.tot + ' / ' + o.tot + ' 条</div>'
-          + '<div class="lgap">' + (a.tot >= o.tot ? '已够量' : '还差 ' + (o.tot - a.tot) + ' 条') + '</div>';
+          + (a.tot >= o.tot ? '<div class="lgap">已够量</div>' : '');
       }
       wTgt += o.tot; wAct += a.tot; hasWeek = true;
       if (!isFut) wStarted = true;
