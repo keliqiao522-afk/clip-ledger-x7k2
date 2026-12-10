@@ -10283,6 +10283,7 @@ function aPullCloudLog() {
       if (changed || dc) { try { aSaveStore(o, true); } catch (eS) { } try { renderSheetList(); renderWeekDone(); refreshProg(); } catch (e) { } }
       aMarkSync();
     }).catch(function () { });
+  setTimeout(function () { try { aMarkSync(); } catch (e) { } }, 2500);
 }
 function aRefreshNow() {
   try { aPullCloud(); } catch (e) { }
@@ -10687,7 +10688,7 @@ function aReasonRows(ws) {
       var mtxt = mm.map(function (m) {
         return m.t + "·" + m.p + (m.link ? "·挂链" : "·不挂链") + " 未完成 " + m.mn + " 条" + (m.reason ? "（" + m.reason + "）" : "");
       }).join("；");
-      if (mtxt) note = note ? (note + "；" + mtxt) : mtxt;
+      if (mtxt) note = (!note || mtxt.indexOf(note) > -1) ? mtxt : (note + "；" + mtxt);
       note = uniqWhy(note) || note;
       out.push({
         ds: r.ds, kind: (ms ? "切片" : "") + (ms && ml ? "＋" : "") + (ml ? "挂链" : "") + (!ms && !ml && mm.length ? "（按登记）" : ""),
