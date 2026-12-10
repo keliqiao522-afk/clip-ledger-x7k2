@@ -11626,7 +11626,8 @@ function calPlan() {
     for (var x = 0; x < n; x++) {
       var ds = work[x], o = { ds: ds, ws: ws2, t: {}, me: 0, a: 0, link: 0, nolink: 0 };
       var dayAll = dayTot2[x] || 0;
-      var meD = Math.round(dayAll * (total ? meT / total : 0)), meLeft = meD;
+      var meArr2 = n > 0 ? spread(meT, n) : [];
+      var meD = meArr2[x] || 0, meLeft = meD;
       var q2 = [], used2 = 0, m3;
       for (m3 = 0; m3 < TYPES.length; m3++) {
         q2[m3] = curAll > 0 ? Math.floor(dayAll * curW[TYPES[m3]].all / curAll) : 0;
