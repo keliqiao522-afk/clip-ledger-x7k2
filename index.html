@@ -11689,7 +11689,7 @@ function renderCalBoard() {
     var wsKeys = Object.keys(D.wk);
     var same = (tot === (mMe + mA));
     $("calSummary").innerHTML =
-      '<span>按周表加起来整月剪辑 <b>' + tot + '</b> 条（我 <b>' + me + '</b> ＋ A <b>' + a + '</b>）</span>'
+      '<span>整月计划 <b>' + tot + '</b> 条（我 <b>' + me + '</b> ＋ A <b>' + a + '</b>）</span>'
       + '<span>· 可用 <b>' + Object.keys(D.map).length + '</b> 天 · 休息 <b>' + restN + '</b> 天</span>'
       + '<span style="color:' + (same ? '#6b7280' : '#b45309') + '">· 月度目标 ' + (mMe + mA) + ' 条（我 ' + mMe + ' ＋ A ' + mA + '）' + (same ? '，已对上' : '，与周表差 ' + ((mMe + mA) - tot) + ' 条') + '</span>'
       + '<span style="color:#6b7280">· 月目标 YH ' + mYH + ' / XC ' + mXC + '</span>';
