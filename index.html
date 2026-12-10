@@ -1562,11 +1562,15 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
     <div class="listhead">
       <h2>本周 / 今日（周一 ~ 周日，目标取周计划表保存的数）</h2>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <button class="mini blue" onclick="exportWeekSheet('done','img')">导出周完成量（表格图）</button>
-        <button class="mini" onclick="exportWeekSheet('plan','img')">导出周计划（表格图）</button>
-        <button class="mini" onclick="exportWeekSheet('done','csv')">导出周完成量 CSV</button>
-        <button class="mini green" onclick="exportWeekDone('img',null,true)" title="跟周完成量表格图一样，下面多一块所有未完成原因明细">导出周完成＋未完成原因</button>
-        <button class="mini" onclick="exportWeekDone('csv',null,true)" title="CSV 版：周完成量 ＋ 未完成原因明细">＋原因 CSV</button>
+        <button class="mini blue" onclick="exportWeekDone('img',null,true)" title="周完成量 ＋ 未完成原因，一张图">导出图片</button>
+        <details style="display:inline-block;position:relative"><summary class="mini" style="display:inline-block;padding:4px 10px;cursor:pointer">更多导出</summary>
+          <span style="position:absolute;right:0;background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:8px;z-index:60;display:flex;flex-direction:column;gap:6px;margin-top:4px;box-shadow:0 6px 18px rgba(16,24,40,.12)">
+            <button class="mini" onclick="exportWeekSheet('done','img')">周完成量（表格图）</button>
+            <button class="mini" onclick="exportWeekSheet('plan','img')">周计划（表格图）</button>
+            <button class="mini" onclick="exportWeekSheet('done','csv')">周完成量 CSV</button>
+            <button class="mini" onclick="exportWeekDone('csv',null,true)">周完成＋原因 CSV</button>
+          </span>
+        </details>
       </div>
     </div>
     <div class="nav" style="gap:8px;margin-bottom:8px;display:flex;align-items:center;flex-wrap:wrap;font-size:13px">
@@ -1589,6 +1593,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
       <div class="card"><div class="k">本周下属剪已完成</div><div class="v" id="wkSubDone">0<small>条</small></div></div>
       <div class="card"><div class="k">本周下属剪剩余</div><div class="v" id="wkSubLeft">0<small>条</small></div></div>
     </div>
+    <details class="minor" id="wkDetailWrap"><summary>按内容类型拆明细（周目标 / 已完成 / 剩余）<span class="tag">跟「剪辑登记 → 剪辑量汇总」是同一份数，这里默认收起</span></summary>
     <div class="scroll">
       <table class="wk">
         <thead><tr><th rowspan="2">产出形式</th><th colspan="4" id="wkGoalCap">周目标</th><th colspan="4">本周已完成（台账）</th><th rowspan="2">剩余<br><span style="font-weight:400">（目标−已完成）</span></th></tr>
@@ -1596,6 +1601,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
         <tbody id="weekDoneBody"></tbody>
       </table>
     </div>
+    </details>
     <p class="legend" id="dNote" style="margin:8px 0 0"></p>
     <div id="aReasonBox"></div>
     <p class="legend">周目标取「周计划表」这一周保存的数，改周表这里立刻变；今日目标＝本周我剪目标 ÷ 7（四舍五入）。完成量按台账登记的真实条数算。</p>
@@ -1751,10 +1757,17 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
     <div class="listhead">
       <h2>剪辑量汇总（<span id="lgScope">本期</span> · <span id="lgRange">—</span>）</h2>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-        <button class="mini" id="lgSegCycle" onclick="setMode('cycle')">本期</button>
-        <button class="mini" id="lgSegMonth" onclick="setMode('month')">自然月</button>
-        <button class="mini blue" onclick="exportSumCsv()">导出汇总 CSV</button>
-        <button class="mini green" onclick="exportCsv()">导出全部明细 CSV</button>
+        <button class="mini" id="lgSegWeek" onclick="sumPickWeek()">本周</button>
+        <button class="mini" id="lgSegCycle" onclick="sumPickPeriod('cycle')">本期</button>
+        <button class="mini" id="lgSegMonth" onclick="sumPickPeriod('month')">自然月</button>
+        <button class="mini blue" onclick="exportRangeSum('img')">导出图片</button>
+        <details style="display:inline-block;position:relative"><summary class="mini" style="display:inline-block;padding:4px 10px;cursor:pointer">更多导出</summary>
+          <span style="position:absolute;right:0;background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:8px;z-index:60;display:flex;flex-direction:column;gap:6px;margin-top:4px;box-shadow:0 6px 18px rgba(16,24,40,.12)">
+            <button class="mini" onclick="exportRangeSum('csv')">这段明细 CSV</button>
+            <button class="mini" onclick="exportSumCsv()">汇总 CSV</button>
+            <button class="mini" onclick="exportCsv()">全部明细 CSV</button>
+          </span>
+        </details>
         <span style="display:inline-flex;align-items:center;gap:6px;padding-left:10px;border-left:1px solid #e5e7eb;flex-wrap:wrap">
           <span style="font-size:12px;color:#6b7280">按日期</span>
           <input type="date" id="rgFrom" onchange="rangePick()" style="padding:4px 6px;border:1px solid #dfe3e8;border-radius:6px;font-size:12px">
@@ -1794,7 +1807,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
     </div>
     <div class="scroll">
       <table class="sum">
-        <thead><tr><th>内容类型</th><th>总数</th><th>我剪</th><th>下属剪</th><th>挂链</th><th>不挂链</th></tr></thead>
+        <thead><tr><th>内容类型</th><th>目标</th><th>已完成</th><th>剩余</th><th>我剪</th><th>下属剪</th><th>挂链</th><th>不挂链</th></tr></thead>
         <tbody id="lgSumBody"></tbody>
       </table>
     </div>
@@ -1810,7 +1823,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
         <tbody id="lgCodeBody"><tr><td colspan="2" class="legend" style="margin:0">登记时填了款号才会出现在这里</td></tr></tbody>
       </table>
     </div>
-    <p class="legend">口径跟第一页同步（本期＝15 日～次月 14 日，自然月＝1 日～月底）；数字按登记里「谁剪」分开算，导出的 CSV 可以直接拿去对账。</p>
+    <p class="legend">筛选就是上面那排：<b>本周 / 本期 / 自然月 / 自定义日期</b>，四个走同一套日期区间；「目标」取周计划表这一周存的数据，改周表这里立刻变；「剩余」＝目标－已完成。要留档点「导出图片」就行，CSV 收在「更多导出」里。</p>
   </div>
 </div>
 
@@ -3193,20 +3206,44 @@ function ledgerSumData() {
     .sort(function (x, y) { return y.q - x.q; });
   return { rows: out, rg: rg, days: Object.keys(days).length, accRows: accRows, codeRows: codeRows };
 }
+function sumPickWeek() {
+  var a = mondayOf(today()), b = weekEndOf(a);
+  if ($("rgFrom")) $("rgFrom").value = a;
+  if ($("rgTo")) $("rgTo").value = b;
+  rangePick();
+}
+function sumPickPeriod(m) {
+  setMode(m);
+  try { var r = currentRange(); if ($("rgFrom")) $("rgFrom").value = r.start; if ($("rgTo")) $("rgTo").value = r.end; } catch (e) { }
+  SUM_CUSTOM = false;
+  try { rangeHint(); } catch (e2) { }
+  renderLedgerSum();
+}
 function renderLedgerSum() {
   renderRangeBlock();
   var d = ledgerSumData();
   if ($("lgRange")) $("lgRange").textContent = d.rg.label;
   if ($("lgScope")) $("lgScope").textContent = SUM_CUSTOM ? "所选区间" : (mode === "month" ? "自然月" : "本期");
+  var wkS = mondayOf(today()), wkE = weekEndOf(wkS);
+  var isWeek = ($("rgFrom") && $("rgTo") && $("rgFrom").value === wkS && $("rgTo").value === wkE);
+  if ($("lgSegWeek")) $("lgSegWeek").className = (isWeek ? "mini blue" : "mini");
   if ($("lgSegCycle")) $("lgSegCycle").className = (!SUM_CUSTOM && mode === "cycle" ? "mini blue" : "mini");
   if ($("lgSegMonth")) $("lgSegMonth").className = (!SUM_CUSTOM && mode === "month" ? "mini blue" : "mini");
-  var all = 0, me = 0, sub = 0, l = 0, n = 0, html = "";
+  var all = 0, me = 0, sub = 0, l = 0, n = 0, tgtAll = 0, html = "";
+  var rt = { byType: {} };
+  try { rt = rangeTargets(d.rg.start, d.rg.end); } catch (eT) { rt = { byType: {} }; }
   TYPES.forEach(function (t) {
     var o = d.rows[t];
-    all += o.all; me += o.me; sub += o.sub; l += o.l; n += o.n;
-    html += "<tr><td>" + t + "</td><td><b>" + o.all + "</b></td><td>" + o.me + "</td><td>" + o.sub + "</td><td>" + o.l + "</td><td>" + o.n + "</td></tr>";
+    var g = rt.byType[t] || {};
+    var tg = num(g.link) + num(g.nolink);
+    var left = Math.max(0, tg - o.all);
+    all += o.all; me += o.me; sub += o.sub; l += o.l; n += o.n; tgtAll += tg;
+    html += "<tr><td>" + t + "</td><td>" + (tg || "—") + "</td><td><b>" + o.all + "</b></td>"
+      + "<td" + (left > 0 ? ' style="color:#dc2626;font-weight:700"' : "") + ">" + (tg ? left : "—") + "</td>"
+      + "<td>" + o.me + "</td><td>" + o.sub + "</td><td>" + o.l + "</td><td>" + o.n + "</td></tr>";
   });
-  html += '<tr class="tot"><td>合计</td><td>' + all + "</td><td>" + me + "</td><td>" + sub + "</td><td>" + l + "</td><td>" + n + "</td></tr>";
+  var leftAll = Math.max(0, tgtAll - all);
+  html += '<tr class="tot"><td>合计</td><td>' + (tgtAll || "—") + "</td><td>" + all + "</td><td" + (leftAll > 0 ? ' style="color:#dc2626"' : "") + ">" + (tgtAll ? leftAll : "—") + "</td><td>" + me + "</td><td>" + sub + "</td><td>" + l + "</td><td>" + n + "</td></tr>";
   if ($("lgSumBody")) $("lgSumBody").innerHTML = html;
   if ($("lgAll")) $("lgAll").innerHTML = all + "<small>条</small>";
   if ($("lgMe")) $("lgMe").innerHTML = me + "<small>条</small>";
