@@ -2710,9 +2710,98 @@ function renderMtCmp(k) {
       + "　｜　上面填的兜底目标：<b>" + tot + "</b> 条（我 " + mme + " ＋ A " + mysub + "）"
       + (diff === 0 ? "　<b style=\"color:#16a34a\">两边一致</b>"
         : "　<b style=\"color:#d97706\">差 " + (diff > 0 ? diff : -diff) + " 条</b>（周表" + (diff > 0 ? "少" : "多") + "）")
-      + "　——实际按周表走；只有某一周没建周表，那一周才用这里的兜底值。";
+      + "　——实际按周表走；只有某一周没建周表，那一周才用这里的兜底值。"
+      + (diff === 0 ? "" : '　<button class="mini blue" onclick="mtAlignWeeks()" style="margin-left:6px">把差额补进周表</button>');
   } catch (e) { el.textContent = ""; }
 }
+
+/* 一键把月度目标的差额补齐进这个周期的周计划表，补完「周表合计 = 月度目标」，日历/进度全部跟着一致 */
+function mtAlignWeeks() {
+  var k = monthTgtCurKey(), rng = mtRangeOf(k), i, t;
+  var meT = 0, subT = 0;
+  for (i = 0; i < TYPES.length; i++) {
+    meT += num($("mtL" + i).value) + num($("mtN" + i).value);
+    subT += num($("mtSub" + i).value);
+  }
+  if (!meT && !subT) { alert("上面这套月度目标还是空的，先填数字再点补齐。"); return; }
+  var weeks = [], seen = {}, d0 = new Date(rng[0] + "T00:00:00");
+  for (var n = 0; n < 400; n++) {
+    var ds = d0.getFullYear() + "-" + pad2(d0.getMonth() + 1) + "-" + pad2(d0.getDate());
+    if (ds > rng[1]) break;
+    var ws = mondayOf(ds);
+    if (!seen[ws]) { seen[ws] = 1; weeks.push(ws); }
+    d0.setDate(d0.getDate() + 1);
+  }
+  var info = [], me0 = 0, sub0 = 0;
+  weeks.forEach(function (ws) {
+    if (!findWeekTable(ws)) return;         /* 没建周表的周本来就按月目标自动摊，不参与补差 */
+    var tt = weekTargetTotals(ws);
+    var sm = num(tt.tot.sum), sb = num(tt.tot.sub);
+    me0 += sm; sub0 += sb;
+    info.push({ ws: ws, sum: sm, sub: sb, all: sm + sb });
+  });
+  var dMe = meT - me0, dSub = subT - sub0;
+  if (!dMe && !dSub) { alert("已经对得上：周表合计 " + (me0 + sub0) + " 条（我 " + me0 + " ＋ A " + sub0 + "），和月度目标一致。"); return; }
+  var totAll = 0; info.forEach(function (x) { totAll += x.all; });
+  if (!totAll || !info.length) { alert("这个周期还没有周计划表，先去「目标计划」里建周表。"); return; }
+  /* 按各周现有总量比例分，最大余额法保证不多不少 */
+  function split(total) {
+    var out = [], used = 0, rems = [];
+    info.forEach(function (x, ix) {
+      var raw = total * x.all / totAll, f = Math.floor(raw);
+      out[ix] = f; used += f; rems.push({ ix: ix, r: raw - f });
+    });
+    rems.sort(function (a, b) { return b.r - a.r; });
+    var left = Math.round(total) - used;
+    for (var q = 0; q < rems.length && left > 0; q++) { out[rems[q].ix]++; left--; }
+    return out;
+  }
+  var addMe = split(dMe), addSub = split(dSub);
+  var plan = [];
+  info.forEach(function (x, ix) {
+    var aM = addMe[ix], aS = addSub[ix];
+    if (!aM && !aS) return;
+    plan.push({ ws: x.ws, me: aM, sub: aS, add: aM + aS });
+  });
+  if (!plan.length) { alert("差额不足 1 条，不用补。"); return; }
+  var msg = "要把差额补进这几周的周表：\n\n" + plan.map(function (p) {
+    return p.ws + "  ＋" + p.add + " 条" + (p.me ? "（我 " + p.me : "（我 0") + (p.sub ? " / A " + p.sub + "）" : " / A 0）");
+  }).join("\n") + "\n\n补完后周表合计 = " + (me0 + dMe + sub0 + dSub) + " 条（我 " + (me0 + dMe) + " ＋ A " + (sub0 + dSub) + "），和月度目标一致。确定吗？";
+  if (!confirm(msg)) return;
+  var changed = 0;
+  plan.forEach(function (p) {
+    var rec = findWeekTable(p.ws); if (!rec || !rec.rows) return;
+    /* 差额补进这一周总量最大的那个类型，不碰其它类型的数 */
+    var tmax = TYPES[0], mx = -1;
+    for (var j = 0; j < TYPES.length; j++) {
+      var rr = rec.rows[TYPES[j]] || {};
+      var vv = num(rr.l) + num(rr.n);
+      if (vv > mx) { mx = vv; tmax = TYPES[j]; }
+    }
+    var r = rec.rows[tmax] || (rec.rows[tmax] = { l: 0, n: 0, me: 0, sub: 0 });
+    var l0 = num(r.l), n0 = num(r.n);
+    var meRaw = (r.me === undefined || r.me === null || r.me === "") ? null : num(r.me);
+    var subRaw = (r.sub === undefined || r.sub === null || r.sub === "") ? null : num(r.sub);
+    /* 原来没填的一边，先按总量反推出来再补，否则会把对方那份算成自己的 */
+    var meV = (meRaw !== null) ? meRaw : Math.max(0, (l0 + n0) - (subRaw || 0));
+    var subV = (subRaw !== null) ? subRaw : Math.max(0, (l0 + n0) - (meRaw || 0));
+    r.n = n0 + p.add;                    /* 总量加在「不挂链」列，不动挂链口径 */
+    r.me = meV + p.me;
+    r.sub = subV + p.sub;
+    if (r.sub > num(r.l) + num(r.n)) r.sub = num(r.l) + num(r.n);
+    rec.upd = Date.now();
+    changed++;
+  });
+  if (!changed) { alert("没找到可改的周表记录。"); return; }
+  try { localStorage.setItem("clipWeekTablesV1", JSON.stringify(weekTables)); } catch (e) { }
+  try { renderSheetList(); } catch (e) { }
+  try { refreshProg(); } catch (e) { }
+  try { renderCalBoard(); } catch (e) { }
+  try { renderLedProg(); } catch (e) { }
+  try { renderMonthTgt(); } catch (e) { }
+  alert("已补齐 " + changed + " 周，周表合计现在是 " + (me0 + dMe + sub0 + dSub) + " 条。");
+}
+
 function renderMonthTgt() {
   if (!$("mtBody")) return;
   if ($("mtMode")) $("mtMode").value = mtMode();
