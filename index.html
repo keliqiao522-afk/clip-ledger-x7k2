@@ -11611,21 +11611,37 @@ function calPlan() {
     for (var q = 0; q < list.length; q++) if (!rs[list[q]]) work.push(list[q]);
     var n = work.length;
     var wk = weekTargetTotals(ws2), total = 0, meT = 0, aT = 0;
-    var per = {};
+    var curW = {}, curAll = 0;
     for (var j = 0; j < TYPES.length; j++) {
       var t = TYPES[j], row = wk.byType[t] || {};
       var l = num(row.link), nl = num(row.nolink), sb = num(row.sub);
       var sMe = (row.sum === undefined || row.sum === null) ? Math.max(0, (l + nl) - sb) : num(row.sum);
-      per[t] = { link: spread(l, n), nolink: spread(nl, n), me: spread(sMe, n), sub: spread(sb, n) };
-      total += l + nl; meT += sMe; aT += sb;
+      curW[t] = { l: l, n: nl, all: l + nl };
+      curAll += l + nl; total += l + nl; meT += sMe; aT += sb;
     }
     var lk = weekLinkTgtOf(findWeekTable(ws2));
     wkInfo[ws2] = { tot: total, me: meT, a: aT, yh: lk.has ? (lk.yh || 0) : null, xc: lk.has ? (lk.xc || 0) : null, plan: !!wk.planBased, days: list.length, work: n };
+    /* 一周总量先平均摊到每个可用日（17/18 交替），再按周内类型占比拆开，日历每天就很平 */
+    var dayTot2 = n > 0 ? spread(total, n) : [];
     for (var x = 0; x < n; x++) {
       var ds = work[x], o = { ds: ds, ws: ws2, t: {}, me: 0, a: 0, link: 0, nolink: 0 };
+      var dayAll = dayTot2[x] || 0;
+      var meD = Math.round(dayAll * (total ? meT / total : 0)), meLeft = meD;
+      var q2 = [], used2 = 0, m3;
+      for (m3 = 0; m3 < TYPES.length; m3++) {
+        q2[m3] = curAll > 0 ? Math.floor(dayAll * curW[TYPES[m3]].all / curAll) : 0;
+        used2 += q2[m3];
+      }
+      var rest2 = dayAll - used2, ord2 = [];
+      for (m3 = 0; m3 < TYPES.length; m3++) ord2.push(m3);
+      ord2.sort(function (a0, b0) { return (curW[TYPES[b0]].all || 0) - (curW[TYPES[a0]].all || 0); });
+      for (var r3 = 0; r3 < rest2; r3++) q2[ord2[r3 % ord2.length]] += 1;
       for (var m = 0; m < TYPES.length; m++) {
-        var ty = TYPES[m], pr = per[ty];
-        var rr = { link: pr.link[x] || 0, nolink: pr.nolink[x] || 0, me: pr.me[x] || 0, sub: pr.sub[x] || 0 };
+        var ty = TYPES[m], qq = q2[m] || 0, cw = curW[ty];
+        var sh2 = cw.all > 0 ? cw.l / cw.all : 0;
+        var nl2 = Math.round(qq * sh2), l2 = qq - nl2;
+        var rr = { link: l2, nolink: nl2, me: Math.min(qq, meLeft), sub: 0 };
+        meLeft -= rr.me; rr.sub = qq - rr.me;
         o.t[ty] = rr;
         o.me += rr.me; o.a += rr.sub;
         o.link += rr.link; o.nolink += rr.nolink;
