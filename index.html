@@ -10967,7 +10967,7 @@ function renderAReasons(ws) {
   var cov = gaps.filter(function (r) { return r.note; }).length;
   var html = '<div class="listhead" style="margin:16px 0 8px"><h2 style="font-size:15px">A 未完成原因（A 工作台填的，自动同步到这里）</h2>'
     + '<span style="display:flex;gap:8px;align-items:center"><span style="font-size:12px;color:#6b7280">最后同步 <b id="aSyncTxt">' + (window.__aSyncAt ? window.__aSyncAt : "—") + '</b></span>'
-    + '<button class="mini" onclick="aRefreshNow();setTimeout(function(){try{renderWeekDone();}catch(e){}},900)">立即同步</button><button class="mini blue" onclick="aBackfillSlice(false)">补录切片未完成</button></span></div>';
+    + '<button class="mini" onclick="aRefreshNow();setTimeout(function(){try{renderWeekDone();}catch(e){}},900)">立即同步</button><button class="mini blue" onclick="aBackfillSlice(false)">补录：切片未完成（没有素材）</button></span></div>';
   if (!rows.length) {
     box.innerHTML = html + '<p class="legend" style="margin:0">本周 A 的每日指标都达标，没有未完成项。</p>';
     return;
@@ -11755,9 +11755,11 @@ function aBackfillSlice(quiet) {
   var lastDay = num(t0.slice(8, 10)) - 1, rs = restSet();
   if (lastDay < 1) { if (!quiet) try { toast("本月还没有可补录的过去日期"); } catch (e) { } return 0; }
   var o = aStore(), has = {};
+
   (o.misses || []).forEach(function (mm) {
     if (!mm || mm.t !== "切片" || !mm.date) return;
-    has[mm.date + "#" + String(mm.p || "").toUpperCase()] = 1;
+    var hk = mm.date + "#" + String(mm.p || "").toUpperCase();
+    has[hk] = (has[hk] || 0) + Math.max(0, num(mm.mn));
   });
   var add = [], skipped = 0, daysHit = {};
   for (var d = 1; d <= lastDay; d++) {
@@ -11765,8 +11767,8 @@ function aBackfillSlice(quiet) {
     if (rs[ds]) { skipped += 2; continue; }
     var cut = aCutSlicesOf(ds);
     ["YH", "XC"].forEach(function (pj) {
-      if (has[ds + "#" + pj]) { skipped++; return; }
-      var need = Math.max(0, (A_DAY_BASE[pj] ? A_DAY_BASE[pj].s : 2) - (cut[pj] || 0));
+      var base = (A_DAY_BASE[pj] ? A_DAY_BASE[pj].s : 2);
+      var need = Math.max(0, base - (cut[pj] || 0) - (has[ds + "#" + pj] || 0));
       if (need <= 0) { skipped++; return; }
       add.push({ ds: ds, p: pj, mn: need });
       daysHit[ds] = 1;
@@ -11798,14 +11800,7 @@ function aBackfillSlice(quiet) {
   try { toast("已补录 " + nDays + " 天 / " + qty + " 条：切片未完成 · 没有素材" + (skipped ? "（跳过 " + skipped + " 项已写的）" : "")); } catch (e) { }
   return qty;
 }
-/* 打开页面自动补一次（每天只自动跑一次，避免重复） */
-function aAutoBackfill() {
-  var k = "clipAutoBakV1", d = today();
-  try { if (localStorage.getItem(k) === d) return; } catch (e) { return; }
-  try { localStorage.setItem(k, d); } catch (e) { }
-  try { aBackfillSlice(true); } catch (e) { }
-}
-setTimeout(function () { try { if (aLoggedIn()) aAutoBackfill(); } catch (e) { } }, 5200);
+
 </script>
 
 </body>
