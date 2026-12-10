@@ -9721,6 +9721,7 @@ function aSnap(o) {
     arr.unshift({ at: Date.now(), t: txt });
     localStorage.setItem(A_SNAP_K, JSON.stringify(arr.slice(0, 40)));
     localStorage.setItem("clipASnapLastV1", String(Date.now()));
+    try { aBakChip(); } catch (e1) { }
   } catch (e) { }
 }
 function aSnapRestore(i) {
@@ -10028,6 +10029,21 @@ function aPushState(s) { try { var e = $("aSyncChip"); if (e) {
       e.textContent = m[s] || m.fail;
       e.style.color = (s === "ok" || s === "cloud" || s === "net") ? "#059669" : (s === "ing" ? "#2563eb" : "#b45309");
     } } catch (e2) { } }
+function aBakChip() {
+  try {
+    if (!aMode()) return;
+    var host = $("aSyncChip"); if (!host || !host.parentNode) return;
+    var b = $("aBakChip");
+    if (!b) {
+      b = document.createElement("span"); b.id = "aBakChip";
+      b.style.cssText = "margin-left:8px;font-size:12px;color:#6b7280;cursor:pointer;text-decoration:underline";
+      b.onclick = function () { aSnapRestore(0); };
+      host.parentNode.insertBefore(b, host.nextSibling);
+    }
+    var last = localStorage.getItem("clipASnapLastV1");
+    b.textContent = last ? ("本机备份 " + new Date(+last).toLocaleTimeString().slice(0, 5) + " · 恢复上一版") : "本机备份 —";
+  } catch (e) { }
+}
 function aStoreSig() {
   try {
     var o = aStore();
@@ -11110,6 +11126,7 @@ window.addEventListener("load", function () {
   setInterval(function(){try{aPullCloud();}catch(eP){}},12000);
   setInterval(function(){try{aPullCloudLog();}catch(eL2){}},30000);
   setTimeout(function(){try{aRefreshNow();}catch(eI){}},1500);
+  setTimeout(function(){try{aBakChip();}catch(eB){}},2200);
   try {
     window.addEventListener("pagehide", function () { try { if (aMode()) aPushIfDirty(); } catch (e) { } });
     window.addEventListener("beforeunload", function () { try { if (aMode()) aPushIfDirty(); } catch (e) { } });
