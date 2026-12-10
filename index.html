@@ -1403,6 +1403,9 @@ body.ro a[href],body.ro .linkcell,body.ro .urlnk,body.ro .tab,body.ro .period bu
 #calGrid .dtot{font-size:11px;color:#6b7280;margin-top:1px}
 #calGrid .drest{font-size:12px;color:#94a3b8;margin-top:8px}
 #calGrid td.wk{background:#f8fafc;cursor:default;border:none;text-align:center;color:#334155;font-size:12px;line-height:1.7}
+#calGrid .wkme{color:#0f766e;display:block;line-height:1.35;margin-top:2px}
+#calGrid .wka{color:#b45309;display:block;line-height:1.35}
+#calGrid .wkt{color:#64748b;display:block;line-height:1.35;font-size:11px;margin-top:1px}
 #calSummary{display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:13px;margin:2px 0 8px}
 #calSummary b{font-size:15px}
 </style>
@@ -11363,11 +11366,13 @@ function renderCalBoard() {
   html += '<th>本周</th></tr></thead><tbody>';
   var first = new Date(D.range[0] + "T00:00:00");
   var lead = (first.getDay() || 7) - 1;
-  var cellIdx = 0, row = [], rowSum = 0;
+  var cellIdx = 0, row = [], rowSum = 0, rowMe = 0, rowA = 0;
   function closeRow() {
     while (row.length < 7) row.push('<td class="empty"></td>');
-    html += '<tr>' + row.join("") + '<td class="wk">' + (rowSum ? '本周<br><b>' + rowSum + '</b>' : '—') + '</td></tr>';
-    row = []; rowSum = 0;
+    html += '<tr>' + row.join("") + '<td class="wk">' + (rowSum
+      ? '本周<br><span class="wkme">我 <b>' + rowMe + '</b></span><br><span class="wka">A <b>' + rowA + '</b></span><br><span class="wkt">合 ' + rowSum + '</span>'
+      : '—') + '</td></tr>';
+    row = []; rowSum = 0; rowMe = 0; rowA = 0;
   }
   for (var p = 0; p < lead; p++) { row.push('<td class="empty"></td>'); cellIdx++; }
   for (var i = 0; i < D.days.length; i++) {
@@ -11381,7 +11386,7 @@ function renderCalBoard() {
       inner += '<div class="dme">我 ' + o.me + (o.link ? '<span class="dlnk">挂' + o.link + '</span>' : '') + '</div>'
         + '<div class="dsub">A ' + o.a + '</div>'
         + '<div class="dtot">合 ' + (o.me + o.a) + ' · 明细 ›</div>';
-      rowSum += o.me + o.a;
+      rowSum += o.me + o.a; rowMe += o.me; rowA += o.a;
     } else inner += '<div class="drest">—</div>';
     row.push('<td class="' + cls + '" data-ds="' + ds + '" onclick="openCalDay(\'' + ds + '\')">' + inner + '</td>');
     cellIdx++;
