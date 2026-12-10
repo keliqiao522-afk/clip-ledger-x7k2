@@ -271,6 +271,40 @@ table.caldet td{padding:6px 4px;border-bottom:1px solid #f1f5f9}
 table.caldet td.c{text-align:center}
 table.caldet td.b{font-weight:700}
 table.caldet tr.sum td{background:#f8fafc;font-weight:700}
+
+<style id="ledCss">
+#ledCal table.lcal{width:100%;border-collapse:separate;border-spacing:6px;table-layout:fixed;min-width:860px}
+#ledCal table.lcal th{font-size:12px;color:#6b7280;font-weight:600;padding:2px 0}
+#ledCal table.lcal td{vertical-align:top;border:1px solid #e6e9ee;border-radius:10px;padding:6px 7px;height:78px;background:#fff;cursor:pointer;transition:.12s;position:relative}
+#ledCal table.lcal td:hover{border-color:#2563eb;box-shadow:0 0 0 2px #dbeafe inset}
+#ledCal table.lcal td.empty{border:none;background:transparent;cursor:default;box-shadow:none}
+#ledCal table.lcal td.rest{background:#f8fafc;border-style:dashed;cursor:default}
+#ledCal table.lcal td.today{box-shadow:0 0 0 2px #2563eb inset}
+#ledCal table.lcal td.future{background:#fcfcfd}
+#ledCal .lnum{font-size:12px;font-weight:700;color:#111827}
+#ledCal .lbar{height:6px;border-radius:99px;background:#eef2f7;margin:5px 0 4px;overflow:hidden}
+#ledCal .lbar i{display:block;height:100%;border-radius:99px;background:#16a34a}
+#ledCal .lbar i.mid{background:#f59e0b}
+#ledCal .lbar i.low{background:#dc2626}
+#ledCal .ltxt{font-size:11px;color:#475569}
+#ledCal .lgap{font-size:11px;margin-top:2px}
+#ledCal td.done .lgap{color:#16a34a}
+#ledCal td.miss .lgap{color:#dc2626}
+#ledCal td.rest .lnum{color:#94a3b8}
+#ledCal .lrest{font-size:11px;color:#94a3b8;margin-top:6px}
+#ledCal td.lwk{background:#f8fafc;cursor:default;border:none;text-align:center;font-size:12px;color:#334155;line-height:1.6;box-shadow:none}
+#ledCal td.lwk:hover{box-shadow:none;border:none}
+#ledOv{display:none;position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:99998;overflow:auto;padding:40px 16px}
+#ledOv .lcard{max-width:700px;margin:0 auto;background:#fff;border-radius:14px;padding:16px 18px;box-shadow:0 20px 50px rgba(15,23,42,.25)}
+#ledOv .lhd{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+table.ledet{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+table.ledet th{background:#f8fafc;color:#475569;font-size:12px;font-weight:600;padding:6px 4px;border-bottom:1px solid #e6e9ee}
+table.ledet td{padding:6px 4px;border-bottom:1px solid #f1f5f9}
+table.ledet td.c{text-align:center}
+table.ledet tr.sum td{background:#f8fafc;font-weight:700}
+.lkpi{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 4px}
+.lkpi span{background:#f8fafc;border:1px solid #e6e9ee;border-radius:8px;padding:4px 8px;font-size:12px}
+</style>
 </style>
 <style>
 #cloudChip{position:fixed;left:14px;bottom:14px;z-index:99999;background:#374151;color:#fff;
@@ -1835,6 +1869,22 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
     </div>
 </details>
 
+
+  <div class="box" id="ledProgBox">
+    <div class="listhead">
+      <h2>每日进度（月历）</h2>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+        <button class="mini" onclick="ledShift(-1)">‹ 上个月</button>
+        <b id="ledMonthTxt" style="font-size:13px;min-width:76px;text-align:center">—</b>
+        <button class="mini" onclick="ledShift(1)">下个月 ›</button>
+        <button class="mini blue" onclick="ledThisMonth()">本月</button>
+      </div>
+    </div>
+    <p class="legend" style="margin:0 0 8px">每天一条进度条：<b>已完成 ÷ 当天目标</b>（当天目标＝那一周「周计划表」摊到这天，休息日不算）。灰条下面是「还差 N 条」；<b>鼠标移到某天</b>就能看到差在哪类、差几条，点一下看完整明细。</p>
+    <div id="ledProgSum" style="font-size:13px;margin:2px 0 8px;display:flex;gap:10px;flex-wrap:wrap"></div>
+    <div class="calwrap"><div id="ledCal"></div></div>
+  </div>
+
   <div class="box">
     <div class="listhead"><h2>已登记记录（一天一笔 · 自动进周/月统计）</h2><input id="kw" placeholder="搜日期 / 备注 / 素材" oninput="recKw()"></div>
     <div class="nav" style="gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 8px;font-size:12px">
@@ -2396,6 +2446,7 @@ function switchTab(name) {
   if (name === "plan") { renderPlans(); }
   if (name === "result") { renderResults(); }
   if (name === "sheet") { renderSheetList(); try { renderCalBoard(); } catch (e) { } }
+  if (name === "ledger") { try { renderRecords(); } catch (e) { } try { renderLedProg(); } catch (e) { } }
   if (name === "shoot") { renderShootPlan(); }
 }
 
@@ -11455,6 +11506,195 @@ function openCalDay(ds) {
 }
 setTimeout(function () { try { renderCalBoard(); } catch (e) { } }, 900);
 </script>
+
+<script>
+/* ===== 剪辑登记 · 每日进度（月历） ===== */
+var LED_M = null;
+function ledYm() { if (!LED_M) { var n = new Date(); LED_M = n.getFullYear() + "-" + pad(n.getMonth() + 1); } return LED_M; }
+function ledThisMonth() { var n = new Date(); LED_M = n.getFullYear() + "-" + pad(n.getMonth() + 1); renderLedProg(); }
+function ledShift(d) {
+  var y = num(ledYm().slice(0, 4)), m = num(ledYm().slice(5, 7)) + d;
+  while (m < 1) { m += 12; y--; } while (m > 12) { m -= 12; y++; }
+  LED_M = y + "-" + pad(m); renderLedProg();
+}
+/* 某天目标：该周「周计划表」目标 ÷ 该周可用天数（休息日跳过），与「目标计划 → 每日看板」同一套口径 */
+function ledPlan(ym) {
+  var y = num(ym.slice(0, 4)), m = num(ym.slice(5, 7)), dim = daysInMonthOf(y, m), rs = restSet();
+  var days = [], i;
+  for (i = 1; i <= dim; i++) days.push(ym + "-" + pad(i));
+  var byWeek = {}, order = [];
+  for (i = 0; i < days.length; i++) { var ws = mondayOf(days[i]); if (!byWeek[ws]) { byWeek[ws] = []; order.push(ws); } byWeek[ws].push(days[i]); }
+  var map = {};
+  for (var w = 0; w < order.length; w++) {
+    var ws2 = order[w], list = byWeek[ws2], work = [];
+    for (var q = 0; q < list.length; q++) if (!rs[list[q]]) work.push(list[q]);
+    var n = work.length, wk = weekTargetTotals(ws2), per = {};
+    for (var j = 0; j < TYPES.length; j++) {
+      var t = TYPES[j], row = wk.byType[t] || {};
+      var l = num(row.link), nl = num(row.nolink), sb = num(row.sub);
+      var sMe = (row.sum === undefined || row.sum === null) ? Math.max(0, (l + nl) - sb) : num(row.sum);
+      per[t] = { link: spread(l, n), nolink: spread(nl, n), me: spread(sMe, n), sub: spread(sb, n) };
+    }
+    for (var x = 0; x < n; x++) {
+      var ds = work[x], o = { ds: ds, t: {}, me: 0, sub: 0, link: 0, nolink: 0 };
+      for (var m2 = 0; m2 < TYPES.length; m2++) {
+        var ty = TYPES[m2], pr = per[ty];
+        var rr = { link: pr.link[x] || 0, nolink: pr.nolink[x] || 0, me: pr.me[x] || 0, sub: pr.sub[x] || 0 };
+        o.t[ty] = rr; o.me += rr.me; o.sub += rr.sub; o.link += rr.link; o.nolink += rr.nolink;
+      }
+      o.tot = o.me + o.sub;
+      map[ds] = o;
+    }
+  }
+  return { ym: ym, days: days, map: map };
+}
+/* 当天已剪：台账 records 按 我 / 下属 分开算 */
+function ledActual(ds) {
+  var o = { t: {}, me: 0, sub: 0, link: 0, nolink: 0, tot: 0, whys: [] };
+  for (var i = 0; i < TYPES.length; i++) o.t[TYPES[i]] = { link: 0, nolink: 0, me: 0, sub: 0 };
+  for (var k = 0; k < data.length; k++) {
+    var r = data[k]; if (!r || r.date !== ds) continue;
+    var isSub = (r.owner === "sub");
+    for (var t2 in (r.items || {})) {
+      if (!o.t[t2]) continue;
+      var it = r.items[t2] || {}, l = num(it.link), nl = num(it.nolink);
+      o.t[t2].link += l; o.t[t2].nolink += nl;
+      if (isSub) { o.t[t2].sub += l + nl; o.sub += l + nl; }
+      else { o.t[t2].me += l + nl; o.me += l + nl; }
+      o.link += l; o.nolink += nl; o.tot += l + nl;
+    }
+    if (r.aWhy) o.whys.push(r.aWhy);
+  }
+  return o;
+}
+function renderLedProg() {
+  if (!$("ledCal")) return;
+  var D = ledPlan(ledYm()), rs = restSet(), tk = today();
+  if ($("ledMonthTxt")) $("ledMonthTxt").textContent = num(D.ym.slice(0, 4)) + "年" + num(D.ym.slice(5, 7)) + "月";
+  var days = D.days, tgtAll = 0, actAll = 0, i;
+  for (i = 0; i < days.length; i++) { var oo = D.map[days[i]]; if (oo) { tgtAll += oo.tot; } }
+  var acts = {}, lateDays = 0;
+  for (i = 0; i < days.length; i++) { var ds0 = days[i]; acts[ds0] = ledActual(ds0); actAll += acts[ds0].tot; }
+  /* 到今天为止的应完成量 / 实完成 */
+  var tgtToDate = 0, actToDate = 0, behind = 0;
+  for (i = 0; i < days.length; i++) {
+    var ds1 = days[i]; if (ds1 > tk) continue;
+    var o1 = D.map[ds1]; if (!o1) continue;
+    tgtToDate += o1.tot; actToDate += acts[ds1].tot;
+    if (acts[ds1].tot < o1.tot) { behind += (o1.tot - acts[ds1].tot); lateDays++; }
+  }
+  if ($("ledProgSum")) {
+    $("ledProgSum").innerHTML = '<span>本月目标 <b>' + tgtAll + '</b> 条</span>'
+      + '<span>已剪 <b style="color:#0f766e">' + actAll + '</b> 条</span>'
+      + '<span>到今天应完成 <b>' + tgtToDate + '</b> 条 · 实完成 <b>' + actToDate + '</b> 条</span>'
+      + '<span>累计欠 <b style="color:' + (behind ? '#dc2626' : '#16a34a') + '">' + behind + '</b> 条（' + lateDays + ' 天没够量）</span>';
+  }
+  var wd = ["一", "二", "三", "四", "五", "六", "日"];
+  var html = '<table class="lcal"><thead><tr>';
+  for (var w = 0; w < 7; w++) html += '<th>' + wd[w] + '</th>';
+  html += '<th>本周</th></tr></thead><tbody>';
+  var first = new Date(days[0] + "T00:00:00"), lead = (first.getDay() || 7) - 1;
+  var cellIdx = 0, row = [], wTgt = 0, wAct = 0, hasWeek = false, wStarted = false;
+  function closeRow() {
+    while (row.length < 7) row.push('<td class="empty"></td>');
+    var txt = "—";
+    if (hasWeek) {
+      var pct = wTgt ? Math.round(wAct / wTgt * 100) : 0;
+      txt = wStarted
+        ? '本周<br><b>' + wAct + ' / ' + wTgt + '</b><br><span style="font-size:11px;color:' + (wAct >= wTgt ? '#16a34a' : '#dc2626') + '">' + pct + '%</span>'
+        : '本周<br><span style="color:#94a3b8">计划 ' + wTgt + ' 条</span>';
+    }
+    html += '<tr>' + row.join("") + '<td class="lwk">' + txt + '</td></tr>';
+    row = []; wTgt = 0; wAct = 0; hasWeek = false; wStarted = false;
+  }
+  for (var p = 0; p < lead; p++) { row.push('<td class="empty"></td>'); cellIdx++; }
+  for (var q2 = 0; q2 < days.length; q2++) {
+    var ds = days[q2], o = D.map[ds], a = acts[ds];
+    var day = num(ds.slice(8, 10)), isRest = !!rs[ds], isFut = ds > tk;
+    var cls = [];
+    if (isRest) cls.push("rest"); else {
+      cls.push(a.tot && o && a.tot >= o.tot ? "done" : "miss");
+      if (o && a.tot < o.tot) cls.push("miss"); else cls.push("done");
+    }
+    if (isFut) cls.push("future");
+    if (ds === tk) cls.push("today");
+    var inner = '<div class="lnum">' + day + '</div>';
+    if (isRest) {
+      inner += '<div class="lrest">休息</div>';
+    } else if (!o || !o.tot) {
+      inner += '<div class="ltxt" style="margin-top:6px">无目标</div>';
+      if (a.tot) inner += '<div class="ltxt">已剪 ' + a.tot + ' 条</div>';
+    } else {
+      var pct2 = Math.min(100, Math.round(a.tot / o.tot * 100));
+      var c = pct2 >= 100 ? "" : (pct2 >= 60 ? "mid" : "low");
+      if (isFut) {
+        inner += '<div class="lbar"><i style="width:0"></i></div>'
+          + '<div class="ltxt" style="color:#94a3b8">计划 ' + o.tot + ' 条</div>'
+          + '<div class="lgap" style="color:#94a3b8">还没到</div>';
+      } else {
+        inner += '<div class="lbar"><i class="' + c + '" style="width:' + pct2 + '%"></i></div>'
+          + '<div class="ltxt">' + a.tot + ' / ' + o.tot + ' 条</div>'
+          + '<div class="lgap">' + (a.tot >= o.tot ? '已够量' : '还差 ' + (o.tot - a.tot) + ' 条') + '</div>';
+      }
+      wTgt += o.tot; wAct += a.tot; hasWeek = true;
+      if (!isFut) wStarted = true;
+    }
+    var tip = ledTip(ds, o, a);
+    row.push('<td class="' + cls.join(" ") + '" data-ds="' + ds + '" title="' + tip + '" onclick="ledDayPop(\'' + ds + '\')">' + inner + '</td>');
+    cellIdx++;
+    if (cellIdx % 7 === 0) closeRow();
+  }
+  if (row.length) closeRow();
+  html += '</tbody></table>';
+  $("ledCal").innerHTML = html;
+}
+/* 鼠标悬停的简版提示：还差什么、差几条 */
+function ledTip(ds, o, a) {
+  if (!o) return ds + "：这天不排剪辑";
+  var parts = [];
+  for (var i = 0; i < TYPES.length; i++) {
+    var t = TYPES[i], g = o.t[t] || {}, r = a.t[t] || {};
+    var gt = (g.me || 0) + (g.sub || 0), at = (r.me || 0) + (r.sub || 0);
+    if (!gt) continue;
+    if (at < gt) parts.push(t + " 差 " + (gt - at) + " 条（挂" + (g.link || 0) + "/不" + (g.nolink || 0) + "）");
+  }
+  var left = o.tot - a.tot;
+  return ds + "｜目标 " + o.tot + " 已剪 " + a.tot + (left > 0 ? "｜还差 " + left + " 条\n" + parts.join("\n") : "｜已够量");
+}
+function ledDayPop(ds) {
+  var D = ledPlan(ledYm()), o = D.map[ds], a = ledActual(ds), rs = restSet();
+  var ov = $("ledOv");
+  if (!ov) { ov = document.createElement("div"); ov.id = "ledOv"; ov.onclick = function (e) { if (e.target === ov) ledClosePop(); }; document.body.appendChild(ov); }
+  var wds = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"], d = new Date(ds + "T00:00:00");
+  var body = "";
+  if (rs[ds]) body = '<p class="legend" style="margin:8px 0 0">这天是休息日（在「目标计划 → 每日看板」里设的），不排剪辑' + (a.tot ? '；台账里还记了 ' + a.tot + ' 条。' : '。') + '</p>';
+  else if (!o || !o.tot) body = '<p class="legend" style="margin:8px 0 0">这天不排剪辑' + (a.tot ? '，但台账记了 ' + a.tot + ' 条。' : '。') + '</p>';
+  else {
+    var rows = "";
+    for (var i = 0; i < TYPES.length; i++) {
+      var t = TYPES[i], g = o.t[t] || {}, r = a.t[t] || {};
+      var gt = (g.me || 0) + (g.sub || 0);
+      if (!gt && !(r.me || r.sub)) continue;
+      var at = (r.me || 0) + (r.sub || 0), gap = gt - at;
+      rows += "<tr><td>" + t + "</td><td class='c'>" + (g.me || 0) + "</td><td class='c'>" + (g.sub || 0) + "</td><td class='c b'>" + gt + "</td><td class='c'>" + at + "</td><td class='c' style='color:" + (gap > 0 ? '#dc2626' : '#16a34a') + ";font-weight:700'>" + (gap > 0 ? '-' + gap : '够') + "</td></tr>";
+    }
+    body = '<div class="lkpi">'
+      + '<span>目标 <b>' + o.tot + '</b></span><span>已剪 <b>' + a.tot + '</b></span>'
+      + '<span style="border-color:' + (o.tot - a.tot > 0 ? '#fecaca' : '#bbf7d0') + '">还差 <b style="color:' + (o.tot - a.tot > 0 ? '#dc2626' : '#16a34a') + '">' + Math.max(0, o.tot - a.tot) + '</b> 条</span>'
+      + '<span>我 已剪 <b>' + a.me + '</b> / 目标 ' + o.me + '</span><span>A 已剪 <b>' + a.sub + '</b> / 目标 ' + o.sub + '</span>'
+      + '<span>挂链 <b>' + a.link + '</b> / ' + o.link + '</span><span>不挂链 <b>' + a.nolink + '</b> / ' + o.nolink + '</span>'
+      + '</div>'
+      + '<table class="ledet"><thead><tr><th>内容形式</th><th>我·目标</th><th>A·目标</th><th>合计目标</th><th>已剪</th><th>差</th></tr></thead><tbody>' + rows + '</tbody></table>'
+      + (a.whys.length ? '<p class="legend" style="margin:8px 0 0;color:#b45309">台账里填的未完成原因：' + esc(uniqWhy(a.whys.join("；"))) + '</p>' : '');
+  }
+  ov.innerHTML = '<div class="lcard"><div class="lhd"><b>' + ds + '（' + wds[d.getDay()] + '）</b><span class="legend" style="margin:0">' + (rs[ds] ? '休息日' : (o ? '目标 ' + o.tot + ' 条' : '')) + '</span>'
+    + '<button class="mini" onclick="ledClosePop()" style="margin-left:auto">关闭 ✕</button></div>' + body + '</div>';
+  ov.style.display = "block"; document.body.style.overflow = "hidden";
+}
+function ledClosePop() { var ov = $("ledOv"); if (ov) ov.style.display = "none"; document.body.style.overflow = ""; }
+setTimeout(function () { try { renderLedProg(); } catch (e) { } }, 1100);
+</script>
+
 </body>
 </html>
 
