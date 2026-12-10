@@ -9741,7 +9741,23 @@ function renderOnlyWeekPicker() {
   if (onlyWeekKey && onlyWeekKey !== "all" && !weekTables.some(function (r) { return String(r.id) === onlyWeekKey; })) onlyWeekKey = "";
   sel.innerHTML = opts.join("");
 }
+function dedupeWeeks() {
+  if (!weekTables || !weekTables.length) return false;
+  var byWs = {}, out = [], ch = false;
+  for (var i = 0; i < weekTables.length; i++) {
+    var r = weekTables[i], w = r.ws;
+    if (byWs[w] === undefined) { byWs[w] = out.length; out.push(r); }
+    else {
+      ch = true;
+      var old = out[byWs[w]];
+      if ((r.upd || 0) > (old.upd || 0)) out[byWs[w]] = r;
+    }
+  }
+  if (ch) { weekTables = out; try { localStorage.setItem(KEY_WK, JSON.stringify(weekTables)); } catch (e) { } }
+  return ch;
+}
 function renderSheetList() {
+  try { dedupeWeeks(); } catch (e) { }
   var wrap = $("sheetList");
   if (!weekTables.length) { wrap.innerHTML = '<div class="empty">还没有周计划表，点右上角「+ 新增一周」</div>'; renderOnlyWeekPicker(); return; }
   renderOnlyWeekPicker();
