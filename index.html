@@ -11747,6 +11747,16 @@ setTimeout(function () { try { renderLedProg(); } catch (e) { } }, 1100);
 </script>
 <script>
 
+/* 页面打开后自动补一次（每天一次，且只在已登录、非 A 工作台时），避免云端被别人用旧数据覆盖后补齐丢失 */
+function aAutoBackfill() {
+  var k = "clipAutoBakV1", d = today();
+  try { if (localStorage.getItem(k) === d) return; } catch (e) { return; }
+  try { localStorage.setItem(k, d); } catch (e) { }
+  try { aBackfillSlice(true); } catch (e) { }
+}
+setTimeout(function () {
+  try { if (typeof aLoggedIn === "function" && aLoggedIn() && !aMode()) aAutoBackfill(); } catch (e) { }
+}, 6500);
 /* ===== 补录：本月今天以前的「切片」未完成（YH 2 + XC 2，原因：没有素材） ===== */
 function aCutSlicesOf(ds) {
   var o = aStore(), r = { YH: 0, XC: 0 };
