@@ -1461,10 +1461,10 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 
 <div class="tabs">
   <button class="tab on" data-pane="prog" onclick="switchTab('prog')">进度总览</button>
+  <button class="tab" data-pane="sheet" onclick="switchTab('sheet')">目标计划</button>
   <button class="tab" data-pane="ledger" onclick="switchTab('ledger')">剪辑登记</button>
   <button class="tab" data-pane="shoot" onclick="switchTab('shoot')">拍摄每日计划</button>
   <button class="tab" data-pane="plan" onclick="switchTab('plan')">拍摄周计划</button>
-  <button class="tab" data-pane="sheet" onclick="switchTab('sheet')">周计划表</button>
   <button class="tab" data-pane="result" onclick="switchTab('result')">执行结果</button>
 </div>
 
@@ -1686,7 +1686,65 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 </div>
 
 <!-- ================= 剪辑登记 ================= -->
+
+<div id="pane-sheet" class="pane" style="display:none">
+  <div class="box">
+    <div class="listhead">
+      <h2>周计划表（图二格式：含资金 / 模特 / 协助）</h2>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <button class="mini" onclick="stepWeek(1)">‹ 上一周</button>
+        <select id="onlyWeek" onchange="setOnlyWeek(this.value)" style="font-size:13px;padding:6px 10px;border:1px solid #d1d5db;border-radius:6px;background:#fff;font-weight:600"></select>
+        <button class="mini" onclick="stepWeek(-1)">下一周 ›</button>
+        <button class="mini blue" onclick="addWeekTable()">+ 新增一周</button>
+        <button class="mini" onclick="exportWeekCsv('plan')">导出全部CSV</button>
+        <button class="mini green" onclick="shareALink()" title="复制的链接发给剪辑，他点开就是自己的登记页">📤 发给剪辑</button>
+        <button class="mini" onclick="wkHistory()" title="查看/恢复之前被覆盖过的版本">🕘 历史版本</button>
+      </div>
+    </div>
+    <p class="legend" style="margin:0 0 12px">每周一张表：周次、发布账号、周度目标、各类产出形式（挂链 / 不挂链）+ 资金申请 / 模特 / 协助。款号在「每日计划」里按天填，这里自动汇总。</p>
+    <div id="sheetList"></div>
+  </div>
+
+<details class="minor" id="mtBox">
+    <summary>月度目标设定（兜底用，<span id="mtRangeLabel">自然月 1 日～月底</span>）<span class="tag">单独一套，只有当某一周没建周计划表时才用它兜底；日常请直接改「周计划表」</span></summary>
+    <div class="inner">
+    <div class="listhead">
+      <h2 style="display:none">目标设定（<span id="mtRangeLabel2">自然月 1 日～月底</span> · 单独一套 · 可导出）</h2>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <input type="month" id="mtMonth" onchange="renderMonthTgt()" style="padding:6px 8px;font-size:13px;border:1px solid #dfe3e8;border-radius:8px">
+        <select id="mtMode" onchange="mtSetMode(this.value)" style="padding:6px 8px;font-size:13px;border:1px solid #dfe3e8;border-radius:8px;background:#fff">
+          <option value="cal">口径：自然月（1日～月底）</option>
+          <option value="half">口径：半月期（15日～次月14日）</option>
+        </select>
+        <button class="mini blue" onclick="exportMonthTgtImage()">导出月目标图片</button>
+        <button class="mini" onclick="exportMonthTgtCsv()">导出CSV</button>
+      </div>
+    </div>
+    <div class="stats" style="margin-bottom:10px">
+      <div class="card"><div class="k">拍摄目标（我拍）</div><div class="v" id="mtShootVal">0<small>条</small></div></div>
+      <div class="card"><div class="k">我剪目标</div><div class="v" id="mtEditMeVal">0<small>条</small></div></div>
+      <div class="card"><div class="k">下属剪目标</div><div class="v" id="mtEditSubVal">0<small>条</small></div></div>
+      <div class="card"><div class="k">剪辑合计</div><div class="v" id="mtTotalVal">0<small>条</small></div><div class="wd" id="mtYHXCCard">—</div></div>
+    </div>
+    <div class="scroll">
+      <table class="sum">
+        <thead><tr><th>内容类型</th><th style="width:118px">拍摄目标<br><span class="tgt" style="font-weight:400">（我拍）</span></th><th style="width:112px">挂链<br><span class="tgt" style="font-weight:400">（我剪）</span></th><th style="width:112px">不挂链<br><span class="tgt" style="font-weight:400">（我剪）</span></th><th style="width:100px">我剪小计</th><th style="width:112px">挂链<br><span class="tgt" style="font-weight:400">（剪辑）</span></th><th style="width:118px">剪辑目标<br><span class="tgt" style="font-weight:400">（下属剪）</span></th><th style="width:104px">YH 目标<br><span class="tgt" style="font-weight:400">（我剪＋下属）</span></th><th style="width:104px">XC 目标<br><span class="tgt" style="font-weight:400">（我剪＋下属）</span></th></tr></thead>
+        <tbody id="mtBody"></tbody>
+        <tr class="tot"><td>合计</td><td id="mtShootT">0</td><td id="mtL">0</td><td id="mtN">0</td><td id="mtT">0</td><td id="mtLS">0</td><td id="mtSubT">0</td><td id="mtYHT">0</td><td id="mtXCT">0</td></tr>
+      </table>
+    </div>
+    <p class="legend" id="mtSplitHint" style="margin:8px 0 0">「挂链（剪辑）」填下属剪里挂链的条数；YH / XC 两列填两个项目分别要做多少条，两者加起来对得上「我剪小计＋下属剪」就行。表格里灰字「建议」是按规则算的参考值：YH＝XC＝（我剪小计＋下属剪）÷2；产品展示 / 随拍的拍摄目标＝我剪小计＋下属剪。格子照样能自己改，改完以你填的数为准。</p>
+    <div class="btns" style="margin-top:10px">
+      <button class="add" onclick="saveMonthTgt()">保存本月目标</button>
+
+      <button class="ghost" onclick="copyMonthTgtPrev()">复制上月目标</button>
+    </div>
+    <p class="legend">一个月一套目标：口径选「自然月」就按 1 日～月底算，选「半月期」就按 15 日～次月 14 日算，日期框选哪个月，就是该口径下的那一期。拍摄列只有真会拍的类型能填，切片 / 混剪属于剪辑形式，这里固定不参与拍摄。</p>
+    </div>
+  </details>
+</div>
 <div id="pane-ledger" class="pane" style="display:none">
+
   <div class="box" style="padding:10px 16px">
     <div class="legend" style="margin:0">这里只做<b>按天登记</b>：<b>一天一笔</b>（同一天换账号可再记一笔）。你填的是<b>那一天</b>剪了多少条，保存后自动加进<b>本周（周一~周日）</b>、<b>本期（15日~次月14日）</b>、<b>自然月</b>三处统计，不用你算周/月。进度和目标对比只看第一页「进度总览」。</div>
   </div>
@@ -1795,43 +1853,6 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 
 
 
-<details class="minor" id="mtBox">
-    <summary>④ 月度目标设定（<span id="mtRangeLabel">自然月 1 日～月底</span>）<span class="tag">单独一套，只有当某一周没建周计划表时才用它兜底；日常请直接改「周计划表」</span></summary>
-    <div class="inner">
-    <div class="listhead">
-      <h2 style="display:none">目标设定（<span id="mtRangeLabel2">自然月 1 日～月底</span> · 单独一套 · 可导出）</h2>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <input type="month" id="mtMonth" onchange="renderMonthTgt()" style="padding:6px 8px;font-size:13px;border:1px solid #dfe3e8;border-radius:8px">
-        <select id="mtMode" onchange="mtSetMode(this.value)" style="padding:6px 8px;font-size:13px;border:1px solid #dfe3e8;border-radius:8px;background:#fff">
-          <option value="cal">口径：自然月（1日～月底）</option>
-          <option value="half">口径：半月期（15日～次月14日）</option>
-        </select>
-        <button class="mini blue" onclick="exportMonthTgtImage()">导出月目标图片</button>
-        <button class="mini" onclick="exportMonthTgtCsv()">导出CSV</button>
-      </div>
-    </div>
-    <div class="stats" style="margin-bottom:10px">
-      <div class="card"><div class="k">拍摄目标（我拍）</div><div class="v" id="mtShootVal">0<small>条</small></div></div>
-      <div class="card"><div class="k">我剪目标</div><div class="v" id="mtEditMeVal">0<small>条</small></div></div>
-      <div class="card"><div class="k">下属剪目标</div><div class="v" id="mtEditSubVal">0<small>条</small></div></div>
-      <div class="card"><div class="k">剪辑合计</div><div class="v" id="mtTotalVal">0<small>条</small></div><div class="wd" id="mtYHXCCard">—</div></div>
-    </div>
-    <div class="scroll">
-      <table class="sum">
-        <thead><tr><th>内容类型</th><th style="width:118px">拍摄目标<br><span class="tgt" style="font-weight:400">（我拍）</span></th><th style="width:112px">挂链<br><span class="tgt" style="font-weight:400">（我剪）</span></th><th style="width:112px">不挂链<br><span class="tgt" style="font-weight:400">（我剪）</span></th><th style="width:100px">我剪小计</th><th style="width:112px">挂链<br><span class="tgt" style="font-weight:400">（剪辑）</span></th><th style="width:118px">剪辑目标<br><span class="tgt" style="font-weight:400">（下属剪）</span></th><th style="width:104px">YH 目标<br><span class="tgt" style="font-weight:400">（我剪＋下属）</span></th><th style="width:104px">XC 目标<br><span class="tgt" style="font-weight:400">（我剪＋下属）</span></th></tr></thead>
-        <tbody id="mtBody"></tbody>
-        <tr class="tot"><td>合计</td><td id="mtShootT">0</td><td id="mtL">0</td><td id="mtN">0</td><td id="mtT">0</td><td id="mtLS">0</td><td id="mtSubT">0</td><td id="mtYHT">0</td><td id="mtXCT">0</td></tr>
-      </table>
-    </div>
-    <p class="legend" id="mtSplitHint" style="margin:8px 0 0">「挂链（剪辑）」填下属剪里挂链的条数；YH / XC 两列填两个项目分别要做多少条，两者加起来对得上「我剪小计＋下属剪」就行。表格里灰字「建议」是按规则算的参考值：YH＝XC＝（我剪小计＋下属剪）÷2；产品展示 / 随拍的拍摄目标＝我剪小计＋下属剪。格子照样能自己改，改完以你填的数为准。</p>
-    <div class="btns" style="margin-top:10px">
-      <button class="add" onclick="saveMonthTgt()">保存本月目标</button>
-
-      <button class="ghost" onclick="copyMonthTgtPrev()">复制上月目标</button>
-    </div>
-    <p class="legend">一个月一套目标：口径选「自然月」就按 1 日～月底算，选「半月期」就按 15 日～次月 14 日算，日期框选哪个月，就是该口径下的那一期。拍摄列只有真会拍的类型能填，切片 / 混剪属于剪辑形式，这里固定不参与拍摄。</p>
-    </div>
-  </details>
 </div>
 
 <!-- ================= 周计划 ================= -->
@@ -2081,24 +2102,6 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 </div>
 
 <!-- ================= 周计划表 ================= -->
-<div id="pane-sheet" class="pane" style="display:none">
-  <div class="box">
-    <div class="listhead">
-      <h2>周计划表（图二格式：含资金 / 模特 / 协助）</h2>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <button class="mini" onclick="stepWeek(1)">‹ 上一周</button>
-        <select id="onlyWeek" onchange="setOnlyWeek(this.value)" style="font-size:13px;padding:6px 10px;border:1px solid #d1d5db;border-radius:6px;background:#fff;font-weight:600"></select>
-        <button class="mini" onclick="stepWeek(-1)">下一周 ›</button>
-        <button class="mini blue" onclick="addWeekTable()">+ 新增一周</button>
-        <button class="mini" onclick="exportWeekCsv('plan')">导出全部CSV</button>
-        <button class="mini green" onclick="shareALink()" title="复制的链接发给剪辑，他点开就是自己的登记页">📤 发给剪辑</button>
-        <button class="mini" onclick="wkHistory()" title="查看/恢复之前被覆盖过的版本">🕘 历史版本</button>
-      </div>
-    </div>
-    <p class="legend" style="margin:0 0 12px">每周一张表：周次、发布账号、周度目标、各类产出形式（挂链 / 不挂链）+ 资金申请 / 模特 / 协助。款号在「每日计划」里按天填，这里自动汇总。</p>
-    <div id="sheetList"></div>
-  </div>
-</div>
 
 <!-- ================= A 剪辑工作台（?a=1 时唯一可见） ================= -->
 <div id="pane-a" class="pane" style="display:none">
