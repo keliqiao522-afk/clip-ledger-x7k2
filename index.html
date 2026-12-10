@@ -1585,6 +1585,14 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
       <span class="legend" style="margin:0">选任意一天，就显示那一天所在的那一周</span>
     </div>
     <div id="weekDoneHead" class="legend" style="margin:0 0 10px"></div>
+    <div class="nav" style="gap:10px;display:flex;align-items:center;flex-wrap:wrap;font-size:13px;margin:0 0 10px">
+      <span style="color:#6b7280">主推品</span>
+      <span style="display:inline-flex;align-items:center;gap:6px"><b style="color:#2563eb">YH</b>
+        <input id="prodYH" type="text" placeholder="例：杉杉 7988 半拉链" style="width:200px;padding:5px 8px;border:1px solid #dfe3e8;border-radius:8px;font-size:13px" oninput="setWeekProd('YH',this.value)"></span>
+      <span style="display:inline-flex;align-items:center;gap:6px"><b style="color:#7c3aed">XC</b>
+        <input id="prodXC" type="text" placeholder="例：皮尔卡丹 6549" style="width:200px;padding:5px 8px;border:1px solid #dfe3e8;border-radius:8px;font-size:13px" oninput="setWeekProd('XC',this.value)"></span>
+      <span class="legend" style="margin:0">填了会直接出现在导出的图片里</span>
+    </div>
     <div class="glance" id="weekGlance"></div>
     <div class="stats k3" style="display:none">
       <div class="card"><div class="k">本周我剪目标</div><div class="v" id="wkTgt">0<small>条</small></div></div>
@@ -6056,6 +6064,11 @@ function renderWeekDone() {
     + "<td>" + dl + "</td><td>" + dn + '</td><td class="subcell">' + ds + '</td><td class="sumcell">' + dtSum + "</td>"
     + "<td>" + Math.max(0, gtSum - dtSum) + "</td></tr>";
   $("weekDoneBody").innerHTML = html;
+  try {
+    var r0 = findWeekTable(mondayOf(weekDoneDay || today())) || {};
+    if ($("prodYH") && document.activeElement !== $("prodYH")) $("prodYH").value = r0.productYH || "";
+    if ($("prodXC") && document.activeElement !== $("prodXC")) $("prodXC").value = r0.productXC || "";
+  } catch (eP0) { }
   var doneSum = dl + dn;
   if ($("wkTgt")) $("wkTgt").innerHTML = wt.sum + "<small>条</small>";
   if ($("wkDone")) $("wkDone").innerHTML = doneSum + "<small>条</small>";
@@ -6168,6 +6181,21 @@ function delWeekTable(i) {
   weekTables.splice(i, 1);
   saveWeekTables(true);
   renderSheetList(); renderWeekDone();
+}
+/* 主推品：YH / XC 分开填，导出图片里显示成「YH：xxx ／ XC：yyy」，没填就退回旧的主推品 */
+function prodOf(rec) {
+  if (!rec) return "";
+  var yh = (rec.productYH || "").trim(), xc = (rec.productXC || "").trim();
+  if (yh || xc) return (yh ? "YH：" + yh : "") + (yh && xc ? " ／ " : "") + (xc ? "XC：" + xc : "");
+  return rec.product || "";
+}
+function setWeekProd(which, v) {
+  var ws = mondayOf(weekDoneDay || today());
+  var rec = findWeekTable(ws);
+  if (!rec) { alert("这一周还没建周计划表，先去「周计划表」建一张，再回来填主推品"); return; }
+  rec[which === "YH" ? "productYH" : "productXC"] = v;
+  try { saveWeekTables(true); } catch (e) { }
+  try { renderWeekDone(); } catch (e2) { }
 }
 function setWeekField(i, k, v) {
   if (!weekTables[i]) return;
@@ -7185,7 +7213,7 @@ function weekSheetPayload(mode, wsOpt) {
   });
   var cap = {
     period: mds(ws) + " ~ " + mds(we) + " · " + weekLabel(ws),
-    product: rec.product || "—",
+    product: prodOf(rec) || "—",
     goal: rec.goal || ("拍摄 " + wg.tot.shoot + " 条 ｜ 剪辑 " + wg.tot.edit + " 条"),
     shoot: wg.tot.shoot, edit: wg.tot.edit,
     account: rec.account || ""
@@ -10424,7 +10452,7 @@ function renderA() {
   var lkTxt = rows.filter(function (x) { return x.sL > 0; }).map(function (x) { return x.r.t + " " + x.sL; }).join("、");
   var nlTxt = rows.filter(function (x) { return x.sN > 0; }).map(function (x) { return x.r.t + " " + x.sN; }).join("、");
   var tip = "不用登录：每登记一笔就立刻发出，号主页面开着的话 12 秒内自动并进来（页面关着也没事，最多存 12 小时）";
-  var nm = (p.rec && p.rec.product) ? ("｜" + p.rec.product) : "";
+  var nm = prodOf(p.rec) ? ("｜" + prodOf(p.rec)) : "";
 
   var html = "";
   html += '<h3 style="margin:0 0 4px;font-size:17px">' + mds(p.ws) + " ~ " + mds(p.we) + " · " + weekLabel(p.ws) + nm + "</h3>";
@@ -10683,9 +10711,9 @@ function exportRangeSum(fmt) {
     var out = [["周期 / 周次", "主推品 / 活动", "周主目标", "内容形式", "挂链（条）", "不挂链（条）", "合计（条）", "YH（条）", "XC（条）"]];
     TYPES.forEach(function (t) {
       var o = d.rows[t];
-      out.push([periodTxt, d.name || "—", d.goal || "—", t, o.l, o.n, o.all, o.yh, o.xc]);
+      out.push([periodTxt, prodOf(rec) || d.name || "—", d.goal || "—", t, o.l, o.n, o.all, o.yh, o.xc]);
     });
-    out.push([periodTxt, d.name || "—", d.goal || "—", "合计（这段）", d.tot.l, d.tot.n, d.tot.all, d.tot.yh, d.tot.xc]);
+    out.push([periodTxt, prodOf(rec) || d.name || "—", d.goal || "—", "合计（这段）", d.tot.l, d.tot.n, d.tot.all, d.tot.yh, d.tot.xc]);
     csvDownload(out, title + ".csv");
     return;
   }
@@ -10747,7 +10775,7 @@ function exportRangeSum(fmt) {
   });
   ctx.beginPath(); ctx.moveTo(tX, y); ctx.lineTo(W, y); ctx.stroke();
   cell(periodTxt, c0, 0, HDR, bodyH, 17, false, "#111827", 8);
-  cell(d.name || "—", c1, c0, HDR, bodyH, 20, false, "#111827", 8);
+  cell(prodOf(rec) || d.name || "—", c1, c0, HDR, bodyH, 20, false, "#111827", 8);
   cell(d.goal || "—", c2, c0 + c1, HDR, bodyH, 20, false, "#111827", 8);
   var bx = 0;
   cols.forEach(function (c) { ctx.beginPath(); ctx.moveTo(bx, 0); ctx.lineTo(bx, H); ctx.stroke(); bx += c.w; });
@@ -10839,7 +10867,7 @@ function exportWeekDone(fmt, wsOpt, withReasons) {
   if (ws > today() && d.tot.all === 0) {
     alert("当前选的是未来周（" + period + "），还没有登记记录，导出会是全 0。请先点「本周」再导出。");
   }
-  var nameTxt = (rec.product || d.name || "—");
+  var nameTxt = (prodOf(rec) || d.name || "—");
   var goalTxt = (rec.goal || d.goal || "—");
   var title = "周完成量_" + ws;
   var vals = [
@@ -11028,9 +11056,9 @@ function exportWeekSheet(mode, fmt, wsOpt, variant, idOpt) {
     var out = [head];
     var period = mds(p.ws) + " ~ " + mds(p.we) + " · " + weekLabel(p.ws);
     rows2.forEach(function (r) {
-      out.push((V === "B" ? [period, r.t] : [period, p.rec.product || "", p.rec.goal || "", r.t]).concat(vals.map(function (v) { return r[v.k]; })));
+      out.push((V === "B" ? [period, r.t] : [period, prodOf(p.rec), p.rec.goal || "", r.t]).concat(vals.map(function (v) { return r[v.k]; })));
     });
-    out.push((V === "B" ? [period, "合计（本周）"] : [period, p.rec.product || "", p.rec.goal || "", "合计（本周）"]).concat(vals.map(function (v) { return tot2[v.k]; })));
+    out.push((V === "B" ? [period, "合计（本周）"] : [period, prodOf(p.rec), p.rec.goal || "", "合计（本周）"]).concat(vals.map(function (v) { return tot2[v.k]; })));
     csvDownload(out, title + "_" + today() + ".csv");
     return;
   }
@@ -11129,7 +11157,7 @@ function exportWeekSheet(mode, fmt, wsOpt, variant, idOpt) {
   ctx.beginPath(); ctx.moveTo(tX, y); ctx.lineTo(W, y); ctx.stroke();
   cell(mds(p.ws) + " ~ " + mds(p.we) + " · " + weekLabel(p.ws) + ((p.wtot && V !== "B") ? " ｜ 一周总量 " + p.wtot : ""), c0, 0, HDR, bodyH, 17, false, "#111827", 8);
   if (lead > 3) {
-    cell(p.rec.product || "—", c1, c0, HDR, bodyH, 20, false, "#111827", 8);
+    cell(prodOf(p.rec) || "—", c1, c0, HDR, bodyH, 20, false, "#111827", 8);
     cell(p.rec.goal || "—", c2, c0 + c1, HDR, bodyH, 20, false, "#111827", 8);
   }
   var bx = 0;
