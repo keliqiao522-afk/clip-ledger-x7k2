@@ -2711,7 +2711,7 @@ function renderMtCmp(k) {
       + (diff === 0 ? "　<b style=\"color:#16a34a\">两边一致</b>"
         : "　<b style=\"color:#d97706\">差 " + (diff > 0 ? diff : -diff) + " 条</b>（周表" + (diff > 0 ? "少" : "多") + "）")
       + "　——实际按周表走；只有某一周没建周表，那一周才用这里的兜底值。"
-      + (diff === 0 ? "" : '　<button class="mini blue" onclick="mtAlignWeeks()" style="margin-left:6px">把差额补进周表</button>');
+      + '　<button class="mini blue" onclick="mtEvenWeeks(false)" style="margin-left:6px">按可用天数平均重排周表</button>';
   } catch (e) { el.textContent = ""; }
 }
 
@@ -2800,6 +2800,92 @@ function mtAlignWeeks() {
   try { renderLedProg(); } catch (e) { }
   try { renderMonthTgt(); } catch (e) { }
   alert("已补齐 " + changed + " 周，周表合计现在是 " + (me0 + dMe + sub0 + dSub) + " 条。");
+}
+
+
+/* 把月度目标（如 480）扣除休息日、按「可用天数」平均摊到每一天，并把周计划表重排成对应的数，
+   这样日历每天≈17.8 条、周表合计=月目标、三处完全一致 */
+function mtEvenWeeks(silent) {
+  var k = monthTgtCurKey(), rng = mtRangeOf(k), i, t;
+  if (k.charAt(0) === "H") { if (!silent && confirm("平均摊只对「自然月」口径生效，要先切成自然月吗？")) mtSetMode("cal"); return; }
+  var d = monthTgtData(k), meT = 0, subT = 0;
+  for (i = 0; i < TYPES.length; i++) {
+    t = TYPES[i]; var r = d[t] || {};
+    meT += num(r.link) + num(r.nolink); subT += num(r.sub);
+  }
+  if (!meT && !subT) { if (!silent) alert("月度目标还是空的，先在「月度目标设定」里填 480 再点。"); return; }
+  var tot = meT + subT, rs = restSet();
+  var days = [], wkdays = {}, wkOrder = [];
+  var day = new Date(rng[0] + "T00:00:00");
+  for (var n = 0; n < 400; n++) {
+    var ds = day.getFullYear() + "-" + pad2(day.getMonth() + 1) + "-" + pad2(day.getDate());
+    if (ds > rng[1]) break;
+    days.push(ds);
+    if (!rs[ds]) {
+      var ws = mondayOf(ds);
+      if (wkdays[ws] === undefined) { wkdays[ws] = 0; wkOrder.push(ws); }
+      wkdays[ws]++;
+    }
+    day.setDate(day.getDate() + 1);
+  }
+  var totDays = 0; wkOrder.forEach(function (w) { totDays += wkdays[w]; });
+  if (!totDays) { if (!silent) alert("这个月没有可用工作日。"); return; }
+  /* 每周总量：按可用天数比例分，最大余额法凑整 */
+  var raw = {}, fl = {}, sumF = 0;
+  wkOrder.forEach(function (w) { raw[w] = tot * wkdays[w] / totDays; fl[w] = Math.floor(raw[w]); sumF += fl[w]; });
+  var left = tot - sumF;
+  wkOrder.slice().sort(function (a, b) { return (raw[b] - fl[b]) - (raw[a] - fl[a]); }).forEach(function (w) {
+    if (left > 0) { fl[w]++; left--; }
+  });
+  var changed = 0;
+  wkOrder.forEach(function (ws) {
+    var rec = findWeekTable(ws);
+    if (!rec || !rec.rows) return;
+    var tgt = fl[ws], cur = {}, curAll = 0;
+    TYPES.forEach(function (t2) {
+      var r2 = rec.rows[t2] || {};
+      cur[t2] = num(r2.l) + num(r2.n);
+      curAll += cur[t2];
+    });
+    if (curAll <= 0) { TYPES.forEach(function (t2) { cur[t2] = 1; }); curAll = TYPES.length; }
+    var q = {}, sq = 0;
+    TYPES.forEach(function (t2) { q[t2] = tgt * cur[t2] / curAll; sq += Math.floor(q[t2]); });
+    TYPES.forEach(function (t2) { q[t2] = Math.floor(q[t2]); });
+    var l2 = tgt - sq;
+    TYPES.slice().sort(function (a, b) { return (q[b] - Math.floor(q[b])) - (q[a] - Math.floor(q[a])); });
+    /* 余数给原有占比最大的类型 */
+    TYPES.slice().sort(function (a, b) { return (cur[b] / curAll) - (cur[a] / curAll); }).forEach(function (t2) {
+      if (l2 > 0) { q[t2]++; l2--; }
+    });
+    /* 这一周「我」的目标，按全局比例取整后，误差补进最大的类型，保证我/A 总数不飘 */
+    var meW = Math.round(tgt * meT / tot), usedMe = 0, bigT = TYPES[0], bigQ = -1;
+    TYPES.forEach(function (t2) { if (q[t2] > bigQ) { bigQ = q[t2]; bigT = t2; } });
+    TYPES.forEach(function (t2) {
+      var qq = q[t2], rr = rec.rows[t2] || (rec.rows[t2] = {});
+      var l0 = num(rr.l), n0 = num(rr.n);
+      var sh = (l0 + n0) > 0 ? l0 / (l0 + n0) : 0;
+      var nl = Math.round(qq * sh), nn = qq - nl;
+      var met = Math.round(qq * meT / tot);
+      usedMe += met;
+      rr.l = nl; rr.n = nn; rr.me = met; rr.sub = qq - met;
+    });
+    var fix = meW - usedMe;
+    if (fix) {
+      var rb = rec.rows[bigT];
+      var nm = Math.max(0, Math.min(q[bigT], num(rb.me) + fix));
+      rb.sub = q[bigT] - nm; rb.me = nm;
+    }
+    rec.upd = Date.now();
+    changed++;
+  });
+  if (!changed) { if (!silent) alert("这个月还没有周计划表，先去建周表。"); return; }
+  try { localStorage.setItem("clipWeekTablesV1", JSON.stringify(weekTables)); } catch (e) { }
+  try { renderSheetList(); } catch (e) { }
+  try { refreshProg(); } catch (e) { }
+  try { renderCalBoard(); } catch (e) { }
+  try { renderLedProg(); } catch (e) { }
+  try { renderMonthTgt(); } catch (e) { }
+  try { toast("已按月目标 " + tot + " 条、可用 " + totDays + " 天重排周表：每天约 " + (tot / totDays).toFixed(1) + " 条"); } catch (e) { }
 }
 
 function renderMonthTgt() {
@@ -11672,18 +11758,41 @@ function ledPlan(ym) {
   for (var w = 0; w < order.length; w++) {
     var ws2 = order[w], list = byWeek[ws2], work = [];
     for (var q = 0; q < list.length; q++) if (!rs[list[q]]) work.push(list[q]);
-    var n = work.length, wk = weekTargetTotals(ws2), per = {};
+    var n = work.length, wk = weekTargetTotals(ws2);
+    if (!n) continue;
+    /* 先把这一周的总目标平均摊到每个可用日（17/18 交替），再按周内各类型占比拆到类型，
+       这样日历里每天的量是均匀的，合起来又和周表一模一样 */
+    var totW = 0, meW = 0, curW = {}, curAll = 0;
     for (var j = 0; j < TYPES.length; j++) {
-      var t = TYPES[j], row = wk.byType[t] || {};
-      var l = num(row.link), nl = num(row.nolink), sb = num(row.sub);
-      var sMe = (row.sum === undefined || row.sum === null) ? Math.max(0, (l + nl) - sb) : num(row.sum);
-      per[t] = { link: spread(l, n), nolink: spread(nl, n), me: spread(sMe, n), sub: spread(sb, n) };
+      var t0 = TYPES[j], row0 = wk.byType[t0] || {};
+      var l0 = num(row0.link), n0 = num(row0.nolink), sb0 = num(row0.sub);
+      var me0 = (row0.sum === undefined || row0.sum === null) ? Math.max(0, (l0 + n0) - sb0) : num(row0.sum);
+      curW[t0] = { l: l0, n: n0, me: me0, sub: sb0, all: l0 + n0 };
+      curAll += l0 + n0; totW += l0 + n0; meW += me0;
     }
+    var dayTot = spread(totW, n);
     for (var x = 0; x < n; x++) {
       var ds = work[x], o = { ds: ds, t: {}, me: 0, sub: 0, link: 0, nolink: 0 };
+      var dayAll = dayTot[x] || 0;
+      var meD = Math.round(dayAll * (totW ? meW / totW : 0));
+      var left2 = dayAll, used2 = 0, q2 = [];
+      for (var m3 = 0; m3 < TYPES.length; m3++) {
+        var rawq = curAll > 0 ? dayAll * curW[TYPES[m3]].all / curAll : dayAll / TYPES.length;
+        q2[m3] = Math.floor(rawq); used2 += q2[m3];
+      }
+      var rest2 = dayAll - used2;
+      var ord2 = [];
+      for (var m4 = 0; m4 < TYPES.length; m4++) ord2.push(m4);
+      ord2.sort(function (a, b) { return (curW[TYPES[b]].all || 0) - (curW[TYPES[a]].all || 0); });
+      for (var r2 = 0; r2 < rest2; r2++) q2[ord2[r2 % ord2.length]] += 1;
+      var meLeft = meD;
       for (var m2 = 0; m2 < TYPES.length; m2++) {
-        var ty = TYPES[m2], pr = per[ty];
-        var rr = { link: pr.link[x] || 0, nolink: pr.nolink[x] || 0, me: pr.me[x] || 0, sub: pr.sub[x] || 0 };
+        var ty = TYPES[m2], qq = q2[m2] || 0, cw = curW[ty];
+        var share = cw.all > 0 ? cw.l / cw.all : 0;
+        var nl2 = Math.round(qq * share), l2 = qq - nl2;
+        var rr = { link: l2, nolink: nl2, me: 0, sub: 0 };
+        rr.me = Math.min(qq, meLeft); meLeft -= rr.me;
+        rr.sub = qq - rr.me;
         o.t[ty] = rr; o.me += rr.me; o.sub += rr.sub; o.link += rr.link; o.nolink += rr.nolink;
       }
       o.tot = o.me + o.sub;
