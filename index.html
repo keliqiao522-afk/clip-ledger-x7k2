@@ -1569,15 +1569,19 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
             <button class="mini" onclick="exportWeekSheet('plan','img')">周计划（表格图）</button>
             <button class="mini" onclick="exportWeekSheet('done','csv')">周完成量 CSV</button>
             <button class="mini" onclick="exportWeekDone('csv',null,true)">周完成＋原因 CSV</button>
+            <button class="mini" onclick="exportRangeSum('img')">这段图片（按内容类型）</button>
+            <button class="mini" onclick="exportRangeSum('csv')">这段明细 CSV</button>
+            <button class="mini" onclick="exportSumCsv()">汇总 CSV</button>
+            <button class="mini" onclick="exportCsv()">全部明细 CSV</button>
           </span>
         </details>
       </div>
     </div>
     <div class="nav" style="gap:8px;margin-bottom:8px;display:flex;align-items:center;flex-wrap:wrap;font-size:13px">
-      <button class="mini" onclick="shiftWeekDone(-1)">‹ 上一周</button>
-      <input type="date" id="weekDonePick" onchange="setWeekDoneDay(this.value)">
-      <button class="mini" onclick="shiftWeekDone(1)">下一周 ›</button>
-      <button class="mini" onclick="resetWeekDone()">本周</button>
+      <button class="mini" onclick="shiftWeekDone(-1);weekSyncSum()">‹ 上一周</button>
+      <input type="date" id="weekDonePick" onchange="setWeekDoneDay(this.value);weekSyncSum()">
+      <button class="mini" onclick="shiftWeekDone(1);weekSyncSum()">下一周 ›</button>
+      <button class="mini" onclick="resetWeekDone();weekSyncSum()">本周</button>
       <span class="legend" style="margin:0">选任意一天，就显示那一天所在的那一周</span>
     </div>
     <div id="weekDoneHead" class="legend" style="margin:0 0 10px"></div>
@@ -1593,7 +1597,69 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
       <div class="card"><div class="k">本周下属剪已完成</div><div class="v" id="wkSubDone">0<small>条</small></div></div>
       <div class="card"><div class="k">本周下属剪剩余</div><div class="v" id="wkSubLeft">0<small>条</small></div></div>
     </div>
-    <details class="minor" id="wkDetailWrap"><summary>按内容类型拆明细（周目标 / 已完成 / 剩余）<span class="tag">跟「剪辑登记 → 剪辑量汇总」是同一份数，这里默认收起</span></summary>
+  <div class="box">
+    <div class="listhead">
+      <h2>剪辑量汇总（<span id="lgScope">本期</span> · <span id="lgRange">—</span>）</h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <button class="mini" id="lgSegWeek" onclick="sumPickWeek()">本周</button>
+        <button class="mini" id="lgSegCycle" onclick="sumPickPeriod('cycle')">本期</button>
+        <button class="mini" id="lgSegMonth" onclick="sumPickPeriod('month')">自然月</button>
+        <span style="display:inline-flex;align-items:center;gap:6px;padding-left:10px;border-left:1px solid #e5e7eb;flex-wrap:wrap">
+          <span style="font-size:12px;color:#6b7280">按日期</span>
+          <input type="date" id="rgFrom" onchange="rangePick()" style="padding:4px 6px;border:1px solid #dfe3e8;border-radius:6px;font-size:12px">
+          <span style="font-size:12px;color:#6b7280">到</span>
+          <input type="date" id="rgTo" onchange="rangePick()" style="padding:4px 6px;border:1px solid #dfe3e8;border-radius:6px;font-size:12px">
+          <span id="rgHint" style="font-size:12px;color:#6b7280"></span>
+        </span>
+      </div>
+    </div>
+    <!-- 所选日期范围的剪辑数量（独立一块，不受「本期/自然月」影响） -->
+    <div class="box" style="display:none" id="rgBox">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px">
+        <h2 style="margin:0">所选这一段的剪辑数量 <span id="rgScopeLabel" style="font-size:12px;color:#2563eb;font-weight:600"></span></h2>
+        <span style="font-size:12px;color:#6b7280">改上面的日期就跟着变；这块只算你选的日期范围，不动下面的本期/自然月</span>
+      </div>
+      <div id="rgCards" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px"></div>
+      <div class="scroll">
+        <table class="sum">
+          <thead><tr><th>内容类型</th><th>总数</th><th>我剪</th><th>下属剪</th><th>挂链</th><th>不挂链</th><th>YH</th><th>XC</th></tr></thead>
+          <tbody id="rgTypeBody"></tbody>
+        </table>
+      </div>
+      <div class="scroll" style="margin-top:8px">
+        <table class="sum">
+          <thead><tr><th>按项目（=账号）</th><th>总数</th><th>我剪</th><th>下属剪</th></tr></thead>
+          <tbody id="rgAccBody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="stats" style="margin-bottom:10px">
+      <div class="card"><div class="k">总剪辑量</div><div class="v" id="lgAll">0<small>条</small></div></div>
+      <div class="card"><div class="k">我剪</div><div class="v" id="lgMe">0<small>条</small></div></div>
+      <div class="card"><div class="k">下属剪</div><div class="v" id="lgSub">0<small>条</small></div></div>
+      <div class="card"><div class="k">已登记天数 / 账号</div><div class="v"><span id="lgDays">0</span><small>天 · <span id="lgAccTxt">还没填账号</span></small></div></div>
+    </div>
+    <div class="scroll">
+      <table class="sum">
+        <thead><tr><th>内容类型</th><th>目标</th><th>已完成</th><th>剩余</th><th>我剪</th><th>下属剪</th><th>挂链</th><th>不挂链</th></tr></thead>
+        <tbody id="lgSumBody"></tbody>
+      </table>
+    </div>
+    <div class="scroll" style="margin-top:10px">
+      <table class="sum">
+        <thead><tr><th>按项目（＝账号）</th><th>总数</th><th>我剪</th><th>下属剪</th><th>款号数</th></tr></thead>
+        <tbody id="lgAccBody"><tr><td colspan="5" class="legend" style="margin:0">登记时填了账号才会出现在这里</td></tr></tbody>
+      </table>
+    </div>
+    <div class="scroll" style="margin-top:10px">
+      <table class="sum">
+        <thead><tr><th>款号</th><th>条数（登记里写的款号×条数合计）</th></tr></thead>
+        <tbody id="lgCodeBody"><tr><td colspan="2" class="legend" style="margin:0">登记时填了款号才会出现在这里</td></tr></tbody>
+      </table>
+    </div>
+    <p class="legend">筛选就是上面那排：<b>本周 / 本期 / 自然月 / 自定义日期</b>，四个走同一套日期区间；「目标」取周计划表这一周存的数据，改周表这里立刻变；「剩余」＝目标－已完成。要留档点「导出图片」就行，CSV 收在「更多导出」里。</p>
+  </div>
+    <details class="minor" id="wkDetailWrap" style="display:none"><summary>按内容类型拆明细（周目标 / 已完成 / 剩余）<span class="tag">跟「剪辑登记 → 剪辑量汇总」是同一份数，这里默认收起</span></summary>
     <div class="scroll">
       <table class="wk">
         <thead><tr><th rowspan="2">产出形式</th><th colspan="4" id="wkGoalCap">周目标</th><th colspan="4">本周已完成（台账）</th><th rowspan="2">剩余<br><span style="font-weight:400">（目标−已完成）</span></th></tr>
@@ -1607,95 +1673,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
     <p class="legend">周目标取「周计划表」这一周保存的数，改周表这里立刻变；今日目标＝本周我剪目标 ÷ 7（四舍五入）。完成量按台账登记的真实条数算。</p>
   </div>
 
-<details class="minor" id="mtBox">
-    <summary>④ 月度目标设定（<span id="mtRangeLabel">自然月 1 日～月底</span>）<span class="tag">单独一套，只有当某一周没建周计划表时才用它兜底；日常请直接改「周计划表」</span></summary>
-    <div class="inner">
-    <div class="listhead">
-      <h2 style="display:none">目标设定（<span id="mtRangeLabel2">自然月 1 日～月底</span> · 单独一套 · 可导出）</h2>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <input type="month" id="mtMonth" onchange="renderMonthTgt()" style="padding:6px 8px;font-size:13px;border:1px solid #dfe3e8;border-radius:8px">
-        <select id="mtMode" onchange="mtSetMode(this.value)" style="padding:6px 8px;font-size:13px;border:1px solid #dfe3e8;border-radius:8px;background:#fff">
-          <option value="cal">口径：自然月（1日～月底）</option>
-          <option value="half">口径：半月期（15日～次月14日）</option>
-        </select>
-        <button class="mini blue" onclick="exportMonthTgtImage()">导出月目标图片</button>
-        <button class="mini" onclick="exportMonthTgtCsv()">导出CSV</button>
-      </div>
-    </div>
-    <div class="stats" style="margin-bottom:10px">
-      <div class="card"><div class="k">拍摄目标（我拍）</div><div class="v" id="mtShootVal">0<small>条</small></div></div>
-      <div class="card"><div class="k">我剪目标</div><div class="v" id="mtEditMeVal">0<small>条</small></div></div>
-      <div class="card"><div class="k">下属剪目标</div><div class="v" id="mtEditSubVal">0<small>条</small></div></div>
-      <div class="card"><div class="k">剪辑合计</div><div class="v" id="mtTotalVal">0<small>条</small></div><div class="wd" id="mtYHXCCard">—</div></div>
-    </div>
-    <div class="scroll">
-      <table class="sum">
-        <thead><tr><th>内容类型</th><th style="width:118px">拍摄目标<br><span class="tgt" style="font-weight:400">（我拍）</span></th><th style="width:112px">挂链<br><span class="tgt" style="font-weight:400">（我剪）</span></th><th style="width:112px">不挂链<br><span class="tgt" style="font-weight:400">（我剪）</span></th><th style="width:100px">我剪小计</th><th style="width:112px">挂链<br><span class="tgt" style="font-weight:400">（剪辑）</span></th><th style="width:118px">剪辑目标<br><span class="tgt" style="font-weight:400">（下属剪）</span></th><th style="width:104px">YH 目标<br><span class="tgt" style="font-weight:400">（我剪＋下属）</span></th><th style="width:104px">XC 目标<br><span class="tgt" style="font-weight:400">（我剪＋下属）</span></th></tr></thead>
-        <tbody id="mtBody"></tbody>
-        <tr class="tot"><td>合计</td><td id="mtShootT">0</td><td id="mtL">0</td><td id="mtN">0</td><td id="mtT">0</td><td id="mtLS">0</td><td id="mtSubT">0</td><td id="mtYHT">0</td><td id="mtXCT">0</td></tr>
-      </table>
-    </div>
-    <p class="legend" id="mtSplitHint" style="margin:8px 0 0">「挂链（剪辑）」填下属剪里挂链的条数；YH / XC 两列填两个项目分别要做多少条，两者加起来对得上「我剪小计＋下属剪」就行。表格里灰字「建议」是按规则算的参考值：YH＝XC＝（我剪小计＋下属剪）÷2；产品展示 / 随拍的拍摄目标＝我剪小计＋下属剪。格子照样能自己改，改完以你填的数为准。</p>
-    <div class="btns" style="margin-top:10px">
-      <button class="add" onclick="saveMonthTgt()">保存本月目标</button>
 
-      <button class="ghost" onclick="copyMonthTgtPrev()">复制上月目标</button>
-    </div>
-    <p class="legend">一个月一套目标：口径选「自然月」就按 1 日～月底算，选「半月期」就按 15 日～次月 14 日算，日期框选哪个月，就是该口径下的那一期。拍摄列只有真会拍的类型能填，切片 / 混剪属于剪辑形式，这里固定不参与拍摄。</p>
-    </div>
-  </details>
-  <div class="box" id="targetPanel" style="display:none">
-    <div class="listhead"><h2>目标设置 · 本期目标（<span id="tgtPeriod">—</span>）</h2><span class="legend">改完点保存，统计即刻按新目标计算</span></div>
-    <p class="legend" style="margin:-4px 0 12px">⚠️ 这里填的是<b>「本期」</b>的目标：本期＝每月 15 日～次月 14 日（<b>半个月</b>），<b>不是周目标、也不是自然月目标</b>；自然月的目标在上面「月度目标」那块单独填。</p>
-    <div class="flds" style="margin-bottom:12px">
-      <div class="fld"><label>本期拍摄目标合计（自动）</label><span class="legend" style="margin:0;font-size:15px;color:#111827"><b id="tgShootVal">0</b> 条/本期</span></div>
-      <div class="fld"><label>本期我剪目标合计（自动）</label><span class="legend" style="margin:0;font-size:15px;color:#111827"><b id="tgEditMeVal">0</b> 条/本期</span></div>
-      <div class="fld"><label>本期下属剪目标合计（自动）</label><span class="legend" style="margin:0;font-size:15px;color:#111827"><b id="tgEditSubVal">0</b> 条/本期</span></div>
-      <div class="fld"><label>剪辑合计</label><span class="legend" style="margin:0" id="tgEditTotal">0 条</span></div>
-      <div class="fld grow"><label>说明</label><span class="legend" style="margin:0">按类型填「拍摄 / 挂链 / 不挂链 / 总剪辑目标」四列，其余自动算：我剪小计＝挂链＋不挂链，下属剪＝总剪辑目标−我剪小计，上面的合计全部自动加总。</span></div>
-    </div>
-    <div class="tgtpanel">
-      <div class="scroll">
-        <table class="sum">
-          <thead><tr><th>内容类型</th><th style="width:118px">拍摄目标<br><span class="tgt" style="font-weight:400">（我拍）</span></th><th style="width:112px">挂链目标<br><span class="tgt" style="font-weight:400">（我剪）</span></th><th style="width:112px">不挂链目标<br><span class="tgt" style="font-weight:400">（我剪）</span></th><th style="width:100px">我剪小计</th><th style="width:118px">总剪辑目标<br><span class="tgt" style="font-weight:400">（我填）</span></th><th style="width:126px">下属剪<br><span class="tgt" style="font-weight:400">（自动＝总−我剪）</span></th></tr></thead>
-          <tbody id="tgtBody"></tbody>
-          <tr class="tot"><td>合计</td><td id="tgShootT">0</td><td id="tgL">0</td><td id="tgN">0</td><td id="tgT">0</td><td id="tgTotT">0</td><td id="tgSubT">0</td></tr>
-        </table>
-      </div>
-      <div class="btns">
-        <button class="add" onclick="saveTargets()">保存目标</button>
-        <button class="ghost" onclick="resetTargets()">恢复默认目标</button>
-      </div>
-    </div>
-    <div class="tgtpanel" style="margin-top:14px">
-      <div class="listhead" style="margin-bottom:10px">
-        <h2>按人 · 按周期定目标</h2>
-        <span class="legend">我负责拍+剪；下属固定一人只剪。日 / 周 / 月分别定，互不换算。</span>
-      </div>
-      <div class="flds">
-        <div class="fld"><label>人员</label>
-          <select id="ppWho" onchange="renderPersonTargets()"><option value="me">我</option><option value="sub">下属</option></select>
-        </div>
-        <div class="fld"><label>周期</label>
-          <select id="ppCycle" onchange="renderPersonTargets()"><option value="day">每天</option><option value="week">每周</option><option value="month">每月</option></select>
-        </div>
-        <div class="fld"><label>拍摄条数</label><input type="number" min="0" id="ppShoot" placeholder="0"></div>
-        <div class="fld"><label>剪辑条数（总量）</label><input type="number" min="0" id="ppEdit" placeholder="0"></div>
-        <div class="fld grow"><label>折算参考</label><span class="legend" style="margin:0" id="ppHint"></span></div>
-      </div>
-      <div class="scroll">
-        <table class="sum">
-          <thead><tr><th>内容类型</th><th>剪辑条数目标</th><th>占剪辑总量比例</th></tr></thead>
-          <tbody id="ppBody"></tbody>
-        </table>
-      </div>
-      <div class="btns">
-        <button class="add" onclick="savePersonTargets()">保存这一档目标</button>
-        <button class="ghost" onclick="autoSplitPersonTargets()">按剪辑总量自动分摊到各类型</button>
-        <span class="legend" style="margin:0">例：我 · 每周 → 拍摄 67 条、剪辑 100 条，再按各类型分下去</span>
-      </div>
-    </div>
-  </div>
 
 </div>
 
@@ -1753,76 +1731,99 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
     <p class="legend">单元格为「挂链 / 不挂链」；点「明细」展开当天剪的具体素材。账号和款号也在列表里，导出 CSV 会带上。</p>
   </div>
 
-  <div class="box">
-    <div class="listhead">
-      <h2>剪辑量汇总（<span id="lgScope">本期</span> · <span id="lgRange">—</span>）</h2>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-        <button class="mini" id="lgSegWeek" onclick="sumPickWeek()">本周</button>
-        <button class="mini" id="lgSegCycle" onclick="sumPickPeriod('cycle')">本期</button>
-        <button class="mini" id="lgSegMonth" onclick="sumPickPeriod('month')">自然月</button>
-        <button class="mini blue" onclick="exportRangeSum('img')">导出图片</button>
-        <details style="display:inline-block;position:relative"><summary class="mini" style="display:inline-block;padding:4px 10px;cursor:pointer">更多导出</summary>
-          <span style="position:absolute;right:0;background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:8px;z-index:60;display:flex;flex-direction:column;gap:6px;margin-top:4px;box-shadow:0 6px 18px rgba(16,24,40,.12)">
-            <button class="mini" onclick="exportRangeSum('csv')">这段明细 CSV</button>
-            <button class="mini" onclick="exportSumCsv()">汇总 CSV</button>
-            <button class="mini" onclick="exportCsv()">全部明细 CSV</button>
-          </span>
-        </details>
-        <span style="display:inline-flex;align-items:center;gap:6px;padding-left:10px;border-left:1px solid #e5e7eb;flex-wrap:wrap">
-          <span style="font-size:12px;color:#6b7280">按日期</span>
-          <input type="date" id="rgFrom" onchange="rangePick()" style="padding:4px 6px;border:1px solid #dfe3e8;border-radius:6px;font-size:12px">
-          <span style="font-size:12px;color:#6b7280">到</span>
-          <input type="date" id="rgTo" onchange="rangePick()" style="padding:4px 6px;border:1px solid #dfe3e8;border-radius:6px;font-size:12px">
-          <span id="rgHint" style="font-size:12px;color:#6b7280"></span>
-        </span>
-      </div>
+
+  <div class="box" id="targetPanel" style="display:none">
+    <div class="listhead"><h2>目标设置 · 本期目标（<span id="tgtPeriod">—</span>）</h2><span class="legend">改完点保存，统计即刻按新目标计算</span></div>
+    <p class="legend" style="margin:-4px 0 12px">⚠️ 这里填的是<b>「本期」</b>的目标：本期＝每月 15 日～次月 14 日（<b>半个月</b>），<b>不是周目标、也不是自然月目标</b>；自然月的目标在上面「月度目标」那块单独填。</p>
+    <div class="flds" style="margin-bottom:12px">
+      <div class="fld"><label>本期拍摄目标合计（自动）</label><span class="legend" style="margin:0;font-size:15px;color:#111827"><b id="tgShootVal">0</b> 条/本期</span></div>
+      <div class="fld"><label>本期我剪目标合计（自动）</label><span class="legend" style="margin:0;font-size:15px;color:#111827"><b id="tgEditMeVal">0</b> 条/本期</span></div>
+      <div class="fld"><label>本期下属剪目标合计（自动）</label><span class="legend" style="margin:0;font-size:15px;color:#111827"><b id="tgEditSubVal">0</b> 条/本期</span></div>
+      <div class="fld"><label>剪辑合计</label><span class="legend" style="margin:0" id="tgEditTotal">0 条</span></div>
+      <div class="fld grow"><label>说明</label><span class="legend" style="margin:0">按类型填「拍摄 / 挂链 / 不挂链 / 总剪辑目标」四列，其余自动算：我剪小计＝挂链＋不挂链，下属剪＝总剪辑目标−我剪小计，上面的合计全部自动加总。</span></div>
     </div>
-    <!-- 所选日期范围的剪辑数量（独立一块，不受「本期/自然月」影响） -->
-    <div class="box" style="display:none" id="rgBox">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px">
-        <h2 style="margin:0">所选这一段的剪辑数量 <span id="rgScopeLabel" style="font-size:12px;color:#2563eb;font-weight:600"></span></h2>
-        <span style="font-size:12px;color:#6b7280">改上面的日期就跟着变；这块只算你选的日期范围，不动下面的本期/自然月</span>
-      </div>
-      <div id="rgCards" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px"></div>
+    <div class="tgtpanel">
       <div class="scroll">
         <table class="sum">
-          <thead><tr><th>内容类型</th><th>总数</th><th>我剪</th><th>下属剪</th><th>挂链</th><th>不挂链</th><th>YH</th><th>XC</th></tr></thead>
-          <tbody id="rgTypeBody"></tbody>
+          <thead><tr><th>内容类型</th><th style="width:118px">拍摄目标<br><span class="tgt" style="font-weight:400">（我拍）</span></th><th style="width:112px">挂链目标<br><span class="tgt" style="font-weight:400">（我剪）</span></th><th style="width:112px">不挂链目标<br><span class="tgt" style="font-weight:400">（我剪）</span></th><th style="width:100px">我剪小计</th><th style="width:118px">总剪辑目标<br><span class="tgt" style="font-weight:400">（我填）</span></th><th style="width:126px">下属剪<br><span class="tgt" style="font-weight:400">（自动＝总−我剪）</span></th></tr></thead>
+          <tbody id="tgtBody"></tbody>
+          <tr class="tot"><td>合计</td><td id="tgShootT">0</td><td id="tgL">0</td><td id="tgN">0</td><td id="tgT">0</td><td id="tgTotT">0</td><td id="tgSubT">0</td></tr>
         </table>
       </div>
-      <div class="scroll" style="margin-top:8px">
+      <div class="btns">
+        <button class="add" onclick="saveTargets()">保存目标</button>
+        <button class="ghost" onclick="resetTargets()">恢复默认目标</button>
+      </div>
+    </div>
+    <div class="tgtpanel" style="margin-top:14px">
+      <div class="listhead" style="margin-bottom:10px">
+        <h2>按人 · 按周期定目标</h2>
+        <span class="legend">我负责拍+剪；下属固定一人只剪。日 / 周 / 月分别定，互不换算。</span>
+      </div>
+      <div class="flds">
+        <div class="fld"><label>人员</label>
+          <select id="ppWho" onchange="renderPersonTargets()"><option value="me">我</option><option value="sub">下属</option></select>
+        </div>
+        <div class="fld"><label>周期</label>
+          <select id="ppCycle" onchange="renderPersonTargets()"><option value="day">每天</option><option value="week">每周</option><option value="month">每月</option></select>
+        </div>
+        <div class="fld"><label>拍摄条数</label><input type="number" min="0" id="ppShoot" placeholder="0"></div>
+        <div class="fld"><label>剪辑条数（总量）</label><input type="number" min="0" id="ppEdit" placeholder="0"></div>
+        <div class="fld grow"><label>折算参考</label><span class="legend" style="margin:0" id="ppHint"></span></div>
+      </div>
+      <div class="scroll">
         <table class="sum">
-          <thead><tr><th>按项目（=账号）</th><th>总数</th><th>我剪</th><th>下属剪</th></tr></thead>
-          <tbody id="rgAccBody"></tbody>
+          <thead><tr><th>内容类型</th><th>剪辑条数目标</th><th>占剪辑总量比例</th></tr></thead>
+          <tbody id="ppBody"></tbody>
         </table>
+      </div>
+      <div class="btns">
+        <button class="add" onclick="savePersonTargets()">保存这一档目标</button>
+        <button class="ghost" onclick="autoSplitPersonTargets()">按剪辑总量自动分摊到各类型</button>
+        <span class="legend" style="margin:0">例：我 · 每周 → 拍摄 67 条、剪辑 100 条，再按各类型分下去</span>
+      </div>
+    </div>
+  </div>
+
+
+
+<details class="minor" id="mtBox">
+    <summary>④ 月度目标设定（<span id="mtRangeLabel">自然月 1 日～月底</span>）<span class="tag">单独一套，只有当某一周没建周计划表时才用它兜底；日常请直接改「周计划表」</span></summary>
+    <div class="inner">
+    <div class="listhead">
+      <h2 style="display:none">目标设定（<span id="mtRangeLabel2">自然月 1 日～月底</span> · 单独一套 · 可导出）</h2>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <input type="month" id="mtMonth" onchange="renderMonthTgt()" style="padding:6px 8px;font-size:13px;border:1px solid #dfe3e8;border-radius:8px">
+        <select id="mtMode" onchange="mtSetMode(this.value)" style="padding:6px 8px;font-size:13px;border:1px solid #dfe3e8;border-radius:8px;background:#fff">
+          <option value="cal">口径：自然月（1日～月底）</option>
+          <option value="half">口径：半月期（15日～次月14日）</option>
+        </select>
+        <button class="mini blue" onclick="exportMonthTgtImage()">导出月目标图片</button>
+        <button class="mini" onclick="exportMonthTgtCsv()">导出CSV</button>
       </div>
     </div>
     <div class="stats" style="margin-bottom:10px">
-      <div class="card"><div class="k">总剪辑量</div><div class="v" id="lgAll">0<small>条</small></div></div>
-      <div class="card"><div class="k">我剪</div><div class="v" id="lgMe">0<small>条</small></div></div>
-      <div class="card"><div class="k">下属剪</div><div class="v" id="lgSub">0<small>条</small></div></div>
-      <div class="card"><div class="k">已登记天数 / 账号</div><div class="v"><span id="lgDays">0</span><small>天 · <span id="lgAccTxt">还没填账号</span></small></div></div>
+      <div class="card"><div class="k">拍摄目标（我拍）</div><div class="v" id="mtShootVal">0<small>条</small></div></div>
+      <div class="card"><div class="k">我剪目标</div><div class="v" id="mtEditMeVal">0<small>条</small></div></div>
+      <div class="card"><div class="k">下属剪目标</div><div class="v" id="mtEditSubVal">0<small>条</small></div></div>
+      <div class="card"><div class="k">剪辑合计</div><div class="v" id="mtTotalVal">0<small>条</small></div><div class="wd" id="mtYHXCCard">—</div></div>
     </div>
     <div class="scroll">
       <table class="sum">
-        <thead><tr><th>内容类型</th><th>目标</th><th>已完成</th><th>剩余</th><th>我剪</th><th>下属剪</th><th>挂链</th><th>不挂链</th></tr></thead>
-        <tbody id="lgSumBody"></tbody>
+        <thead><tr><th>内容类型</th><th style="width:118px">拍摄目标<br><span class="tgt" style="font-weight:400">（我拍）</span></th><th style="width:112px">挂链<br><span class="tgt" style="font-weight:400">（我剪）</span></th><th style="width:112px">不挂链<br><span class="tgt" style="font-weight:400">（我剪）</span></th><th style="width:100px">我剪小计</th><th style="width:112px">挂链<br><span class="tgt" style="font-weight:400">（剪辑）</span></th><th style="width:118px">剪辑目标<br><span class="tgt" style="font-weight:400">（下属剪）</span></th><th style="width:104px">YH 目标<br><span class="tgt" style="font-weight:400">（我剪＋下属）</span></th><th style="width:104px">XC 目标<br><span class="tgt" style="font-weight:400">（我剪＋下属）</span></th></tr></thead>
+        <tbody id="mtBody"></tbody>
+        <tr class="tot"><td>合计</td><td id="mtShootT">0</td><td id="mtL">0</td><td id="mtN">0</td><td id="mtT">0</td><td id="mtLS">0</td><td id="mtSubT">0</td><td id="mtYHT">0</td><td id="mtXCT">0</td></tr>
       </table>
     </div>
-    <div class="scroll" style="margin-top:10px">
-      <table class="sum">
-        <thead><tr><th>按项目（＝账号）</th><th>总数</th><th>我剪</th><th>下属剪</th><th>款号数</th></tr></thead>
-        <tbody id="lgAccBody"><tr><td colspan="5" class="legend" style="margin:0">登记时填了账号才会出现在这里</td></tr></tbody>
-      </table>
+    <p class="legend" id="mtSplitHint" style="margin:8px 0 0">「挂链（剪辑）」填下属剪里挂链的条数；YH / XC 两列填两个项目分别要做多少条，两者加起来对得上「我剪小计＋下属剪」就行。表格里灰字「建议」是按规则算的参考值：YH＝XC＝（我剪小计＋下属剪）÷2；产品展示 / 随拍的拍摄目标＝我剪小计＋下属剪。格子照样能自己改，改完以你填的数为准。</p>
+    <div class="btns" style="margin-top:10px">
+      <button class="add" onclick="saveMonthTgt()">保存本月目标</button>
+
+      <button class="ghost" onclick="copyMonthTgtPrev()">复制上月目标</button>
     </div>
-    <div class="scroll" style="margin-top:10px">
-      <table class="sum">
-        <thead><tr><th>款号</th><th>条数（登记里写的款号×条数合计）</th></tr></thead>
-        <tbody id="lgCodeBody"><tr><td colspan="2" class="legend" style="margin:0">登记时填了款号才会出现在这里</td></tr></tbody>
-      </table>
+    <p class="legend">一个月一套目标：口径选「自然月」就按 1 日～月底算，选「半月期」就按 15 日～次月 14 日算，日期框选哪个月，就是该口径下的那一期。拍摄列只有真会拍的类型能填，切片 / 混剪属于剪辑形式，这里固定不参与拍摄。</p>
     </div>
-    <p class="legend">筛选就是上面那排：<b>本周 / 本期 / 自然月 / 自定义日期</b>，四个走同一套日期区间；「目标」取周计划表这一周存的数据，改周表这里立刻变；「剩余」＝目标－已完成。要留档点「导出图片」就行，CSV 收在「更多导出」里。</p>
-  </div>
+  </details>
 </div>
 
 <!-- ================= 周计划 ================= -->
@@ -3204,10 +3205,21 @@ function ledgerSumData() {
     .sort(function (x, y) { return y.q - x.q; });
   return { rows: out, rg: rg, days: Object.keys(days).length, accRows: accRows, codeRows: codeRows };
 }
+function weekSyncSum() {
+  try {
+    var ws = mondayOf(weekDoneDay || today()), we = weekEndOf(ws);
+    if ($("rgFrom")) $("rgFrom").value = ws;
+    if ($("rgTo")) $("rgTo").value = we;
+    SUM_CUSTOM = true;
+    try { rangeHint(); } catch (e1) { }
+    renderLedgerSum();
+  } catch (e) { }
+}
 function sumPickWeek() {
   var a = mondayOf(today()), b = weekEndOf(a);
   if ($("rgFrom")) $("rgFrom").value = a;
   if ($("rgTo")) $("rgTo").value = b;
+  try { weekDoneDay = a; renderWeekDone(); } catch (e0) { }
   rangePick();
 }
 function sumPickPeriod(m) {
