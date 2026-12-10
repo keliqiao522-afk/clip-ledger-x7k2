@@ -252,6 +252,25 @@ tr.detail td{background:#fbfcfd;text-align:left;font-size:12px;color:#6b7280;pad
 .badge.o{background:#fffaeb;color:#b45309}
 .badge.r{background:#fef2f2;color:#dc2626}
 @media(max-width:640px){body{padding:12px}.card{min-width:100%}.period{align-items:flex-start}.tabs{width:100%}}
+
+#calGrid .dhead{display:flex;align-items:center;justify-content:space-between}
+#calGrid .drestbtn{border:1px solid #e2e8f0;background:#fff;color:#94a3b8;font-size:10px;line-height:1;padding:2px 4px;border-radius:6px;cursor:pointer;opacity:.28;transition:.12s}
+#calGrid table.cal td:hover .drestbtn{opacity:1}
+#calGrid .drestbtn:hover{border-color:#94a3b8;color:#475569}
+#calGrid .drestbtn.on{background:#e2e8f0;color:#475569;border-color:#cbd5e1}
+#calGrid .dlnk{color:#94a3b8;font-size:11px;margin-left:3px}
+#calGrid table.cal td.plan{cursor:pointer}
+#calGrid table.cal td.plan:hover{border-color:#2563eb;background:#f8fbff}
+#calOv{display:none;position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:99998;overflow:auto;padding:40px 16px}
+#calOv .calcard{max-width:680px;margin:0 auto;background:#fff;border-radius:14px;padding:16px 18px;box-shadow:0 20px 50px rgba(15,23,42,.25)}
+#calOv .calchd{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+#calOv .calchd b{font-size:15px}
+table.caldet{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px}
+table.caldet th{background:#f8fafc;color:#475569;font-weight:600;font-size:12px;padding:6px 4px;border-bottom:1px solid #e6e9ee}
+table.caldet td{padding:6px 4px;border-bottom:1px solid #f1f5f9}
+table.caldet td.c{text-align:center}
+table.caldet td.b{font-weight:700}
+table.caldet tr.sum td{background:#f8fafc;font-weight:700}
 </style>
 <style>
 #cloudChip{position:fixed;left:14px;bottom:14px;z-index:99999;background:#374151;color:#fff;
@@ -11260,6 +11279,7 @@ window.addEventListener("load", function () {
 <script>
 /* ===== 月度目标 → 每日看板 ===== */
 var REST_K = "clipRestDaysV1";
+var CAL_D = null;
 function restAll() { try { return JSON.parse(localStorage.getItem(REST_K) || "[]") || []; } catch (e) { return []; } }
 function restSet() { var o = {}, a = restAll(); for (var i = 0; i < a.length; i++) o[a[i]] = 1; return o; }
 function calSetMonth(v) {
@@ -11273,6 +11293,7 @@ function toggleRest(ds) {
   if (i >= 0) a.splice(i, 1); else a.push(ds);
   localStorage.setItem(REST_K, JSON.stringify(a));
   renderCalBoard();
+  if ($("calOv") && $("calOv").style.display === "block") openCalDay(ds);
 }
 function calClearRest() {
   var k = monthTgtCurKey(), r = mtRangeOf(k), a = restAll(), keep = [];
@@ -11289,36 +11310,51 @@ function spread(total, n) {
   for (i = 0; i < rem; i++) out[Math.floor((i + 0.5) * n / rem)] += 1;
   return out;
 }
-function calBoardData() {
+/* 整月：按月目标把每类每一格摊到每天，返回 map[日期]=当天各项计划 */
+function calPlan() {
   var k = monthTgtCurKey(), d = monthTgtData(k), rs = restSet();
-  var meL = 0, meN = 0, sb = 0, yh = 0, xc = 0, i, t;
-  for (i = 0; i < TYPES.length; i++) {
-    t = TYPES[i];
-    meL += num(d[t].link); meN += num(d[t].nolink); sb += num(d[t].sub);
-    yh += num(d[t].yh); xc += num(d[t].xc);
-  }
   var r = mtRangeOf(k), days = [], cur = r[0];
   while (cur <= r[1]) { days.push(cur); cur = ymd(new Date(new Date(cur + "T00:00:00").getTime() + 86400000)); }
   var work = days.filter(function (x) { return !rs[x]; });
-  var dl = spread(meL, work.length), dn = spread(meN, work.length), ds = spread(sb, work.length);
+  var n = work.length, per = {}, all = { link: 0, nolink: 0, sub: 0, yh: 0, xc: 0 }, i, t;
+  var KEYS = ["link", "nolink", "sub", "yh", "xc"];
+  for (i = 0; i < TYPES.length; i++) {
+    t = TYPES[i]; per[t] = {};
+    for (var q = 0; q < KEYS.length; q++) {
+      var kk = KEYS[q], v = num(d[t][kk]);
+      per[t][kk] = spread(v, n);
+      all[kk] += v;
+    }
+  }
   var map = {};
-  for (i = 0; i < work.length; i++) map[work[i]] = { l: dl[i], n: dn[i], s: ds[i] };
-  return { k: k, range: r, days: days, work: work.length, rest: days.length - work.length, map: map, meL: meL, meN: meN, sb: sb, yh: yh, xc: xc };
+  for (i = 0; i < n; i++) {
+    var ds = work[i], o = { ds: ds, t: {}, me: 0, a: 0, link: 0, nolink: 0, yh: 0, xc: 0 };
+    for (var j = 0; j < TYPES.length; j++) {
+      t = TYPES[j];
+      var row = { link: per[t].link[i] || 0, nolink: per[t].nolink[i] || 0, sub: per[t].sub[i] || 0, yh: per[t].yh[i] || 0, xc: per[t].xc[i] || 0 };
+      o.t[t] = row;
+      o.me += row.link + row.nolink; o.a += row.sub;
+      o.link += row.link; o.nolink += row.nolink; o.yh += row.yh; o.xc += row.xc;
+    }
+    map[ds] = o;
+  }
+  return { k: k, range: r, days: days, work: n, rest: days.length - n, map: map, all: all };
 }
 function renderCalBoard() {
   if (!$("calGrid")) return;
   var k = monthTgtCurKey();
   if ($("calMonth")) $("calMonth").value = mtBaseOf(k);
-  var D = calBoardData(), rs = restSet(), tk = today();
-  var me = D.meL + D.meN, tot = me + D.sb;
+  var D = calPlan(); CAL_D = D;
+  var rs = restSet(), tk = today();
+  var tot = D.all.link + D.all.nolink + D.all.sub, me = D.all.link + D.all.nolink;
   if ($("calSummary")) {
     var avg = D.work ? (tot / D.work) : 0;
     $("calSummary").innerHTML = tot
-      ? '<span>整月剪辑 <b>' + tot + '</b> 条（我 <b>' + me + '</b> ＋ A <b>' + D.sb + '</b>）</span>'
+      ? '<span>整月剪辑 <b>' + tot + '</b> 条（我 <b>' + me + '</b> ＋ A <b>' + D.all.sub + '</b>）</span>'
         + '<span>· 可用 <b>' + D.work + '</b> 天</span>'
         + '<span>· 日均 <b>' + (Math.round(avg * 10) / 10) + '</b> 条</span>'
         + '<span>· 休息 <b>' + D.rest + '</b> 天</span>'
-        + '<span style="color:#6b7280">· YH ' + D.yh + ' / XC ' + D.xc + '（在下方「月度目标」里填，这里只摊总量）</span>'
+        + '<span style="color:#6b7280">· YH ' + D.all.yh + ' / XC ' + D.all.xc + '</span>'
       : '<span style="color:#dc2626">这个月还没填「月度目标」，先在下面填数，这里就会自动排出每天的条数。</span>';
   }
   var wd = ["一", "二", "三", "四", "五", "六", "日"];
@@ -11327,7 +11363,7 @@ function renderCalBoard() {
   html += '<th>本周</th></tr></thead><tbody>';
   var first = new Date(D.range[0] + "T00:00:00");
   var lead = (first.getDay() || 7) - 1;
-  var cellIdx = 0, row = [], rowSum = 0, wsum = 0;
+  var cellIdx = 0, row = [], rowSum = 0;
   function closeRow() {
     while (row.length < 7) row.push('<td class="empty"></td>');
     html += '<tr>' + row.join("") + '<td class="wk">' + (rowSum ? '本周<br><b>' + rowSum + '</b>' : '—') + '</td></tr>';
@@ -11335,27 +11371,57 @@ function renderCalBoard() {
   }
   for (var p = 0; p < lead; p++) { row.push('<td class="empty"></td>'); cellIdx++; }
   for (var i = 0; i < D.days.length; i++) {
-    var ds = D.days[i], o = D.map[ds];
-    var day = num(ds.slice(8, 10));
-    var cls = "d" + (rs[ds] ? " rest" : "") + (ds === tk ? " today" : "");
-    var inner = '<div class="dnum">' + day + '</div>';
-    if (rs[ds]) inner += '<div class="drest">休</div>';
+    var ds = D.days[i], o = D.map[ds], day = num(ds.slice(8, 10));
+    var isRest = !!rs[ds];
+    var cls = (isRest ? "rest" : "plan") + (ds === tk ? " today" : "");
+    var inner = '<div class="dhead"><span class="dnum">' + day + '</span>'
+      + '<button class="drestbtn' + (isRest ? ' on' : '') + '" title="' + (isRest ? '取消休息，恢复排期' : '把这天设为休息日') + '" onclick="event.stopPropagation();toggleRest(\'' + ds + '\')">' + (isRest ? '休' : '休') + '</button></div>';
+    if (isRest) inner += '<div class="drest">休息日</div>';
     else if (o) {
-      var mt2 = o.l + o.n;
-      inner += '<div class="dme">我 ' + mt2 + (o.l ? '（挂' + o.l + '）' : '') + '</div>'
-        + '<div class="dsub">A ' + o.s + '</div>'
-        + '<div class="dtot">合 ' + (mt2 + o.s) + '</div>';
-      rowSum += mt2 + o.s;
+      inner += '<div class="dme">我 ' + o.me + (o.link ? '<span class="dlnk">挂' + o.link + '</span>' : '') + '</div>'
+        + '<div class="dsub">A ' + o.a + '</div>'
+        + '<div class="dtot">合 ' + (o.me + o.a) + ' · 明细 ›</div>';
+      rowSum += o.me + o.a;
     } else inner += '<div class="drest">—</div>';
-    row.push('<td class="' + cls + '" data-ds="' + ds + '" onclick="toggleRest(\'' + ds + '\')">' + inner + '</td>');
+    row.push('<td class="' + cls + '" data-ds="' + ds + '" onclick="openCalDay(\'' + ds + '\')">' + inner + '</td>');
     cellIdx++;
-    if (cellIdx % 7 === 0) { wsum += rowSum; closeRow(); }
+    if (cellIdx % 7 === 0) closeRow();
   }
-  if (row.length) { wsum += rowSum; closeRow(); }
+  if (row.length) closeRow();
   html += '</tbody></table>';
   $("calGrid").innerHTML = html;
 }
-/* 打开「目标计划」页 / 首次加载时也渲染一次月历 */
+/* ---- 某一天的计划明细弹层 ---- */
+function closeCalDay() { var ov = $("calOv"); if (ov) ov.style.display = "none"; document.body.style.overflow = ""; }
+function openCalDay(ds) {
+  var D = CAL_D || calPlan(), rs = restSet(), o = D.map[ds], isRest = !!rs[ds];
+  var ov = $("calOv");
+  if (!ov) { ov = document.createElement("div"); ov.id = "calOv"; ov.onclick = function (e) { if (e.target === ov) closeCalDay(); }; document.body.appendChild(ov); }
+  var rows = "", me = 0, a = 0, lk = 0, nl = 0, yh = 0, xc = 0;
+  if (o && !isRest) {
+    for (var i = 0; i < TYPES.length; i++) {
+      var t = TYPES[i], r = o.t[t], sum = r.link + r.nolink + r.sub;
+      if (!sum && !r.yh && !r.xc) continue;
+      rows += "<tr><td>" + t + "</td><td class='c'>" + r.link + "</td><td class='c'>" + r.nolink + "</td><td class='c b'>" + (r.link + r.nolink) + "</td><td class='c'>" + r.sub + "</td><td class='c b'>" + sum + "</td><td class='c'>" + r.yh + "</td><td class='c'>" + r.xc + "</td></tr>";
+      me += r.link + r.nolink; a += r.sub; lk += r.link; nl += r.nolink; yh += r.yh; xc += r.xc;
+    }
+    rows += "<tr class='sum'><td>合计</td><td class='c'>" + lk + "</td><td class='c'>" + nl + "</td><td class='c b'>" + me + "</td><td class='c'>" + a + "</td><td class='c b'>" + (me + a) + "</td><td class='c'>" + yh + "</td><td class='c'>" + xc + "</td></tr>";
+  }
+  var d = new Date(ds + "T00:00:00"), wds = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+  var body = isRest
+    ? '<p class="legend" style="margin:8px 0 0">这天设为休息日，不排剪辑。点下面按钮可以恢复。</p>'
+    : (rows ? '<table class="caldet"><thead><tr><th>内容形式</th><th>我·挂链</th><th>我·不挂链</th><th>我剪小计</th><th>A 剪辑</th><th>合计</th><th>YH</th><th>XC</th></tr></thead><tbody>' + rows + '</tbody></table>'
+      : '<p class="legend" style="margin:8px 0 0">这天没有排剪辑（月度目标还是空的，先去下面「月度目标」填数）。</p>');
+  ov.innerHTML = '<div class="calcard">'
+    + '<div class="calchd"><b>' + ds + '（' + wds[d.getDay()] + '）</b><span class="legend" style="margin:0">' + (isRest ? '休息日' : '计划 ' + (me + a) + ' 条：我 ' + me + ' ＋ A ' + a) + '</span>'
+    + '<button class="mini" onclick="closeCalDay()" style="margin-left:auto">关闭 ✕</button></div>'
+    + body
+    + '<div style="display:flex;gap:8px;margin-top:12px"><button class="mini ' + (isRest ? 'green' : '') + '" onclick="toggleRest(\'' + ds + '\')">' + (isRest ? '恢复这天排期' : '把这天设为休息日') + '</button>'
+    + '<span class="legend" style="margin:0">改完自动重算整月每天要剪几条</span></div>'
+    + '</div>';
+  ov.style.display = "block";
+  document.body.style.overflow = "hidden";
+}
 setTimeout(function () { try { renderCalBoard(); } catch (e) { } }, 900);
 </script>
 </body>
