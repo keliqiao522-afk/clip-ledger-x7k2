@@ -1542,7 +1542,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 @media(max-width:860px){.stats.k4,.stats.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
-<h1>剪辑素材登记</h1>
+<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-10 · 480均摊</span></h1>
 <p class="sub">素材台账 · 周计划 · 执行结果，自动同步到云端</p>
 
 <div class="tabs">
@@ -4357,6 +4357,7 @@ function addItem(kind) {
   renderItems(kind);
 }
 function removeItem(kind, i) {
+  if (!confirm("确定删除这一条？")) return;
   syncItems(kind);
   var arr = itemsArr(kind);
   arr.splice(i, 1);
@@ -10256,6 +10257,7 @@ function aAddEntry() {
   try { toast("已登记：" + d + " · " + t + " · " + pr + " · " + (lk === "1" ? "挂链" : "不挂链") + " " + n + " 条"); } catch (e) { }
 }
 function aDelMiss(id) {
+  if (!confirm("确定删除这条未完成原因？")) return;
   var o = aStore();
   o.misses = (o.misses || []).filter(function (m) { return String(m.id) !== String(id); });
   o.del = o.del || []; if (o.del.indexOf(String(id)) < 0) o.del.push(String(id));
@@ -10263,6 +10265,7 @@ function aDelMiss(id) {
   renderA();
 }
 function aDelEntry(id) {
+  if (!confirm("确定删除这条 A 的登记记录？删了数量会从统计里扣掉。")) return;
   var o = aStore();
   o.items = o.items.filter(function (it) { return String(it.id) !== String(id); });
   o.del = o.del || []; if (o.del.indexOf(String(id)) < 0) o.del.push(String(id));
@@ -11596,6 +11599,7 @@ function toggleRest(ds) {
   if ($("calOv") && $("calOv").style.display === "block") openCalDay(ds);
 }
 function calClearRest() {
+  if (!confirm("确定清空本月已设的所有休息日？清空后每天的目标会重新摊平。")) return;
   var k = monthTgtCurKey(), r = mtRangeOf(k), a = restAll(), keep = [];
   for (var i = 0; i < a.length; i++) if (a[i] < r[0] || a[i] > r[1]) keep.push(a[i]);
   localStorage.setItem(REST_K, JSON.stringify(keep));
@@ -11640,24 +11644,32 @@ function monthDayPlan(k) {
     for (m3 = 0; m3 < TYPES.length; m3++) ord.push(m3);
     ord.sort(function (a0, b0) { return (tw[TYPES[b0]].all || 0) - (tw[TYPES[a0]].all || 0); });
     for (var r2 = 0; r2 < rest; r2++) q[ord[r2 % ord.length]] += 1;
-    /* 我剪按比例拆到各类型（最大余额法，合计严格等于 meD） */
+    /* 我剪只在「这个类型本来就有我剪目标」的类型里分（切片/混剪我=0 就绝不给我），
+       按各类型的我剪目标做权重，合计严格等于 meD */
     var meQ = [], m3b;
     for (m3b = 0; m3b < TYPES.length; m3b++) meQ[m3b] = 0;
-    var rem = meD;
-    if (dayAll > 0 && meD > 0) {
+    if (meD > 0) {
+      var actI = [], wSum = 0;
       for (m3b = 0; m3b < TYPES.length; m3b++) {
-        var v0 = Math.min(q[m3b] || 0, Math.floor((q[m3b] || 0) * meD / dayAll));
-        meQ[m3b] = v0; rem -= v0;
+        var twm = (tw[TYPES[m3b]] || {}).me || 0;
+        if (twm > 0) { actI.push(m3b); wSum += twm; }
       }
-      var ord3 = [];
-      for (m3b = 0; m3b < TYPES.length; m3b++) ord3.push(m3b);
-      ord3.sort(function (a0, b0) {
-        var fa = (q[b0] || 0) * meD / dayAll - Math.floor((q[b0] || 0) * meD / dayAll);
-        var fb = (q[a0] || 0) * meD / dayAll - Math.floor((q[a0] || 0) * meD / dayAll);
-        return fa - fb;
-      });
-      for (var k3 = 0; k3 < ord3.length && rem > 0; k3++) { var i3 = ord3[k3]; if (meQ[i3] < (q[i3] || 0)) { meQ[i3]++; rem--; } }
-      for (m3b = 0; m3b < TYPES.length && rem > 0; m3b++) { var ad = Math.min((q[m3b] || 0) - meQ[m3b], rem); if (ad > 0) { meQ[m3b] += ad; rem -= ad; } }
+      if (wSum > 0) {
+        var remW = meD;
+        for (var i4 = 0; i4 < actI.length; i4++) {
+          var j4 = actI[i4], v4 = Math.min(q[j4] || 0, Math.floor(meD * ((tw[TYPES[j4]] || {}).me || 0) / wSum));
+          meQ[j4] = v4; remW -= v4;
+        }
+        actI.slice().sort(function (a0, b0) {
+          var fa = meD * ((tw[TYPES[b0]] || {}).me || 0) / wSum - Math.floor(meD * ((tw[TYPES[b0]] || {}).me || 0) / wSum);
+          var fb = meD * ((tw[TYPES[a0]] || {}).me || 0) / wSum - Math.floor(meD * ((tw[TYPES[a0]] || {}).me || 0) / wSum);
+          return fa - fb;
+        }).forEach(function (j5) { if (remW > 0 && meQ[j5] < (q[j5] || 0)) { meQ[j5]++; remW--; } });
+        for (var i6 = 0; i6 < actI.length && remW > 0; i6++) {
+          var j6 = actI[i6], ad6 = Math.min((q[j6] || 0) - meQ[j6], remW);
+          if (ad6 > 0) { meQ[j6] += ad6; remW -= ad6; }
+        }
+      }
     }
     for (var m2 = 0; m2 < TYPES.length; m2++) {
       var ty = TYPES[m2], qq = q[m2] || 0, cw = tw[ty];
