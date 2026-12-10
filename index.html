@@ -10930,7 +10930,7 @@ function aReasonRows(ws) {
     var missAll = (aStore().misses || []).filter(function (m) { return m.ws === ws; });
     var seenM = {};
     missAll = missAll.filter(function (m) {
-      var kk = [m.date, m.t, m.p, m.link ? 1 : 0, m.mn, m.reason || ""].join("|");
+      var kk = String(m.id || [m.date, m.t, m.p, m.link ? 1 : 0, m.mn, m.reason || "", m.at || ""].join("|"));
       if (seenM[kk]) return false;
       seenM[kk] = 1; return true;
     });
