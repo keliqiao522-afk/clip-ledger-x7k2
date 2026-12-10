@@ -1367,7 +1367,27 @@ body.ro a[href],body.ro .linkcell,body.ro .urlnk,body.ro .tab,body.ro .period bu
 #tgtOverlay{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(15,23,42,.5);z-index:99999;display:none;overflow:auto;padding:56px 12px 40px;-webkit-overflow-scrolling:touch}
 #mtBox.tgtModal{max-width:880px;margin:0 auto;background:#fff;border-radius:14px;position:relative;box-shadow:0 24px 60px rgba(0,0,0,.3)}
 #mtCloseBtn{position:absolute;right:10px;top:10px;z-index:2}
-</style></head>
+</style>
+<style id="calCss">
+#calBox .calwrap{overflow-x:auto}
+#calGrid table.cal{width:100%;border-collapse:separate;border-spacing:6px;table-layout:fixed;min-width:820px}
+#calGrid table.cal th{font-size:12px;color:#6b7280;font-weight:600;padding:2px 0}
+#calGrid table.cal td{vertical-align:top;border:1px solid #e6e9ee;border-radius:10px;padding:6px 7px;height:72px;cursor:pointer;background:#fff;transition:.12s}
+#calGrid table.cal td:hover{border-color:#94a3b8}
+#calGrid table.cal td.empty{border:none;background:transparent;cursor:default}
+#calGrid table.cal td.rest{background:#f8fafc;border-style:dashed;color:#94a3b8}
+#calGrid table.cal td.today{box-shadow:0 0 0 2px #2563eb inset}
+#calGrid .dnum{font-size:12px;font-weight:700;color:#111827}
+#calGrid td.rest .dnum{color:#94a3b8}
+#calGrid .dme{font-size:12px;color:#0f766e;margin-top:3px}
+#calGrid .dsub{font-size:12px;color:#b45309}
+#calGrid .dtot{font-size:11px;color:#6b7280;margin-top:1px}
+#calGrid .drest{font-size:12px;color:#94a3b8;margin-top:8px}
+#calGrid td.wk{background:#f8fafc;cursor:default;border:none;text-align:center;color:#334155;font-size:12px;line-height:1.7}
+#calSummary{display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:13px;margin:2px 0 8px}
+#calSummary b{font-size:15px}
+</style>
+</head>
 <body>
 <script>
 (function () {
@@ -1704,6 +1724,20 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
     <p class="legend" style="margin:0 0 12px">每周一张表：周次、发布账号、周度目标、各类产出形式（挂链 / 不挂链）+ 资金申请 / 模特 / 协助。款号在「每日计划」里按天填，这里自动汇总。</p>
     <div id="sheetList"></div>
   </div>
+
+
+<div class="box" id="calBox">
+  <div class="listhead">
+    <h2>月度目标 → 每日看板（月历）</h2>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <input type="month" id="calMonth" onchange="calSetMonth(this.value)" style="padding:6px 8px;font-size:13px;border:1px solid #dfe3e8;border-radius:8px">
+      <button class="mini" onclick="calClearRest()">清空休息日</button>
+    </div>
+  </div>
+  <p class="legend" style="margin:0 0 8px">按「月度目标」摊到每一天：总量 ÷ 可用天数，先保证整月合计＝月度目标。点某一天就把它设成<b>休息日</b>（再点一次取消），剩下的天数自动重算每天要剪几条。</p>
+  <div id="calSummary"></div>
+  <div class="calwrap"><div id="calGrid"></div></div>
+</div>
 
 <details class="minor" id="mtBox">
     <summary>月度目标设定（兜底用，<span id="mtRangeLabel">自然月 1 日～月底</span>）<span class="tag">单独一套，只有当某一周没建周计划表时才用它兜底；日常请直接改「周计划表」</span></summary>
@@ -2339,7 +2373,7 @@ function switchTab(name) {
   if (name === "prog") { renderProg(); }
   if (name === "plan") { renderPlans(); }
   if (name === "result") { renderResults(); }
-  if (name === "sheet") { renderSheetList(); }
+  if (name === "sheet") { renderSheetList(); try { renderCalBoard(); } catch (e) { } }
   if (name === "shoot") { renderShootPlan(); }
 }
 
@@ -2586,6 +2620,7 @@ function renderMonthTgt() {
       + '<td style="text-align:center"><input type="number" min="0" step="1" id="mtXC' + i + '" value="' + (r.xc || "") + '" oninput="calcMonthTgt()" placeholder="XC"><div id="mtSugXC' + i + '" style="font-size:10px;color:#94a3b8;margin-top:2px;line-height:1.2">建议 —</div></td></tr>';
   }
   $("mtBody").innerHTML = html;
+  try { renderCalBoard(); } catch (e) { }
   var tbl = $("mtBody").parentNode, hint = $("mtEmptyHint");
   if (!hint) { hint = document.createElement("div"); hint.id = "mtEmptyHint"; hint.className = "legend"; hint.style.margin = "8px 0 0"; if (tbl && tbl.parentNode) tbl.parentNode.insertBefore(hint, tbl.nextSibling); }
   var rec = monthTgtAll()[k];
@@ -11218,7 +11253,111 @@ window.addEventListener("load", function () {
     setTimeout(function(){try{aPushCloud();}catch(e3){}},1500);
     setInterval(function(){try{if(!document.hidden)aPushCloud();}catch(e3b){}},60000);
   }
-}catch(e){}});</script>
+}catch(e){}});
+
+</script>
+
+<script>
+/* ===== 月度目标 → 每日看板 ===== */
+var REST_K = "clipRestDaysV1";
+function restAll() { try { return JSON.parse(localStorage.getItem(REST_K) || "[]") || []; } catch (e) { return []; } }
+function restSet() { var o = {}, a = restAll(); for (var i = 0; i < a.length; i++) o[a[i]] = 1; return o; }
+function calSetMonth(v) {
+  if (!v) return;
+  if ($("mtMonth")) $("mtMonth").value = v;
+  try { renderMonthTgt(); } catch (e) { }
+  renderCalBoard();
+}
+function toggleRest(ds) {
+  var a = restAll(), i = a.indexOf(ds);
+  if (i >= 0) a.splice(i, 1); else a.push(ds);
+  localStorage.setItem(REST_K, JSON.stringify(a));
+  renderCalBoard();
+}
+function calClearRest() {
+  var k = monthTgtCurKey(), r = mtRangeOf(k), a = restAll(), keep = [];
+  for (var i = 0; i < a.length; i++) if (a[i] < r[0] || a[i] > r[1]) keep.push(a[i]);
+  localStorage.setItem(REST_K, JSON.stringify(keep));
+  renderCalBoard();
+}
+/* 把 total 条摊到 n 天：先整除，余数均匀撒开（不是全堆在月初） */
+function spread(total, n) {
+  var out = [], i;
+  if (n <= 0) return out;
+  var b = Math.floor(total / n), rem = total - b * n;
+  for (i = 0; i < n; i++) out.push(b);
+  for (i = 0; i < rem; i++) out[Math.floor((i + 0.5) * n / rem)] += 1;
+  return out;
+}
+function calBoardData() {
+  var k = monthTgtCurKey(), d = monthTgtData(k), rs = restSet();
+  var meL = 0, meN = 0, sb = 0, yh = 0, xc = 0, i, t;
+  for (i = 0; i < TYPES.length; i++) {
+    t = TYPES[i];
+    meL += num(d[t].link); meN += num(d[t].nolink); sb += num(d[t].sub);
+    yh += num(d[t].yh); xc += num(d[t].xc);
+  }
+  var r = mtRangeOf(k), days = [], cur = r[0];
+  while (cur <= r[1]) { days.push(cur); cur = ymd(new Date(new Date(cur + "T00:00:00").getTime() + 86400000)); }
+  var work = days.filter(function (x) { return !rs[x]; });
+  var dl = spread(meL, work.length), dn = spread(meN, work.length), ds = spread(sb, work.length);
+  var map = {};
+  for (i = 0; i < work.length; i++) map[work[i]] = { l: dl[i], n: dn[i], s: ds[i] };
+  return { k: k, range: r, days: days, work: work.length, rest: days.length - work.length, map: map, meL: meL, meN: meN, sb: sb, yh: yh, xc: xc };
+}
+function renderCalBoard() {
+  if (!$("calGrid")) return;
+  var k = monthTgtCurKey();
+  if ($("calMonth")) $("calMonth").value = mtBaseOf(k);
+  var D = calBoardData(), rs = restSet(), tk = today();
+  var me = D.meL + D.meN, tot = me + D.sb;
+  if ($("calSummary")) {
+    var avg = D.work ? (tot / D.work) : 0;
+    $("calSummary").innerHTML = tot
+      ? '<span>整月剪辑 <b>' + tot + '</b> 条（我 <b>' + me + '</b> ＋ A <b>' + D.sb + '</b>）</span>'
+        + '<span>· 可用 <b>' + D.work + '</b> 天</span>'
+        + '<span>· 日均 <b>' + (Math.round(avg * 10) / 10) + '</b> 条</span>'
+        + '<span>· 休息 <b>' + D.rest + '</b> 天</span>'
+        + '<span style="color:#6b7280">· YH ' + D.yh + ' / XC ' + D.xc + '（在下方「月度目标」里填，这里只摊总量）</span>'
+      : '<span style="color:#dc2626">这个月还没填「月度目标」，先在下面填数，这里就会自动排出每天的条数。</span>';
+  }
+  var wd = ["一", "二", "三", "四", "五", "六", "日"];
+  var html = '<table class="cal"><thead><tr>';
+  for (var w = 0; w < 7; w++) html += '<th>' + wd[w] + '</th>';
+  html += '<th>本周</th></tr></thead><tbody>';
+  var first = new Date(D.range[0] + "T00:00:00");
+  var lead = (first.getDay() || 7) - 1;
+  var cellIdx = 0, row = [], rowSum = 0, wsum = 0;
+  function closeRow() {
+    while (row.length < 7) row.push('<td class="empty"></td>');
+    html += '<tr>' + row.join("") + '<td class="wk">' + (rowSum ? '本周<br><b>' + rowSum + '</b>' : '—') + '</td></tr>';
+    row = []; rowSum = 0;
+  }
+  for (var p = 0; p < lead; p++) { row.push('<td class="empty"></td>'); cellIdx++; }
+  for (var i = 0; i < D.days.length; i++) {
+    var ds = D.days[i], o = D.map[ds];
+    var day = num(ds.slice(8, 10));
+    var cls = "d" + (rs[ds] ? " rest" : "") + (ds === tk ? " today" : "");
+    var inner = '<div class="dnum">' + day + '</div>';
+    if (rs[ds]) inner += '<div class="drest">休</div>';
+    else if (o) {
+      var mt2 = o.l + o.n;
+      inner += '<div class="dme">我 ' + mt2 + (o.l ? '（挂' + o.l + '）' : '') + '</div>'
+        + '<div class="dsub">A ' + o.s + '</div>'
+        + '<div class="dtot">合 ' + (mt2 + o.s) + '</div>';
+      rowSum += mt2 + o.s;
+    } else inner += '<div class="drest">—</div>';
+    row.push('<td class="' + cls + '" data-ds="' + ds + '" onclick="toggleRest(\'' + ds + '\')">' + inner + '</td>');
+    cellIdx++;
+    if (cellIdx % 7 === 0) { wsum += rowSum; closeRow(); }
+  }
+  if (row.length) { wsum += rowSum; closeRow(); }
+  html += '</tbody></table>';
+  $("calGrid").innerHTML = html;
+}
+/* 打开「目标计划」页 / 首次加载时也渲染一次月历 */
+setTimeout(function () { try { renderCalBoard(); } catch (e) { } }, 900);
+</script>
 </body>
 </html>
 
