@@ -3054,7 +3054,7 @@ function uniqWhy(t) {
   return out.join("；");
 }
 var REC_FILTER = { mode: "all", from: "", to: "" };
-var REC_PAGE = 1, REC_PAGE_SIZE = 20;
+var REC_PAGE = 1, REC_PAGE_SIZE = 8;
 function recPageGo(n) { REC_PAGE = n; renderRecords(); }
 function recKw() { REC_PAGE = 1; debInput("kw", renderRecords); }
 function recFilterRange() {
