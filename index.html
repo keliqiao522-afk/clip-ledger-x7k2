@@ -1393,9 +1393,8 @@ body.mode-a h1 { font-size: 22px; }
 </style>
 
 <style id="recFootCss">
-.recwrap{max-height:62vh;overflow:auto}
-.rec thead th{position:sticky;top:0;background:#f7f9fc;z-index:3}
-.rec tfoot td{position:sticky;bottom:0;background:#f2f6fc;border-top:2px solid #dbe4f0;font-weight:700;color:#1f2937;z-index:4;box-shadow:0 -2px 6px rgba(16,24,40,.06)}
+.recwrap{overflow-x:auto}
+.rec tfoot td{background:#f7f9fc;border-top:2px solid #e3e9f2;font-weight:700;color:#1f2937}
 .rec tfoot tr.tot td{font-size:13px}
 </style>
 <style id="glanceCss">
@@ -1731,7 +1730,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 </details>
 
   <div class="box">
-    <div class="listhead"><h2>已登记记录（一天一笔 · 自动进周/月统计）</h2><input id="kw" placeholder="搜日期 / 备注 / 素材" oninput="debInput('kw',renderRecords)"></div>
+    <div class="listhead"><h2>已登记记录（一天一笔 · 自动进周/月统计）</h2><input id="kw" placeholder="搜日期 / 备注 / 素材" oninput="recKw()"></div>
     <div class="nav" style="gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 8px;font-size:12px">
       <button class="mini" id="rfWeek" onclick="setRecFilter('week')">本周</button>
       <button class="mini" id="rfMonth" onclick="setRecFilter('month')">本月</button>
@@ -1744,6 +1743,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
       <span id="recCount" style="color:#374151;font-weight:600"></span>
     </div>
     <div class="scroll recwrap"><table class="rec"><thead id="recHead"></thead><tbody id="recBody"></tbody><tfoot id="recFoot"></tfoot></table></div>
+    <div id="recPager"></div>
     <p class="legend">单元格为「挂链 / 不挂链」；点「明细」展开当天剪的具体素材。账号和款号也在列表里，导出 CSV 会带上。</p>
   </div>
 
@@ -1767,7 +1767,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
       </div>
     </div>
     <!-- 所选日期范围的剪辑数量（独立一块，不受「本期/自然月」影响） -->
-    <div class="box" style="padding:12px 14px;margin-bottom:10px" id="rgBox">
+    <div class="box" style="display:none" id="rgBox">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px">
         <h2 style="margin:0">所选这一段的剪辑数量 <span id="rgScopeLabel" style="font-size:12px;color:#2563eb;font-weight:600"></span></h2>
         <span style="font-size:12px;color:#6b7280">改上面的日期就跟着变；这块只算你选的日期范围，不动下面的本期/自然月</span>
@@ -3054,6 +3054,9 @@ function uniqWhy(t) {
   return out.join("；");
 }
 var REC_FILTER = { mode: "all", from: "", to: "" };
+var REC_PAGE = 1, REC_PAGE_SIZE = 20;
+function recPageGo(n) { REC_PAGE = n; renderRecords(); }
+function recKw() { REC_PAGE = 1; debInput("kw", renderRecords); }
 function recFilterRange() {
   if (REC_FILTER.mode === "custom") return { start: REC_FILTER.from || "", end: REC_FILTER.to || "" };
   if (REC_FILTER.mode === "week") { var ws = mondayOf(today()); return { start: ws, end: weekEndOf(ws) }; }
@@ -3062,7 +3065,7 @@ function recFilterRange() {
   return { start: "", end: "" };
 }
 function setRecFilter(m) {
-  REC_FILTER.mode = m; REC_FILTER.from = ""; REC_FILTER.to = "";
+  REC_FILTER.mode = m; REC_FILTER.from = ""; REC_FILTER.to = ""; REC_PAGE = 1;
   var r = recFilterRange();
   if ($("recFrom")) $("recFrom").value = r.start || "";
   if ($("recTo")) $("recTo").value = r.end || "";
@@ -3070,7 +3073,7 @@ function setRecFilter(m) {
 }
 function recCustomRange() {
   var a = $("recFrom") ? $("recFrom").value : "", b = $("recTo") ? $("recTo").value : "";
-  REC_FILTER.mode = "custom"; REC_FILTER.from = a; REC_FILTER.to = b;
+  REC_FILTER.mode = "custom"; REC_FILTER.from = a; REC_FILTER.to = b; REC_PAGE = 1;
   renderRecords();
 }
 function renderRecords() {
@@ -3107,8 +3110,20 @@ function renderRecords() {
       + "<td><b>" + grand + "</b></td><td colspan=\"4\"></td></tr>";
   }
   if ($("recCount")) $("recCount").textContent = "这一段 " + list.length + " 笔 · 共 " + grand + " 条" + (rf.start ? "（" + mds(rf.start) + " ~ " + mds(rf.end || rf.start) + "）" : "");
+  var pages = Math.max(1, Math.ceil(list.length / REC_PAGE_SIZE));
+  if (REC_PAGE > pages) REC_PAGE = pages;
+  if (REC_PAGE < 1) REC_PAGE = 1;
+  var pageList = list.slice((REC_PAGE - 1) * REC_PAGE_SIZE, REC_PAGE * REC_PAGE_SIZE);
+  if ($("recPager")) {
+    $("recPager").innerHTML = '<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:10px;font-size:12px;color:#6b7280">'
+      + "<span>第 <b style='color:#1f2937'>" + REC_PAGE + "</b> / " + pages + " 页 · 每页 " + REC_PAGE_SIZE + " 笔 · 共 " + list.length + " 笔</span>"
+      + '<div style="display:flex;gap:6px">'
+      + '<button class="mini" ' + (REC_PAGE <= 1 ? "disabled" : "") + ' onclick="recPageGo(' + (REC_PAGE - 1) + ')">‹ 上一页</button>'
+      + '<button class="mini" ' + (REC_PAGE >= pages ? "disabled" : "") + ' onclick="recPageGo(' + (REC_PAGE + 1) + ')">下一页 ›</button>'
+      + "</div></div>";
+  }
   if (!list.length) { $("recBody").innerHTML = '<tr><td colspan="' + (TYPES.length + 8) + '"><div class="empty">这段时间还没有记录，换个时间段或点「全部」看看</div></td></tr>'; return; }
-  $("recBody").innerHTML = list.map(function (r) {
+  $("recBody").innerHTML = pageList.map(function (r) {
     var sum = 0, hasDetail = false, dets = [];
     TYPES.forEach(function (t) {
       var it = r.items[t];
