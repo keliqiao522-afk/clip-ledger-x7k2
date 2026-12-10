@@ -10941,8 +10941,16 @@ function aReasonRows(ws) {
       var mm = missAll.filter(function (m) { return m.date === r.ds; });
       if (!ms && !ml && !mm.length) return;
       var note = aDayNote(r.ds) || "";
-      var mtxt = mm.map(function (m) {
-        return m.t + "·" + m.p + (m.link ? "·挂链" : "·不挂链") + " 未完成 " + m.mn + " 条" + (m.reason ? "（" + m.reason + "）" : "");
+      /* 同一天、同类型、同项目、同原因的未完成合并成一条显示，条数累加 */
+      var agg = {}, aorder = [];
+      mm.forEach(function (m) {
+        var ak = [m.t, m.p, m.link ? 1 : 0, m.reason || ""].join("|");
+        if (!agg[ak]) { agg[ak] = { t: m.t, p: m.p, link: m.link, r: m.reason || "", n: 0 }; aorder.push(ak); }
+        agg[ak].n += num(m.mn) || 0;
+      });
+      var mtxt = aorder.map(function (ak) {
+        var a = agg[ak];
+        return a.t + "·" + a.p + (a.link ? "·挂链" : "·不挂链") + " 未完成 " + a.n + " 条" + (a.r ? "（" + a.r + "）" : "");
       }).join("；");
       if (mtxt) note = (!note || mtxt.indexOf(note) > -1) ? mtxt : (note + "；" + mtxt);
       note = uniqWhy(note) || note;
