@@ -9712,8 +9712,32 @@ function aStore() {
     return o;
   } catch (e) { return { items: [], notes: {} }; }
 }
+var A_SNAP_K = "clipASnapV1";
+function aSnap(o) {
+  try {
+    var arr = []; try { arr = JSON.parse(localStorage.getItem(A_SNAP_K) || "[]") || []; } catch (e0) { arr = []; }
+    var txt = JSON.stringify({ items: o.items || [], misses: o.misses || [], dayNotes: o.dayNotes || {}, rowNotes: o.rowNotes || {}, del: o.del || [] });
+    if (arr.length && arr[0].t === txt) return;
+    arr.unshift({ at: Date.now(), t: txt });
+    localStorage.setItem(A_SNAP_K, JSON.stringify(arr.slice(0, 40)));
+    localStorage.setItem("clipASnapLastV1", String(Date.now()));
+  } catch (e) { }
+}
+function aSnapRestore(i) {
+  try {
+    var arr = JSON.parse(localStorage.getItem(A_SNAP_K) || "[]") || [];
+    var it = arr[i]; if (!it) { alert("找不到这一版快照"); return; }
+    if (!confirm("恢复 " + new Date(it.at).toLocaleString() + " 这一版？当前本机数据会被覆盖。")) return;
+    var o = JSON.parse(it.t);
+    o.notes = {}; o.rowNotes = o.rowNotes || {}; o.del = o.del || [];
+    aSaveStore(o);
+    alert("已恢复，正在重新同步");
+    try { aRefreshNow(); renderA(); } catch (e2) { }
+  } catch (e) { alert("恢复失败：" + e.message); }
+}
 function aSaveStore(o, noPush) {
   try { localStorage.setItem(KEY_A, JSON.stringify(o)); } catch (e) { }
+  if (!noPush) aSnap(o);
   if (!noPush && aMode()) { try { aPushCloud(); } catch (e) { } }
 }
 function aItemsOf(ws) {
@@ -10004,6 +10028,18 @@ function aPushState(s) { try { var e = $("aSyncChip"); if (e) {
       e.textContent = m[s] || m.fail;
       e.style.color = (s === "ok" || s === "cloud" || s === "net") ? "#059669" : (s === "ing" ? "#2563eb" : "#b45309");
     } } catch (e2) { } }
+function aStoreSig() {
+  try {
+    var o = aStore();
+    return JSON.stringify({ i: (o.items || []).filter(function (x) { return !x.rx; }), m: (o.misses || []).filter(function (x) { return !x.rx; }), d: o.dayNotes || {}, r: o.rowNotes || {} });
+  } catch (e) { return ""; }
+}
+function aPushIfDirty() {
+  try {
+    var sig = aStoreSig(), last = localStorage.getItem("clipAPushSigV1") || "";
+    if (sig && sig !== last) aPushCloud();
+  } catch (e) { }
+}
 function aPushCloud() {
   try {
     var o = aStore();
@@ -10023,7 +10059,13 @@ function aPushCloud() {
     var idx = 0, okAll = true;
     function next() {
       if (idx >= chunks.length) {
-        if (okAll) { try { localStorage.setItem(A_PUSH_T, String(Date.now())); } catch (e1) { } }
+        if (okAll) {
+          try { localStorage.setItem(A_PUSH_T, String(Date.now())); } catch (e1) { }
+          try { localStorage.setItem("clipAPushSigV1", aStoreSig()); } catch (e2) { }
+        } else if (!aPushCloud._retry) {
+          aPushCloud._retry = 1;
+          setTimeout(function () { aPushCloud._retry = 0; try { aPushCloud(); } catch (e3) { } }, 5000);
+        }
         aPushState(okAll ? "ok" : "fail");
         return;
       }
@@ -10281,6 +10323,7 @@ function aPullCloudLog() {
       try { localStorage.setItem(KEY_A, JSON.stringify(o)); } catch (eA) { }
       var dc = false; try { dc = aMergeIntoData(); } catch (e9) { }
       if (changed || dc) { try { aSaveStore(o, true); } catch (eS) { } try { renderSheetList(); renderWeekDone(); refreshProg(); } catch (e) { } }
+      try { localStorage.setItem("clipALogBakV1_" + today(), JSON.stringify(o)); } catch (eB) { }
       aMarkSync();
     }).catch(function () { });
   setTimeout(function () { try { aMarkSync(); } catch (e) { } }, 2500);
@@ -11067,6 +11110,12 @@ window.addEventListener("load", function () {
   setInterval(function(){try{aPullCloud();}catch(eP){}},12000);
   setInterval(function(){try{aPullCloudLog();}catch(eL2){}},30000);
   setTimeout(function(){try{aRefreshNow();}catch(eI){}},1500);
+  try {
+    window.addEventListener("pagehide", function () { try { if (aMode()) aPushIfDirty(); } catch (e) { } });
+    window.addEventListener("beforeunload", function () { try { if (aMode()) aPushIfDirty(); } catch (e) { } });
+    document.addEventListener("visibilitychange", function () { if (document.hidden) { try { if (aMode()) aPushIfDirty(); } catch (e) { } } });
+    setInterval(function () { if (!document.hidden) { try { if (aMode()) aPushIfDirty(); } catch (e) { } } }, 30000);
+  } catch (eL) { }
   if (aMode()) { setTimeout(aPullPlanCloud, 500); setInterval(aPullPlanCloud, 300000); }
   if(!aMode()){
     setTimeout(function(){try{dedupAData();aMergeIntoData();}catch(e4){}},1200);
