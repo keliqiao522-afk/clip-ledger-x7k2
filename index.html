@@ -10235,13 +10235,58 @@ function aPullCloud() {
         aSaveStore(o, true);
         try { if (window.__pushOneKey) window.__pushOneKey(KEY_A, localStorage.getItem(KEY_A) || "{}"); } catch (eK) { }
         try { renderSheetList(); renderWeekDone(); refreshProg(); } catch (e) { }
+        try { aMarkSync(); } catch (eT) { }
         try { toast("已同步 A 剪辑交上来的登记"); } catch (e) { }
       }
     });
   }).catch(function () { });
 }
+function aMarkSync() {
+  var d = new Date(), z = function (n) { return (n < 10 ? "0" : "") + n; };
+  window.__aSyncAt = z(d.getHours()) + ":" + z(d.getMinutes()) + ":" + z(d.getSeconds());
+  var el = $("aSyncTxt"); if (el) el.textContent = window.__aSyncAt;
+}
+/* 云端 app_state 兜底：中转（ntfy）只缓存约 12 小时，A 直写的云端这份更全 */
+function aPullCloudLog() {
+  var c = window.__cloud || {};
+  if (!c.full || !c.key) return;
+  fetch(c.full + "?select=value&key=eq." + KEY_A + "&apikey=" + encodeURIComponent(c.key))
+    .then(function (r) { return r.ok ? r.json() : []; })
+    .then(function (rows) {
+      if (!rows || !rows.length) return;
+      var cloud = null; try { cloud = JSON.parse(String(rows[0].value || "null")); } catch (e0) { return; }
+      if (!cloud) return;
+      var o = aStore(), changed = false;
+      o.items = o.items || []; o.misses = o.misses || [];
+      var del = {}; (o.del || []).forEach(function (id) { del[String(id)] = 1; });
+      var idx = {}; o.items.forEach(function (it, i) { idx[String(it.id)] = i; });
+      (cloud.items || []).forEach(function (it) {
+        if (!it || !it.id || del[String(it.id)]) return;
+        var i = idx[String(it.id)];
+        if (i === undefined) { it.rx = 1; o.items.push(it); idx[String(it.id)] = o.items.length - 1; changed = true; }
+        else if (String(it.at || "") > String(o.items[i].at || "")) { o.items[i] = it; changed = true; }
+      });
+      var mi = {}; o.misses.forEach(function (m) { mi[String(m.id)] = 1; });
+      (cloud.misses || []).forEach(function (m) {
+        if (!m || !m.id || del[String(m.id)] || mi[String(m.id)]) return;
+        m.rx = 1; o.misses.push(m); mi[String(m.id)] = 1; changed = true;
+      });
+      o.dayNotes = o.dayNotes || {};
+      for (var k in (cloud.dayNotes || {})) if (cloud.dayNotes[k] && o.dayNotes[k] !== cloud.dayNotes[k]) { o.dayNotes[k] = cloud.dayNotes[k]; changed = true; }
+      o.rowNotes = o.rowNotes || {};
+      for (var k2 in (cloud.rowNotes || {})) {
+        o.rowNotes[k2] = o.rowNotes[k2] || {};
+        for (var t6 in cloud.rowNotes[k2]) if (cloud.rowNotes[k2][t6] && o.rowNotes[k2][t6] !== cloud.rowNotes[k2][t6]) { o.rowNotes[k2][t6] = cloud.rowNotes[k2][t6]; changed = true; }
+      }
+      try { localStorage.setItem(KEY_A, JSON.stringify(o)); } catch (eA) { }
+      var dc = false; try { dc = aMergeIntoData(); } catch (e9) { }
+      if (changed || dc) { try { aSaveStore(o, true); } catch (eS) { } try { renderSheetList(); renderWeekDone(); refreshProg(); } catch (e) { } }
+      aMarkSync();
+    }).catch(function () { });
+}
 function aRefreshNow() {
   try { aPullCloud(); } catch (e) { }
+  try { aPullCloudLog(); } catch (eL) { }
   setTimeout(function () { try { renderA(); } catch (e) { } }, 600);
 }
 
@@ -10626,7 +10671,15 @@ function aReasonRows(ws) {
   var out = [];
   try {
     var missAll = (aStore().misses || []).filter(function (m) { return m.ws === ws; });
+    var seenM = {};
+    missAll = missAll.filter(function (m) {
+      var kk = [m.date, m.t, m.p, m.link ? 1 : 0, m.mn, m.reason || ""].join("|");
+      if (seenM[kk]) return false;
+      seenM[kk] = 1; return true;
+    });
+    var td0 = today();
     aDailyRows(ws).forEach(function (r) {
+      if (r.ds > td0) return;
       var ms = Math.max(0, r.tgtS - r.me.s), ml = Math.max(0, r.tgtL - r.me.l);
       var mm = missAll.filter(function (m) { return m.date === r.ds; });
       if (!ms && !ml && !mm.length) return;
@@ -10635,6 +10688,7 @@ function aReasonRows(ws) {
         return m.t + "·" + m.p + (m.link ? "·挂链" : "·不挂链") + " 未完成 " + m.mn + " 条" + (m.reason ? "（" + m.reason + "）" : "");
       }).join("；");
       if (mtxt) note = note ? (note + "；" + mtxt) : mtxt;
+      note = uniqWhy(note) || note;
       out.push({
         ds: r.ds, kind: (ms ? "切片" : "") + (ms && ml ? "＋" : "") + (ml ? "挂链" : "") + (!ms && !ml && mm.length ? "（按登记）" : ""),
         prog: r.me.s + "/" + r.tgtS + " ｜ " + r.me.l + "/" + r.tgtL,
@@ -10654,7 +10708,9 @@ function renderAReasons(ws) {
   var rows = aReasonRows(ws);
   var gaps = rows.filter(function (r) { return r.miss !== ""; });
   var cov = gaps.filter(function (r) { return r.note; }).length;
-  var html = '<div class="listhead" style="margin:16px 0 8px"><h2 style="font-size:15px">A 未完成原因（A 工作台填的，自动同步到这里）</h2></div>';
+  var html = '<div class="listhead" style="margin:16px 0 8px"><h2 style="font-size:15px">A 未完成原因（A 工作台填的，自动同步到这里）</h2>'
+    + '<span style="display:flex;gap:8px;align-items:center"><span style="font-size:12px;color:#6b7280">最后同步 <b id="aSyncTxt">' + (window.__aSyncAt ? window.__aSyncAt : "—") + '</b></span>'
+    + '<button class="mini" onclick="aRefreshNow();setTimeout(function(){try{renderWeekDone();}catch(e){}},900)">立即同步</button></span></div>';
   if (!rows.length) {
     box.innerHTML = html + '<p class="legend" style="margin:0">本周 A 的每日指标都达标，没有未完成项。</p>';
     return;
@@ -10665,7 +10721,7 @@ function renderAReasons(ws) {
       + '<td style="color:' + (r.note ? "#111827" : "#dc2626") + '">' + (r.note ? esc(r.note) : "（A 没写原因）") + "</td></tr>";
   });
   html += "</tbody></table></div>";
-  html += '<p class="legend">本周有缺口 ' + gaps.length + " 天，其中已写原因 " + cov + " 天；共 " + rows.length + " 行。</p>";
+  html += '<p class="legend">本周有缺口 ' + gaps.length + " 天，其中已写原因 " + cov + " 天；共 " + rows.length + " 行（只列到今天，未来日期不占行）。</p>";
   box.innerHTML = html;
 }
 function exportWeekDone(fmt, wsOpt, withReasons) {
@@ -11008,6 +11064,7 @@ window.addEventListener("load", function () {
 <script>window.addEventListener('load',function(){try{
   setTimeout(aPullCloud,800);
   setInterval(function(){try{aPullCloud();}catch(eP){}},12000);
+  setInterval(function(){try{aPullCloudLog();}catch(eL2){}},30000);
   if (aMode()) { setTimeout(aPullPlanCloud, 500); setInterval(aPullPlanCloud, 300000); }
   if(!aMode()){
     setTimeout(function(){try{dedupAData();aMergeIntoData();}catch(e4){}},1200);
