@@ -1542,7 +1542,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 @media(max-width:860px){.stats.k4,.stats.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
-<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-11q · 480均摊</span></h1>
+<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-11r · 480均摊</span></h1>
 <p class="sub">素材台账 · 周计划 · 执行结果，自动同步到云端</p>
 
 <div class="tabs">
@@ -6929,6 +6929,7 @@ function applyMonthTgtToWeek(i) {
   var mm = _mtWeekCombined(rec.ws) || _mtBuildMonth(k, list);
   if (!mm) { try { alert("月度目标是空的，先在「⚙ 设定目标」里填好再点。"); } catch (e) { } return; }
   var res = _mtWriteWeek(rec, mm, (mm.months ? 0 : idx));
+  try { rec.goal = String(res.q); } catch (e0) { }
   try { refreshWeekTable(i); } catch (e1) { }
   try { saveWeekCard(i); } catch (e2) { }
   try {
@@ -6948,6 +6949,7 @@ function applyMonthTgtToAllWeeks(i) {
     var rw = ensureWeekTable(list[w]);
     var mmw = _mtWeekCombined(list[w]);
     var res = mmw ? _mtWriteWeek(rw, mmw, 0) : _mtWriteWeek(rw, mm, w);
+    try { rw.goal = String(res.q); } catch (e0) { }
     var iw = weekTables.indexOf(rw);
     if (iw >= 0) { try { refreshWeekTable(iw); } catch (e) { } }
     sum += res.q;
