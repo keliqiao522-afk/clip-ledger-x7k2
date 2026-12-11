@@ -1542,7 +1542,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 @media(max-width:860px){.stats.k4,.stats.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
-<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-11n · 480均摊</span></h1>
+<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-11o · 480均摊</span></h1>
 <p class="sub">素材台账 · 周计划 · 执行结果，自动同步到云端</p>
 
 <div class="tabs">
@@ -6749,6 +6749,28 @@ function _fixSum(arr, want) {
   }
 }
 /* 行合计、列合计都严格对上的整数分配 */
+function _fillUnder(Qm, rowTot) {
+  var out = [], i, j;
+  for (i = 0; i < Qm.length; i++) {
+    var q = Qm[i] || [], total = 0;
+    for (j = 0; j < q.length; j++) total += q[j];
+    var want = Math.min(rowTot[i] || 0, total), r = [], used = 0, fr = [];
+    if (!total || want <= 0) { for (j = 0; j < q.length; j++) r.push(0); out.push(r); continue; }
+    for (j = 0; j < q.length; j++) {
+      var v = want * q[j] / total, fl = Math.min(q[j], Math.floor(v));
+      r.push(fl); used += fl; fr.push([v - fl, j]);
+    }
+    fr.sort(function (a, b) { return b[0] - a[0]; });
+    var g = 0;
+    while (used < want && g < 500) {
+      var idx = fr[g % q.length][1];
+      if (r[idx] < q[idx]) { r[idx]++; used++; }
+      g++;
+    }
+    out.push(r);
+  }
+  return out;
+}
 function _seqFill(rowTot, colTot) {
   var R = rowTot.length, C = colTot.length, rem = rowTot.slice(), m = [], i, j;
   for (i = 0; i < R; i++) { m.push([]); for (j = 0; j < C; j++) m[i].push(0); }
@@ -6813,7 +6835,7 @@ function _mtBuildMonth(k, list) {
     colL.push(Math.min(colQ[j], RULE_LINK_DAY * daysOfWeek[j]));
   }
   _fixSum(colQ, qT); _fixSum(colM, mT); _fixSum(colY, yT);
-  var Qm = _seqFill(QT, colQ), Mm = _seqFill(MT, colM), Ym = _seqFill(YT, colY);
+  var Qm = _seqFill(QT, colQ), Mm = _fillUnder(Qm, MT), Ym = _fillUnder(Qm, YT);
   /* 挂链：满周 28 条，月初月末的半周按 28×(工作日/6) 折；按各形式月度挂链占比分（口播恒为 0） */
   var Lm = [];
   for (i = 0; i < TYPES.length; i++) { Lm.push([]); for (j = 0; j < n; j++) Lm[i].push(0); }
@@ -6837,7 +6859,11 @@ function _mtWriteWeek(rec, mm, w) {
   var sumQ = 0, sumYH = 0, lines = [];
   for (var i = 0; i < TYPES.length; i++) {
     var t = TYPES[i], q = mm.Q[i][w], l = Math.min(q, mm.L[i][w]), nn = q - l;
-    var me = Math.min(q, mm.M[i][w]), sub = q - me;
+    var me = Math.min(q, mm.M[i][w]);
+    var _ot = (mm.d && mm.d[t]) || {};
+    var _aShare = num(_ot.sub) + num(_ot.linkSub), _mShare = num(_ot.nolink) + num(_ot.link);
+    if (_aShare <= 0) me = q; else if (_mShare <= 0) me = 0;
+    var sub = q - me;
     var yh = Math.min(q, mm.Y[i][w]);
     if (t === "混剪" && q > 0) {          /* 挂链每天 YH2 + XC2 */
       var need = Math.min(q, Math.round(l / 2));
