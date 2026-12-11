@@ -1542,7 +1542,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 @media(max-width:860px){.stats.k4,.stats.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
-<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-11b · 480均摊</span></h1>
+<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-11c · 480均摊</span></h1>
 <p class="sub">素材台账 · 周计划 · 执行结果，自动同步到云端</p>
 
 <div class="tabs">
@@ -11627,7 +11627,7 @@ function monthDayPlan(k) {
   var meT = 0, subT = 0, tw = {}, tall = 0;
   for (var j = 0; j < TYPES.length; j++) {
     var t = TYPES[j], l = num(md[t].link), nl = num(md[t].nolink), sb = num(md[t].sub);
-    tw[t] = { l: l, n: nl, me: l + nl, all: l + nl };
+    tw[t] = { l: l, n: nl, sub: sb, me: l + nl, all: l + nl + sb };
     meT += l + nl; subT += sb; tall += l + nl;
   }
   var tot = meT + subT, n = work.length, map = {};
@@ -11668,9 +11668,10 @@ function monthDayPlan(k) {
       var ty = TYPES[m2], cw = tw[ty];
       var aq = (alloc[ty] || [])[x] || 0;
       var mq = Math.min(aq, (meAlloc[ty] || [])[x] || 0);
-      var sh = cw.all > 0 ? cw.l / cw.all : 0;
-      var nl2 = Math.round(aq * sh), l2 = aq - nl2;
-      var rr = { link: l2, nolink: nl2, me: mq, sub: aq - mq };
+      var sh = (cw.l + cw.n) > 0 ? cw.l / (cw.l + cw.n) : 0;
+      var mine = Math.min(aq, mq);
+      var nl2 = Math.round(mine * sh), l2 = mine - nl2;
+      var rr = { link: l2, nolink: nl2, me: mine, sub: aq - mine };
       o.t[ty] = rr; o.me += rr.me; o.sub += rr.sub; o.link += rr.link; o.nolink += rr.nolink;
     }
     o.a = o.sub; o.tot = o.me + o.sub;
