@@ -1542,7 +1542,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 @media(max-width:860px){.stats.k4,.stats.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
-<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-11k · 480均摊</span></h1>
+<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-11l · 480均摊</span></h1>
 <p class="sub">素材台账 · 周计划 · 执行结果，自动同步到云端</p>
 
 <div class="tabs">
@@ -9710,14 +9710,14 @@ function jumpToWeek(ds) {
   if (!hit) {
     var near = null;
     weekTables.forEach(function (r) { if (r && r.ws && r.ws <= ws && (!near || r.ws > near.ws)) near = r; });
-    if (near) { setOnlyWeek(String(near.id)); toast("没有正好覆盖 " + mds(ds) + " 的周，已跳到最近的一周 " + mds(near.ws)); }
+    if (near) { setOnlyWeek(String(near.id)); try { toast("没有正好覆盖 " + mds(ds) + " 的周，已跳到最近的一周 " + mds(near.ws)); } catch (e) { } }
     else alert("没有覆盖 " + mds(ds) + " 的周计划表。");
     if ($("wkJump")) $("wkJump").value = "";
     return;
   }
   setOnlyWeek(String(hit.id));
   if ($("wkJump")) $("wkJump").value = "";
-  toast("已跳到 " + mds(hit.ws) + " ~ " + mds(weekEndOf(hit.ws)));
+  try { toast("已跳到 " + mds(hit.ws) + " ~ " + mds(weekEndOf(hit.ws))); } catch (e) { }
 }
 function setOnlyWeek(v) {
   onlyWeekKey = v || "";
