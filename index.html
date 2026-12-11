@@ -1542,7 +1542,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 @media(max-width:860px){.stats.k4,.stats.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
-<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-11 · 480均摊</span></h1>
+<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-11b · 480均摊</span></h1>
 <p class="sub">素材台账 · 周计划 · 执行结果，自动同步到云端</p>
 
 <div class="tabs">
@@ -11606,12 +11606,13 @@ function calClearRest() {
   renderCalBoard();
 }
 /* 把 total 条摊到 n 天：先整除，余数均匀撒开（不是全堆在月初） */
-function spread(total, n) {
+function spread(total, n, off) {
   var out = [], i;
   if (n <= 0) return out;
   var b = Math.floor(total / n), rem = total - b * n;
   for (i = 0; i < n; i++) out.push(b);
-  for (i = 0; i < rem; i++) out[Math.floor((i + 0.5) * n / rem)] += 1;
+  var o0 = off ? ((off % n) + n) % n : 0;
+  for (i = 0; i < rem; i++) out[(o0 + Math.floor((i + 0.5) * n / rem)) % n] += 1;
   return out;
 }
 /* 每天的计划＝把它那一周的「周计划表」目标摊到该周可用天数上，保证与周表完全一致 */
@@ -11629,54 +11630,47 @@ function monthDayPlan(k) {
     tw[t] = { l: l, n: nl, me: l + nl, all: l + nl };
     meT += l + nl; subT += sb; tall += l + nl;
   }
-  var tot = meT + subT, n = work.length;
-  var dayTot = n ? spread(tot, n) : [], dayMe = n ? spread(meT, n) : [];
-  var map = {};
+  var tot = meT + subT, n = work.length, map = {};
+  var alloc = {}, baseSum = [], j2, tt, tk2;
+  var dayTarget = n ? spread(tot, n) : [];
+  for (j2 = 0; j2 < n; j2++) baseSum[j2] = 0;
+  for (tt = 0; tt < TYPES.length; tt++) {
+    tk2 = TYPES[tt];
+    var wA = tw[tk2], base = n ? Math.floor(wA.all / n) : 0;
+    alloc[tk2] = [];
+    for (j2 = 0; j2 < n; j2++) { alloc[tk2].push(base); baseSum[j2] += base; }
+  }
+  /* 各类型的余数逐条发给「当天量最少」的那天，这样每天合计就是 17/18，不会忽高忽低 */
+  for (tt = 0; tt < TYPES.length; tt++) {
+    tk2 = TYPES[tt];
+    var remA = tw[tk2].all - (n ? Math.floor(tw[tk2].all / n) * n : 0);
+    for (var q5 = 0; q5 < remA; q5++) {
+      var bi = -1, best = -1e9;
+      for (j2 = 0; j2 < n; j2++) {
+        var room = (dayTarget[j2] || 0) - baseSum[j2];
+        if (room > best) { best = room; bi = j2; }
+      }
+      if (bi < 0) bi = 0;
+      alloc[tk2][bi] += 1; baseSum[bi] += 1;
+    }
+  }
+  /* 我剪：只在这个类型自己有「我剪」目标时才有；切片/混剪我=0，永远归 A */
+  var meAlloc = {};
+  for (tt = 0; tt < TYPES.length; tt++) {
+    tk2 = TYPES[tt];
+    if (!tw[tk2].me) { meAlloc[tk2] = []; for (j2 = 0; j2 < n; j2++) meAlloc[tk2].push(0); continue; }
+    if (tw[tk2].me >= tw[tk2].all) { meAlloc[tk2] = alloc[tk2].slice(); continue; }
+    meAlloc[tk2] = spread(tw[tk2].me, n, tt * 5);
+  }
   for (var x = 0; x < n; x++) {
     var ds = work[x], o = { ds: ds, ws: mondayOf(ds), t: {}, me: 0, a: 0, sub: 0, link: 0, nolink: 0, tot: 0 };
-    var dayAll = dayTot[x] || 0, meD = dayMe[x] || 0;
-    var q = [], used = 0, m3;
-    for (m3 = 0; m3 < TYPES.length; m3++) {
-      q[m3] = tall > 0 ? Math.floor(dayAll * tw[TYPES[m3]].all / tall) : 0;
-      used += q[m3];
-    }
-    var rest = dayAll - used, ord = [];
-    for (m3 = 0; m3 < TYPES.length; m3++) ord.push(m3);
-    ord.sort(function (a0, b0) { return (tw[TYPES[b0]].all || 0) - (tw[TYPES[a0]].all || 0); });
-    for (var r2 = 0; r2 < rest; r2++) q[ord[r2 % ord.length]] += 1;
-    /* 我剪只在「这个类型本来就有我剪目标」的类型里分（切片/混剪我=0 就绝不给我），
-       按各类型的我剪目标做权重，合计严格等于 meD */
-    var meQ = [], m3b;
-    for (m3b = 0; m3b < TYPES.length; m3b++) meQ[m3b] = 0;
-    if (meD > 0) {
-      var actI = [], wSum = 0;
-      for (m3b = 0; m3b < TYPES.length; m3b++) {
-        var twm = (tw[TYPES[m3b]] || {}).me || 0;
-        if (twm > 0) { actI.push(m3b); wSum += twm; }
-      }
-      if (wSum > 0) {
-        var remW = meD;
-        for (var i4 = 0; i4 < actI.length; i4++) {
-          var j4 = actI[i4], v4 = Math.min(q[j4] || 0, Math.floor(meD * ((tw[TYPES[j4]] || {}).me || 0) / wSum));
-          meQ[j4] = v4; remW -= v4;
-        }
-        actI.slice().sort(function (a0, b0) {
-          var fa = meD * ((tw[TYPES[b0]] || {}).me || 0) / wSum - Math.floor(meD * ((tw[TYPES[b0]] || {}).me || 0) / wSum);
-          var fb = meD * ((tw[TYPES[a0]] || {}).me || 0) / wSum - Math.floor(meD * ((tw[TYPES[a0]] || {}).me || 0) / wSum);
-          return fa - fb;
-        }).forEach(function (j5) { if (remW > 0 && meQ[j5] < (q[j5] || 0)) { meQ[j5]++; remW--; } });
-        for (var i6 = 0; i6 < actI.length && remW > 0; i6++) {
-          var j6 = actI[i6], ad6 = Math.min((q[j6] || 0) - meQ[j6], remW);
-          if (ad6 > 0) { meQ[j6] += ad6; remW -= ad6; }
-        }
-      }
-    }
     for (var m2 = 0; m2 < TYPES.length; m2++) {
-      var ty = TYPES[m2], qq = q[m2] || 0, cw = tw[ty];
+      var ty = TYPES[m2], cw = tw[ty];
+      var aq = (alloc[ty] || [])[x] || 0;
+      var mq = Math.min(aq, (meAlloc[ty] || [])[x] || 0);
       var sh = cw.all > 0 ? cw.l / cw.all : 0;
-      var nl2 = Math.round(qq * sh), l2 = qq - nl2;
-      var rr = { link: l2, nolink: nl2, me: Math.max(0, Math.min(qq, meQ[m2] || 0)), sub: 0 };
-      rr.sub = qq - rr.me;
+      var nl2 = Math.round(aq * sh), l2 = aq - nl2;
+      var rr = { link: l2, nolink: nl2, me: mq, sub: aq - mq };
       o.t[ty] = rr; o.me += rr.me; o.sub += rr.sub; o.link += rr.link; o.nolink += rr.nolink;
     }
     o.a = o.sub; o.tot = o.me + o.sub;
