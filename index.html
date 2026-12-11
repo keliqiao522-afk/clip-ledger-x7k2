@@ -1542,7 +1542,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 @media(max-width:860px){.stats.k4,.stats.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
-<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-11i · 480均摊</span></h1>
+<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-11j · 480均摊</span></h1>
 <p class="sub">素材台账 · 周计划 · 执行结果，自动同步到云端</p>
 
 <div class="tabs">
@@ -11810,6 +11810,7 @@ function ledPlan(ym) {
   var D = monthDayPlan(k), map = D.map, days = [], i;
   /* 已经登记过「没有素材」的量，直接从当天该类型的目标里扣掉：目标变小、进度条按新目标算，
      这样「做了 3 条、没素材 1 条」显示成 3/3，而不是 3/4 还差 1 */
+  var missCut = 0;
   try {
     var MS0 = (aStore().misses || []), Q0 = {};
     for (var i0 = 0; i0 < MS0.length; i0++) {
@@ -11823,15 +11824,13 @@ function ledPlan(ym) {
         var ty0 = TYPES[t0], q0 = Q0[ds0 + "|" + ty0] || 0;
         if (!q0 || !o0.t[ty0]) continue;
         var r0 = o0.t[ty0], cut0 = Math.min(q0, num(r0.sub));
-        if (cut0 > 0) { r0.sub -= cut0; o0.sub -= cut0; o0.a = o0.sub; o0.tot = o0.me + o0.sub; }
+        if (cut0 > 0) { r0.sub -= cut0; o0.sub -= cut0; o0.a = o0.sub; o0.tot = o0.me + o0.sub; missCut += cut0; }
       }
     }
   } catch (e0) { }
   var dim = daysInMonthOf(num(ym.slice(0, 4)), num(ym.slice(5, 7)));
   for (i = 1; i <= dim; i++) days.push(ym + "-" + pad(i));
-  var missTot = 0;
-  for (var dsx in map) { missTot += (D.map[dsx] ? (D.map[dsx].tot - map[dsx].tot) : 0); }
-  return { ym: ym, days: days, map: map, planTot: D.tot, missTot: missTot };
+  return { ym: ym, days: days, map: map, planTot: D.tot, missTot: missCut };
 }
 /* 当天已剪：台账 records 按 我 / 下属 分开算 */
 function ledActual(ds) {
