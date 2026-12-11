@@ -1542,7 +1542,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 @media(max-width:860px){.stats.k4,.stats.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
-<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-11o · 480均摊</span></h1>
+<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-11p · 480均摊</span></h1>
 <p class="sub">素材台账 · 周计划 · 执行结果，自动同步到云端</p>
 
 <div class="tabs">
@@ -9572,6 +9572,20 @@ function refreshWeekTable(i) {
     var el = document.getElementById("rt" + i + "_" + k);
     if (el) el.textContent = g[k];
   });
+  /* 表格里「挂链/不挂链/我自己剪/剪辑要剪」等是可编辑输入框，必须同步 value，
+     否则紧接着的保存会把输入框里的旧数字写回去（"一键生成本周目标"点了不生效就是这个原因） */
+  for (var ti3 = 0; ti3 < TYPES.length; ti3++) {
+    var t3 = TYPES[ti3], r3 = rowOf(rec, t3);
+    var prs = [["rl", num(r3.l)], ["rl1", r3.l1], ["rn", num(r3.n)], ["rme", rowMe(rec, t3)],
+      ["rmeY", r3.meY], ["rsub", rowSub(rec, t3)], ["rsubl", r3.subL], ["rsuby", r3.subY]];
+    for (var pi = 0; pi < prs.length; pi++) {
+      var e3 = document.getElementById(prs[pi][0] + i + "_" + ti3);
+      if (!e3 || e3.tagName !== "INPUT") continue;
+      var nv3 = prs[pi][1];
+      if (nv3 === null || nv3 === undefined) nv3 = "";
+      if (String(e3.value) !== String(nv3)) e3.value = nv3;
+    }
+  }
   var yn = document.getElementById("yn" + i);
   if (yn) {
     var need = Math.round(g.q / 2), act = g.yh, gap = act - need;
