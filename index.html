@@ -1542,7 +1542,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 @media(max-width:860px){.stats.k4,.stats.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
-<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-11f · 480均摊</span></h1>
+<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-11g · 480均摊</span></h1>
 <p class="sub">素材台账 · 周计划 · 执行结果，自动同步到云端</p>
 
 <div class="tabs">
@@ -11865,8 +11865,8 @@ function renderLedProg() {
     for (var ti2 = 0; ti2 < TYPES.length; ti2++) {
       var tt = TYPES[ti2], gd = od.t[tt] || {}, rd = ad.t[tt] || {};
       var gme = num(gd.me), gsb = num(gd.sub), ame = num(rd.me), asb = num(rd.sub);
-      var missQ = Math.min(gsb, MSQ[dsd + "|" + tt] || 0);
-      asb += missQ;
+      /* 这天这个类型只要登记过「没有素材」，就当这天已经说明清楚，整块缺口归零 */
+      if (MSQ[dsd + "|" + tt]) asb = gsb;
       var dm = gme - ame; if (dm > 0) { DEF.tMe[tt] = (DEF.tMe[tt] || 0) + dm; DEF.me += dm; }
       var dsub = gsb - asb; if (dsub > 0) { DEF.tSub[tt] = (DEF.tSub[tt] || 0) + dsub; DEF.sub += dsub; }
     }
