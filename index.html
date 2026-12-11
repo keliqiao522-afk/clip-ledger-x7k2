@@ -1542,7 +1542,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 @media(max-width:860px){.stats.k4,.stats.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
-<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-11m · 480均摊</span></h1>
+<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-11n · 480均摊</span></h1>
 <p class="sub">素材台账 · 周计划 · 执行结果，自动同步到云端</p>
 
 <div class="tabs">
@@ -8360,7 +8360,7 @@ function shootCalRender() {
       .map(function (c) { return String(c.c || "") + (num(c.q) ? "×" + num(c.q) : ""); }).join(" ");
     var wd = (new Date(y, m, d).getDay() + 6) % 7;
     h += '<div class="calcell' + (has ? " has" : "") + (wd >= 5 ? " we" : "") + (ds === todayS ? " today" : "") + '" onclick="calPickDay(\'' + ds + '\')" title="点一下跳到下面这天去填">'
-      + '<div class="cd"><b>' + d + "</b>" + (n ? '<i class="cn">' + n + " 条</i>" : "") + "</div>"
+      + '<div class="cd"><b>' + d + "</b>" + (n ? '<i class="cn" title="按款/颜色计：' + n + ' 个款或颜色（约 ' + n + ' 条素材）">' + n + " 款/色</i>" : "") + "</div>"
       + (String(rec.place || "").trim() ? '<div class="cp">' + esc(rec.place) + "</div>" : "")
       + (String(rec.detail || "").trim() ? '<div class="cc2">' + esc(String(rec.detail).slice(0, 30)) + "</div>" : "")
       + (codes ? '<div class="ck">' + esc(codes) + "</div>" : "")
@@ -8369,7 +8369,7 @@ function shootCalRender() {
   }
   el.innerHTML = h;
   var info = document.getElementById("shootCalInfo");
-  if (info) info.textContent = y + "年" + (m + 1) + "月：已排 " + mDays + " 天 · 共 " + mShot + " 条";
+  if (info) info.textContent = y + "年" + (m + 1) + "月：已排 " + mDays + " 天 · 共 " + mShot + " 个款/颜色（约 " + mShot + " 条素材）";
 }
 function calPickDay(ds) {
   shootFrom = ds; shootTo = ds;
