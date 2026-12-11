@@ -1542,7 +1542,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 @media(max-width:860px){.stats.k4,.stats.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
-<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-11e · 480均摊</span></h1>
+<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-11f · 480均摊</span></h1>
 <p class="sub">素材台账 · 周计划 · 执行结果，自动同步到云端</p>
 
 <div class="tabs">
@@ -11878,19 +11878,24 @@ function renderLedProg() {
       return out.length ? out.join(' · ') : '都够了';
     }
     var dtot = DEF.me + DEF.sub;
-    var netNow = 0;
-    for (var dn = 0; dn < days.length; dn++) { var dsn = days[dn]; if (dsn > tk) break; var on = D.map[dsn]; if (on) netNow += acts[dsn].tot - on.tot; }
+    var netNow = 0, missAll2 = 0;
+    for (var dn = 0; dn < days.length; dn++) {
+      var dsn = days[dn]; if (dsn >= tk) break;
+      var on = D.map[dsn]; if (!on) continue;
+      netNow += acts[dsn].tot - on.tot;
+      for (var tq in MSQ) { if (tq.indexOf(dsn + "|") === 0) missAll2 += MSQ[tq]; }
+    }
     $("ledToday").innerHTML = '<div class="todayBox' + (dtot ? '' : ' ok') + '">'
-      + '<div class="tbHead">今日差额（截至 ' + tk.slice(5) + '）：总量' + (netNow >= 0 ? '超 ' + netNow + ' 条' : '差 ' + (-netNow) + ' 条')
+      + '<div class="tbHead">欠量（截至前一晚 ' + days[Math.max(0, days.indexOf(tk) - 1)].slice(5) + '）：总量' + (netNow >= 0 ? '超 ' + netNow + ' 条' : '差 ' + (-netNow) + ' 条') + '，其中 ' + missAll2 + ' 条已登记「没有素材」不计缺口'
       + '，但按类型还差 <b style="color:' + (dtot ? '#dc2626' : '#16a34a') + '">' + dtot + '</b> 条</div>'
       + '<div class="tbRow"><span class="who me">我</span> 还差 <b>' + DEF.me + '</b> 条<span class="tbList">' + chips(DEF.tMe) + '</span></div>'
       + '<div class="tbRow"><span class="who sub">A</span> 还差 <b>' + DEF.sub + '</b> 条<span class="tbList">' + chips(DEF.tSub) + '</span></div>'
-      + '<div class="tbNote">总量可以互相抵（混剪多剪能补口播的目标），类型不能：切片没剪，混剪剪再多也补不上切片那一栏。按天累计到今天的差额，只显示在今天的日期上。</div>'
+      + '<div class="tbNote">今天的量还没结算，先不算欠；上面只统计到昨天。已登记「没有素材」的切片不会算缺口，也不再计入已剪数量。总量可以互相抵，类型不能。</div>'
       + '</div>';
   }
   if ($("ledProgSum")) {
     var netGap = actToDate - tgtToDate, typeGap = DEF.me + DEF.sub;
-    $("ledProgSum").innerHTML = '<span>本月目标（按周表）<b>' + tgtAll + '</b> 条</span>'
+    $("ledProgSum").innerHTML = '<span>本月目标 <b>' + tgtAll + '</b> 条</span>'
       + '<span>已剪 <b style="color:#0f766e">' + actAll + '</b> 条</span>'
       + '<span>到今天应完成 <b>' + tgtToDate + '</b> 条 · 实完成 <b>' + actToDate + '</b> 条（'
       + (netGap >= 0 ? '<b style="color:#16a34a">总量超 ' + netGap + ' 条</b>' : '<b style="color:#dc2626">总量差 ' + (-netGap) + ' 条</b>') + '）</span>'
