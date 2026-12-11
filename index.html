@@ -1542,7 +1542,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 @media(max-width:860px){.stats.k4,.stats.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
-<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-11j · 480均摊</span></h1>
+<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-11k · 480均摊</span></h1>
 <p class="sub">素材台账 · 周计划 · 执行结果，自动同步到云端</p>
 
 <div class="tabs">
@@ -1781,6 +1781,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
         <button class="mini" onclick="stepWeek(1)">‹ 上一周</button>
         <select id="onlyWeek" onchange="setOnlyWeek(this.value)" style="font-size:13px;padding:6px 10px;border:1px solid #d1d5db;border-radius:6px;background:#fff;font-weight:600"></select>
         <button class="mini" onclick="stepWeek(-1)">下一周 ›</button>
+        <input type="date" id="wkJump" onchange="jumpToWeek(this.value)" title="选一天，跳到覆盖这天的周" style="padding:6px 8px;font-size:13px;border:1px solid #d1d5db;border-radius:6px">
         <button class="mini blue" onclick="addWeekTable()">+ 新增一周</button>
         <button class="mini" onclick="exportWeekCsv('plan')">导出全部CSV</button>
         <button class="mini green" onclick="shareALink()" title="复制的链接发给剪辑，他点开就是自己的登记页">📤 发给剪辑</button>
@@ -1908,6 +1909,12 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
       <input type="date" id="recFrom" onchange="recCustomRange()" style="padding:4px 6px;border:1px solid #dfe3e8;border-radius:6px;font-size:12px">
       <span style="color:#6b7280">到</span>
       <input type="date" id="recTo" onchange="recCustomRange()" style="padding:4px 6px;border:1px solid #dfe3e8;border-radius:6px;font-size:12px">
+      <span style="color:#6b7280;padding-left:6px;border-left:1px solid #e5e7eb">谁剪</span>
+      <select id="recOwner" onchange="setRecOwner(this.value)" style="padding:4px 6px;border:1px solid #dfe3e8;border-radius:6px;font-size:12px;background:#fff">
+        <option value="">全部</option>
+        <option value="me">我</option>
+        <option value="sub">下属（剪辑）</option>
+      </select>
       <span id="recCount" style="color:#374151;font-weight:600"></span>
     </div>
     <div class="scroll recwrap"><table class="rec"><thead id="recHead"></thead><tbody id="recBody"></tbody><tfoot id="recFoot"></tfoot></table></div>
@@ -3429,7 +3436,16 @@ function recCustomRange() {
   REC_FILTER.mode = "custom"; REC_FILTER.from = a; REC_FILTER.to = b; REC_PAGE = 1;
   renderRecords();
 }
+var REC_OWNER = "";
+try { REC_OWNER = localStorage.getItem("clipRecOwnerV1") || ""; } catch (e) { }
+function setRecOwner(v) {
+  REC_OWNER = v || "";
+  try { localStorage.setItem("clipRecOwnerV1", REC_OWNER); } catch (e) { }
+  REC_PAGE = 1;
+  renderRecords();
+}
 function renderRecords() {
+  if ($("recOwner")) $("recOwner").value = REC_OWNER;
   $("recHead").innerHTML = "<tr><th>日期</th><th>账号</th><th>谁剪</th>" + TYPES.map(function (t) { return "<th>" + t + "</th>"; }).join("") + "<th>当日合计</th><th>款号</th><th>备注</th><th>未完成原因</th><th>操作</th></tr>";
   var kw = $("kw").value.trim().toLowerCase();
   var rf = recFilterRange();
@@ -3443,6 +3459,8 @@ function renderRecords() {
   var list = data.filter(function (r) {
     if (rf.start && r.date < rf.start) return false;
     if (rf.end && r.date > rf.end) return false;
+    if (REC_OWNER === "me" && r.owner === "sub") return false;
+    if (REC_OWNER === "sub" && r.owner !== "sub") return false;
     if (!kw) return true;
     var hay = r.date + " " + (r.note || "") + " " + (r.aWhy || "");
     for (var n in r.items) if (r.items.hasOwnProperty(n)) hay += " " + n + " " + (r.items[n].detail || "");
@@ -9685,6 +9703,22 @@ try {
   /* 存的是「全部周」也按没选处理 → 打开就只看一周，要全看再手动选 */
   if (v0 !== null && v0 !== "all") { onlyWeekKey = v0; onlyWeekTouched = true; }
 } catch (e) { }
+function jumpToWeek(ds) {
+  if (!ds) return;
+  var ws = mondayOf(ds), hit = null;
+  weekTables.forEach(function (r) { if (r && r.ws === ws) hit = r; });
+  if (!hit) {
+    var near = null;
+    weekTables.forEach(function (r) { if (r && r.ws && r.ws <= ws && (!near || r.ws > near.ws)) near = r; });
+    if (near) { setOnlyWeek(String(near.id)); toast("没有正好覆盖 " + mds(ds) + " 的周，已跳到最近的一周 " + mds(near.ws)); }
+    else alert("没有覆盖 " + mds(ds) + " 的周计划表。");
+    if ($("wkJump")) $("wkJump").value = "";
+    return;
+  }
+  setOnlyWeek(String(hit.id));
+  if ($("wkJump")) $("wkJump").value = "";
+  toast("已跳到 " + mds(hit.ws) + " ~ " + mds(weekEndOf(hit.ws)));
+}
 function setOnlyWeek(v) {
   onlyWeekKey = v || "";
   onlyWeekTouched = true;
@@ -9793,7 +9827,7 @@ function renderSheetList() {
     html += '<div class="wkcard" data-wid="' + rec.id + '">'
       + '<div class="listhead">'
       + '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;font-size:12px;color:#6b7280">'
-      + '<div class="fld"><label>这一周（选里面任意一天就够）</label><input type="date" value="' + rec.ws + '" onchange="setWeekDayPick(' + i + ',this.value)"></div>'
+      + '<div class="fld"><label>这一周（选里面任意一天就够）</label><input type="date" value="' + rec.ws + '"' + (onlyWeekKey === "all" ? ' disabled title="「全部周」查看模式下不能改周期，先在上方选具体某一周"' : ' onchange="setWeekDayPick(' + i + ',this.value)"') + '></div>'
       + '<div class="fld"><label>周期</label><div style="padding:7px 0;font-size:13px;font-weight:700;color:#111827">' + mds(rec.ws) + ' ~ ' + mds(weekEndOf(rec.ws)) + '（' + weekLabel(rec.ws) + '）</div></div>'
       + '<div class="fld"><label>发布账号</label><input type="text" style="width:150px" value="' + esc(rec.account) + '" placeholder="例：GZX ZEROTOX" oninput="setWeekField(' + i + ',\'account\',this.value)"></div>'
       + '<div class="fld"><label>主推品 / 活动</label><input type="text" style="width:170px" value="' + esc(rec.product || "") + '" placeholder="例：杉杉半拉链毛衣 / 双12活动" oninput="setWeekField(' + i + ',\'product\',this.value)"></div>'
