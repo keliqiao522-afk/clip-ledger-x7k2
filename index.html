@@ -1542,7 +1542,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 @media(max-width:860px){.stats.k4,.stats.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
-<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-11l · 480均摊</span></h1>
+<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-11m · 480均摊</span></h1>
 <p class="sub">素材台账 · 周计划 · 执行结果，自动同步到云端</p>
 
 <div class="tabs">
@@ -6894,11 +6894,15 @@ function applyMonthTgtToAllWeeks(i) {
     out.push("　" + res.lines.join("；"));
   }
   try { saveWeekTables(true); } catch (e4) { }
-  /* 排完把周次筛选切回「全部周」，否则只显示当前这一张，看起来像没填 */
+  /* 排完只固定显示一张：本周那一周；本月不含本周就显示这个月的第一周，不再摊开所有周卡 */
+  var _pickedWs = list[0], _t0 = today();
+  for (var w5 = 0; w5 < list.length; w5++) { if (list[w5] <= _t0 && weekEndOf(list[w5]) >= _t0) { _pickedWs = list[w5]; break; } }
   try {
-    onlyWeekKey = "all"; onlyWeekTouched = true;
-    localStorage.setItem("clipOnlyWeekV1", "all");
-    if ($("onlyWeek")) $("onlyWeek").value = "all";
+    var _pr = findWeekTable(_pickedWs);
+    onlyWeekKey = _pr ? String(_pr.id) : "all";
+    onlyWeekTouched = true;
+    localStorage.setItem("clipOnlyWeekV1", onlyWeekKey);
+    if ($("onlyWeek")) $("onlyWeek").value = onlyWeekKey;
   } catch (e5) { }
   try { renderSheetList(); } catch (e6) { }
   try { refreshProg(); renderWeekDone(); } catch (e7) { }
@@ -6921,7 +6925,8 @@ function applyMonthTgtToAllWeeks(i) {
       + out.join("\n")
       + "\n\n逐形式核对（各周合计 vs 月度目标）：\n" + chk.join("\n")
       + "\n\n挂链（硬需求）：每天 4 条（YH 2 / XC 2），周日也挂；只算本月内的日子，合计 " + sumLink + " 条（" + RULE_LINK_DAY + " × 本月天数）"
-      + "\n总计 " + sum + " / 月目标 " + mm.qT + (allOk && sum === mm.qT ? "　全部对上 ✅" : "　有零头属正常"));
+      + "\n总计 " + sum + " / 月目标 " + mm.qT + (allOk && sum === mm.qT ? "　全部对上 ✅" : "　有零头属正常")
+      + "\n\n页面已固定只显示 " + _pickedWs + " 这一周（不再把所有周卡摊开）。想按完整月、日历式看每天该做多少，点这张卡上的「📆 月历表」。"));
   } catch (e6) { }
 }
 /* ===== 月历视图：任选月份，目标来自「月度目标」，铺成日历看每天做多少 ===== */
@@ -9760,7 +9765,7 @@ function renderOnlyWeekPicker() {
     onlyWeekTouched = true;
     try { localStorage.setItem("clipOnlyWeekV1", onlyWeekKey); } catch (e) { }
   }
-  var opts = ['<option value="all"' + (onlyWeekKey === "all" ? ' selected="selected"' : "") + '>全部周（列表查看）</option>'];
+  var opts = ['<option value="all"' + (onlyWeekKey === "all" ? ' selected="selected"' : "") + '>全部周（会全部列出·较长）</option>'];
   var order = weekTables.map(function (r, i) { return i; }).sort(function (a, b) {
     var A = weekTables[a], B = weekTables[b];
     if (B.ws !== A.ws) return B.ws > A.ws ? 1 : -1;
