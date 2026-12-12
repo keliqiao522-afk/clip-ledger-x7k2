@@ -1542,7 +1542,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 @media(max-width:860px){.stats.k4,.stats.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
-<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-12d · 480均摊</span></h1>
+<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-12e · 480均摊</span></h1>
 <p class="sub">素材台账 · 周计划 · 执行结果，自动同步到云端</p>
 
 <div class="tabs">
@@ -10237,7 +10237,7 @@ function aDailyPanel(ws) {
       return ((tk && tk.ds === td) ? ("今天（" + tk.ds.slice(5) + "）") : ("这周（" + rows[0].ds.slice(5) + " ~ " + rows[rows.length - 1].ds.slice(5) + "）")) + "：切片 <b style=\"color:" + cS + '">' + t.me.s + " / " + t.tgtS + "</b>"
         + "<span style=\"color:#6b7280;font-weight:400;font-size:12px\">（YH " + t.detail.YH.meS + "/" + t.detail.YH.tS + " · XC " + t.detail.XC.meS + "/" + t.detail.XC.tS + "）</span>"
         + "　挂链 <b style=\"color:" + cL + '">' + t.me.l + " / " + t.tgtL + "</b>"
-        + "<span style=\"color:#6b7280;font-weight:400;font-size:12px\">（YH " + t.detail.YH.meL + "/" + t.detail.YH.tL + " · XC " + t.detail.XC.meL + "/" + t.detail.XC.tL + "）</span>";
+        + "<span style=\"color:#6b7280;font-weight:400;font-size:12px\">（A 已剪 YH " + t.detail.YH_L.meL + " · XC " + t.detail.XC_L.meL + "，目标是总数）</span>";
     })()
     + (function () {
       var w = tk ? aDayReasonOf(tk.ds) : "";
