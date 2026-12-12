@@ -1542,7 +1542,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 @media(max-width:860px){.stats.k4,.stats.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
-<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-11x · 480均摊</span></h1>
+<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-11y · 480均摊</span></h1>
 <p class="sub">素材台账 · 周计划 · 执行结果，自动同步到云端</p>
 
 <div class="tabs">
@@ -10129,7 +10129,7 @@ function aMyDone(dateStr) {
 }
 function aDailyRows(ws) {
   var out = [];
-  var carry = { YH: { s: 0, l: 0 }, XC: { s: 0, l: 0 } };
+  var carry = { YH: { s: 0, l: 0 }, XC: { s: 0, l: 0 } };  /* 不再结转：多剪算超量，第二天目标不缩小 */
   var d = new Date(ws + "T00:00:00");
   for (var i = 0; i < 7; i++) {
     var ds = ymd(d);
@@ -10138,8 +10138,8 @@ function aDailyRows(ws) {
     ["YH", "XC"].forEach(function (p) {
       var needS = Math.max(0, A_DAY_BASE[p].s - od[p].s);
       var needL = Math.max(0, A_DAY_BASE[p].l - od[p].l);
-      var useS = Math.min(carry[p].s, needS), useL = Math.min(carry[p].l, needL);
-      var tS = Math.max(0, needS - useS), tL = Math.max(0, needL - useL);
+      var useS = 0, useL = 0;
+      var tS = needS, tL = needL;
       var okS = md[p].s >= tS, okL = md[p].l >= tL;
       if (!okS) row.okS = false;
       if (!okL) row.okL = false;
@@ -10147,8 +10147,7 @@ function aDailyRows(ws) {
       row.tgtS += tS; row.tgtL += tL;
       row.meS += md[p].s; row.meL += md[p].l;
       row.odS += od[p].s; row.odL += od[p].l;
-      carry[p].s = Math.max(0, carry[p].s - useS) + Math.max(0, md[p].s - tS);
-      carry[p].l = Math.max(0, carry[p].l - useL) + Math.max(0, md[p].l - tL);
+      /* 多剪的不再挪到后一天，哪天剪多了就记哪天超量 */
     });
     row.me = { s: row.meS, l: row.meL };
     row.od = { s: row.odS, l: row.odL };
@@ -10239,7 +10238,7 @@ function aDailyPanel(ws) {
       return (tk && tk.okS && tk.okL) ? '　<span style="color:#16a34a;font-weight:700">今日已达标 ✅</span>' : '　<span style="color:#dc2626;font-weight:700">今日还没做完，补上就变绿</span>';
     })()
     + '<br>本周合计：已剪 <b>' + sumD + "</b> / 目标 <b>" + sumT + "</b> 条　完成度 <b>" + pct + "%</b>"
-    + '<br><span style="color:#6b7280">号主已经剪掉的（切片/挂链）会自动扣掉，你只需补剩下的；多剪的自动結转到下一天，下一天目标就变少。</span>'
+    + '<br><span style="color:#6b7280">号主已经剪掉的（切片/挂链）会自动扣掉，你只需补剩下的；某天剪多了算那天超量，不会把下一天的目标吃掉。</span>'
     + "</div>"
     + '<table class="rec a-tbl"><thead><tr><th>日期</th><th>切片 已剪/目标</th><th>挂链 已剪/目标</th><th>号主已剪</th><th>状态</th></tr></thead><tbody>'
     + html + "</tbody></table></div>";
@@ -10290,12 +10289,17 @@ function aItemsOf(ws) {
   return aStore().items.filter(function (it) { return it.ws === ws; })
     .sort(function (a, b) { return (b.date > a.date) ? 1 : (b.date < a.date ? -1 : 0); });
 }
-var aWeekKey = "";
-try { aWeekKey = localStorage.getItem("clipAWeekV1") || ""; } catch (e) { }
+var aWeekKey = "", aWeekPickDay = "";
+try {
+  var _wkv = localStorage.getItem("clipAWeekV1") || "";
+  if (_wkv.indexOf("|") > 0) { var _wp = _wkv.split("|"); aWeekKey = _wp[0]; aWeekPickDay = _wp[1] || ""; }
+  else aWeekKey = _wkv;
+} catch (e) { }
 function aPickWeek(ws) {
   aWeekKey = ws || "";
   aEditId = null; aSel = {};
-  try { localStorage.setItem("clipAWeekV1", aWeekKey); } catch (e) { }
+  aWeekPickDay = today();
+  try { localStorage.setItem("clipAWeekV1", aWeekKey + "|" + aWeekPickDay); } catch (e) { }
   renderA();
 }
 function aWeekOfLog() {
@@ -10303,7 +10307,13 @@ function aWeekOfLog() {
   try { (location.search || "").replace(/^\?/, "").split("&").forEach(function (kv) { var a = kv.split("="); q[a[0]] = decodeURIComponent(a[1] || ""); }); } catch (e) { }
   if (q.ws) { aWeekKey = q.ws; return q.ws; }
   /* 选中过的那一周还在、且不是已经过去的周，就用它；跨周后默认回到本周 */
-  if (aWeekKey && aWeekKey >= mondayOf(today()) && weekTables.some(function (r) { return r.ws === aWeekKey; })) return aWeekKey;
+  var _tw0 = mondayOf(today());
+  if (aWeekKey && weekTables.some(function (r) { return r.ws === aWeekKey; })) {
+    /* 手动选的那一周（哪怕是上周/上上周）就停在那儿；只有跨到新的自然周才回到本周 */
+    if (!aWeekPickDay || mondayOf(aWeekPickDay) === _tw0) return aWeekKey;
+    aWeekKey = "";
+  }
+  if (aWeekKey && aWeekKey === _tw0) return aWeekKey;
   /* 否则默认：本周（这周一）→ 若没有则取最近已过去的周 → 再没有就取最新一周 */
   /* 默认：哪条周记录的区间盖住今天就用哪条；都没有就用最新的一条周记录 */
   var t0 = today(), hit = "";
