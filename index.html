@@ -1587,7 +1587,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 @media(max-width:860px){.stats.k4,.stats.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
-<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-12y · 480均摊</span></h1>
+<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-12z · 480均摊</span></h1>
 <p class="sub">素材台账 · 周计划 · 执行结果，自动同步到云端</p>
 
 <div class="tabs">
@@ -5189,6 +5189,18 @@ function exportScriptImage(planId) {
   groups.forEach(function (g) {
     blocks.push({ type: "sec", y: total, g: g });
     total += 72;
+    /* 这条计划配了参考图就留一块位置（最多 2 张，等比裁剪铺满） */
+    var _srcs = [];
+    (g.p.items || []).forEach(function (it) {
+      (it.imgs || []).forEach(function (src) {
+        if (src && _srcs.indexOf(src) < 0 && _srcs.length < 2) _srcs.push(src);
+      });
+    });
+    g.srcs = _srcs;
+    if (_srcs.length) {
+      blocks.push({ type: "imgs", y: total, h: 300, g: g, n: _srcs.length });
+      total += 300 + 14;
+    }
     g.rows.forEach(function (r, i) {
       var shotL = wrap(r.shot || "—", f(20, false), shotW - 22);
       var lineL = wrap(r.line, f(25, r.hl), lineW - 24);
@@ -5219,6 +5231,7 @@ function exportScriptImage(planId) {
   ctx.fillText("共 " + groups.length + " 条计划 · " + cnt + " 句台词 · 导出 " + new Date().toLocaleString(), PAD, PAD + 44);
 
   blocks.forEach(function (b) {
+    if (b.type === "imgs") { return; }   /* 参考图等图片解码完再统一画，见下面 */
     if (b.type === "sec") {
       var p = b.g.p;
       ctx.fillStyle = "#eff6ff";
@@ -5272,10 +5285,43 @@ function exportScriptImage(planId) {
     ctx.fillText(r.dur || "", W - PAD - durW + 10, y + 18);
   });
 
-  var a = document.createElement("a");
-  a.href = cv.toDataURL("image/png");
-  a.download = planId ? ("台词脚本_" + groups[0].p.name + "_" + today() + ".png") : ("全部台词脚本_" + today() + ".png");
-  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  function _dl() {
+    var a = document.createElement("a");
+    a.href = cv.toDataURL("image/png");
+    a.download = planId ? ("台词脚本_" + groups[0].p.name + "_" + today() + ".png") : ("全部台词脚本_" + today() + ".png");
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  }
+  var _slots = blocks.filter(function (b) { return b.type === "imgs"; });
+  if (!_slots.length) { _dl(); return; }
+  var _tasks = [];
+  _slots.forEach(function (b) {
+    b.slotW = (W - PAD * 2 + 36 - (b.n - 1) * 12) / b.n;
+    b.els = [];
+    b.g.srcs.forEach(function (src) {
+      _tasks.push(new Promise(function (res) {
+        var im = new Image();
+        im.onload = function () { b.els.push(im); res(); };
+        im.onerror = function () { res(); };
+        im.src = src;
+      }));
+    });
+  });
+  Promise.all(_tasks).then(function () {
+    _slots.forEach(function (b) {
+      b.els.forEach(function (im, i) {
+        var x = PAD - 18 + i * (b.slotW + 12), y = b.y, w = b.slotW, h = b.h;
+        var sc = Math.max(w / im.width, h / im.height);
+        var sw = w / sc, sh = h / sc;
+        var sx = (im.width - sw) / 2, sy0 = (im.height - sh) / 2;
+        ctx.save();
+        ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+        ctx.drawImage(im, sx, sy0, sw, sh, x, y, w, h);
+        ctx.restore();
+        ctx.strokeStyle = "#e5e7eb"; ctx.lineWidth = 1; ctx.strokeRect(x, y, w, h);
+      });
+    });
+    _dl();
+  });
 }
 
 /* ---- 执行结果 ---- */
