@@ -1542,7 +1542,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 @media(max-width:860px){.stats.k4,.stats.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
-<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-12h · 480均摊</span></h1>
+<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-12i · 480均摊</span></h1>
 <p class="sub">素材台账 · 周计划 · 执行结果，自动同步到云端</p>
 
 <div class="tabs">
@@ -10096,8 +10096,9 @@ function aOwnerByProj(ds) {
       var its = rec.items || {};
       for (var k in its) if (its.hasOwnProperty(k)) {
         var v = its[k] || {};
-        var ln = num(v.link) || 0;
-        o[p].s += ln + (num(v.nolink) || 0);
+        var ln = num(v.link) || 0, nl2 = num(v.nolink) || 0;
+        /* 「切片」只算切片这一类；以前把混剪/产品/随拍全加进去了，数字会虚高 */
+        if (k === "切片") o[p].s += ln + nl2;
         o[p].l += ln;
       }
     });
