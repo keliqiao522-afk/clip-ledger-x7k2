@@ -1542,7 +1542,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 @media(max-width:860px){.stats.k4,.stats.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
-<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-11z · 480均摊</span></h1>
+<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-12a · 480均摊</span></h1>
 <p class="sub">素材台账 · 周计划 · 执行结果，自动同步到云端</p>
 
 <div class="tabs">
@@ -12124,20 +12124,20 @@ function renderLedProg() {
       for (var tq in MSQ) { if (tq.indexOf(dsn + "|") === 0) missAll2 += MSQ[tq]; }
     }
     $("ledToday").innerHTML = '<div class="todayBox' + (dtot ? '' : ' ok') + '">'
-      + '<div class="tbHead">欠量（截至前一晚 ' + days[Math.max(0, days.indexOf(tk) - 1)].slice(5) + '）：总量' + (netNow >= 0 ? '超 ' + netNow + ' 条' : '差 ' + (-netNow) + ' 条') + '，其中 ' + missAll2 + ' 条已登记「没有素材」不计缺口'
-      + '，但按类型还差 <b style="color:' + (dtot ? '#dc2626' : '#16a34a') + '">' + dtot + '</b> 条</div>'
+      + '<div class="tbHead">欠量（截至前一晚 ' + days[Math.max(0, days.indexOf(tk) - 1)].slice(5) + '）：<b>先看总数</b> ' + (netNow >= 0 ? '超 ' + netNow + ' 条' : '差 ' + (-netNow) + ' 条') + '（其中 ' + missAll2 + ' 条已登记「没有素材」，不计缺口）'
+      + '　<b>再看分类</b> 还差 <b style="color:' + (dtot ? '#dc2626' : '#16a34a') + '">' + dtot + '</b> 条</div>'
       + '<div class="tbRow"><span class="who me">我</span> 还差 <b>' + DEF.me + '</b> 条<span class="tbList">' + chips(DEF.tMe) + '</span></div>'
       + '<div class="tbRow"><span class="who sub">A</span> 还差 <b>' + DEF.sub + '</b> 条<span class="tbList">' + chips(DEF.tSub) + '</span></div>'
-      + '<div class="tbNote">今天的量还没结算，先不算欠；上面只统计到昨天。已登记「没有素材」的切片不会算缺口，也不再计入已剪数量。总量可以互相抵，类型不能。</div>'
+      + '<div class="tbNote">今天的量还没结算，先不算欠；上面只统计到昨天。已登记「没有素材」的切片不会算缺口，也不再计入已剪数量。<br><b>为什么总数超了、分类还差？</b>因为类型之间不能互相顶：混剪多剪 20 条，也补不了口播少的那 7 条，所以两个数会同时出现，不是算错。</div>'
       + '</div>';
   }
   if ($("ledProgSum")) {
     var netGap = actToDate - tgtToDate, typeGap = DEF.me + DEF.sub;
     $("ledProgSum").innerHTML = '<span>本月计划 <b>' + planTot + '</b> 条' + (missTot ? '（其中 <b>' + missTot + '</b> 条已登记没素材，不计应完成，实际 <b>' + tgtAll + '</b> 条）' : '') + '</span>'
       + '<span>已剪 <b style="color:#0f766e">' + actAll + '</b> 条</span>'
-      + '<span>到今天应完成 <b>' + tgtToDate + '</b> 条 · 实完成 <b>' + actToDate + '</b> 条（'
-      + (netGap >= 0 ? '<b style="color:#16a34a">总量超 ' + netGap + ' 条</b>' : '<b style="color:#dc2626">总量差 ' + (-netGap) + ' 条</b>') + '）</span>'
-      + '<span>按类型还差 <b style="color:' + (typeGap ? '#dc2626' : '#16a34a') + '">' + typeGap + '</b> 条（我 ' + DEF.me + ' · A ' + DEF.sub + '，' + lateDays + ' 天没够量）</span>';
+      + '<span><b>① 总数</b>：到今天应完成 <b>' + tgtToDate + '</b> 条 · 实完成 <b>' + actToDate + '</b> 条（'
+      + (netGap >= 0 ? '<b style="color:#16a34a">超 ' + netGap + ' 条</b>' : '<b style="color:#dc2626">差 ' + (-netGap) + ' 条</b>') + '）</span>'
+      + '<span><b>② 分类</b>：还差 <b style="color:' + (typeGap ? '#dc2626' : '#16a34a') + '">' + typeGap + '</b> 条（我 ' + DEF.me + ' · A ' + DEF.sub + '，' + lateDays + ' 天没够量）· 类型之间不能互抵</span>';
   }
   var wd = ["一", "二", "三", "四", "五", "六", "日"];
   var html = '<table class="lcal"><thead><tr>';
