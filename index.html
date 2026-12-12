@@ -1542,7 +1542,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 @media(max-width:860px){.stats.k4,.stats.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
-<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-11t · 480均摊</span></h1>
+<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-11u · 480均摊</span></h1>
 <p class="sub">素材台账 · 周计划 · 执行结果，自动同步到云端</p>
 
 <div class="tabs">
@@ -12011,7 +12011,9 @@ function ledPlan(ym) {
       for (var t0 = 0; t0 < TYPES.length; t0++) {
         var ty0 = TYPES[t0], q0 = Q0[ds0 + "|" + ty0] || 0;
         if (!q0 || !o0.t[ty0]) continue;
-        var r0 = o0.t[ty0], cut0 = Math.min(q0, num(r0.sub));
+        var r0 = o0.t[ty0], sub0 = num(r0.sub);
+        /* 这天这一类型登记过「没有素材」，且量过半 → 整块不算（不是扣到剩 1 条还差 1） */
+        var cut0 = !sub0 ? 0 : (q0 * 2 >= sub0 ? sub0 : Math.min(q0, sub0));
         if (cut0 > 0) { r0.sub -= cut0; o0.sub -= cut0; o0.a = o0.sub; o0.tot = o0.me + o0.sub; missCut += cut0; }
       }
     }
