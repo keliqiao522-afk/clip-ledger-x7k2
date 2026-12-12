@@ -460,6 +460,16 @@ table.ledet tr.sum td{background:#f8fafc;font-weight:700}
           localStorage.setItem(key, plansMergeRaw(localP, cloud[key]));
           continue;
         }
+        /* 删除标记取并集：本机删过的、云端删过的都保留 */
+        if (key === "clipShootDelV1") {
+          var dL = [], dC = [];
+          try { dL = JSON.parse(localStorage.getItem("clipShootDelV1") || "[]") || []; } catch (e1) { }
+          try { dC = JSON.parse(cloud[key] || "[]") || []; } catch (e2) { }
+          var dU = dL.slice();
+          (dC || []).forEach(function (x) { if (dU.indexOf(x) < 0) dU.push(x); });
+          localStorage.setItem(key, JSON.stringify(dU));
+          continue;
+        }
         /* 拍摄计划按日期合并：补云端有、本机没有的那天 */
         if (key === "clipShootPlanV1" && !forcePull) {
           var localS = localStorage.getItem(key) || "{}";
@@ -841,14 +851,25 @@ table.ledet tr.sum td{background:#f8fafc;font-weight:700}
   function shootPlanMerge(L, C) {
     L = L || {}; C = C || {};
     var out = JSON.parse(JSON.stringify(L || {}));
+    /* 删过的日期记在 clipShootDelV1 里，合并时不再从云端长回来 */
+    var del = {};
+    try {
+      var DL = JSON.parse(localStorage.getItem("clipShootDelV1") || "[]") || [];
+      (DL || []).forEach(function (x) { del[String(x)] = 1; });
+    } catch (eD) { }
+    for (var d0 in out) {
+      if (del[d0]) delete out[d0];
+    }
     for (var d in C) {
       if (!Object.prototype.hasOwnProperty.call(C, d)) continue;
+      if (del[d]) continue;
       if (!out[d]) { out[d] = JSON.parse(JSON.stringify(C[d])); continue; }
       var a = out[d], b = C[d] || {};
       for (var f in b) {
         if (!Object.prototype.hasOwnProperty.call(b, f)) continue;
         var av = a[f];
-        if ((av === undefined || av === null || av === "") && b[f] !== undefined && b[f] !== null) a[f] = b[f];
+        /* 只补本机根本没有的字段；本机主动清成空（""/0）的，云端旧值不许盖回来 */
+        if ((av === undefined || av === null) && b[f] !== undefined && b[f] !== null) a[f] = b[f];
       }
     }
     return out;
@@ -1209,7 +1230,7 @@ table.ledet tr.sum td{background:#f8fafc;font-weight:700}
   }
 
   /* ---------- 3.5) 把本机数据合并推到在线表（登录端一次点完） ---------- */
-  var PUSH_KEYS = ["clipDailyLogV1", "clipALogV1", "clipWeekTablesV1", "clipPlansV1", "clipResultsV1", "clipShootPlanV1", "clipTargetsV1", "clipShootTgtV1", "clipMonthTgtV1", "clipRangeTgtsV1", "clipPersonTgtV1"];
+  var PUSH_KEYS = ["clipDailyLogV1", "clipALogV1", "clipWeekTablesV1", "clipPlansV1", "clipResultsV1", "clipShootPlanV1", "clipShootDelV1", "clipTargetsV1", "clipShootTgtV1", "clipMonthTgtV1", "clipRangeTgtsV1", "clipPersonTgtV1"];
   function _kOf(r) {
     if (!r || typeof r !== "object") return "";
     if (r.id !== undefined && r.id !== null) return "i" + String(r.id);
@@ -1542,7 +1563,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 @media(max-width:860px){.stats.k4,.stats.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
-<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-12l · 480均摊</span></h1>
+<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-12m · 480均摊</span></h1>
 <p class="sub">素材台账 · 周计划 · 执行结果，自动同步到云端</p>
 
 <div class="tabs">
@@ -7761,6 +7782,13 @@ function weekSheetLegacy(mode, fmt, wsOpt) {
 /* ================= 拍摄 + 剪辑计划 ================= */
 var KEY_SHOOT = "clipShootPlanV1";
 var shootPlan = JSON.parse(localStorage.getItem(KEY_SHOOT) || "{}");
+/* 删过/清空过的日期记下来，同步合并时不会再从云端长回来 */
+var KEY_SHOOT_DEL = "clipShootDelV1";
+var shootDel = (function () { try { return JSON.parse(localStorage.getItem(KEY_SHOOT_DEL) || "[]") || []; } catch (e) { return []; } })();
+function shootDelSave() { try { localStorage.setItem(KEY_SHOOT_DEL, JSON.stringify(shootDel)); } catch (e) { } }
+function shootDelHas(ds) { return shootDel.indexOf(ds) >= 0; }
+function shootDelAdd(ds) { if (!shootDelHas(ds)) { shootDel.push(ds); shootDelSave(); } }
+function shootDelRemove(ds) { var i = shootDel.indexOf(ds); if (i >= 0) { shootDel.splice(i, 1); shootDelSave(); } }
 var KEY_SHOOT_SEL = "clipShootMonthSel";
 var shootMonthStr = localStorage.getItem(KEY_SHOOT_SEL) || "";
 var KEY_SHOOT_DAY = "clipShootDateSel";
@@ -7886,6 +7914,7 @@ function shootPickDates(list) {
   return list.filter(function (ds) { return !!shootSel[ds]; });
 }
 function shootSet(date, k, v) {
+  if (shootDelHas(date)) shootDelRemove(date);
   if (!shootPlan[date]) shootPlan[date] = { place: "", detail: "", shot: 0, edit: "", editN: 0 };
   var rec = shootPlan[date];
   if (k === "subN") {
@@ -8375,7 +8404,8 @@ function renderShootPlan() {
       /* 拍摄表那一行 */
       hShot += "<tr" + (inSel ? ' class="selday"' : "") + ' id="sd-' + ds + '">'
         + '<td class="selc"><input type="checkbox" class="selbox" ' + (shootSel[ds] ? "checked" : "") + ' onchange="shootSelSet(\'' + ds + '\',this.checked)"></td>'
-        + "<td>" + WDS[d.getDay()] + "</td><td>" + ds + "</td>"
+        + "<td>" + WDS[d.getDay()] + "</td><td>" + ds
+        + '<div style="margin-top:3px"><button class="mini red" style="font-size:11px;padding:0 5px;line-height:16px" onclick="shootClearDay(\'' + ds + '\')" title="清空这天，刷新后不会长回来">清空</button></div></td>'
         + '<td><input type="text" value="' + esc(rec.place) + '" placeholder="公司室内" oninput="shootSet(\'' + ds + '\',\'place\',this.value)"></td>'
         + '<td><textarea style="min-height:38px" placeholder="口播 1 + 随拍 8" oninput="shootSet(\'' + ds + '\',\'detail\',this.value)">' + esc(rec.detail) + "</textarea></td>"
         + '<td><div style="display:flex;align-items:center;gap:4px"><select style="width:82px" onchange="shootSet(\'' + ds + '\',\'t1\',this.value)">' + shootTimeOpts(rec.t1) + '</select><span style="color:#9aa3b2;font-size:12px">—</span><select style="width:82px" onchange="shootSet(\'' + ds + '\',\'t2\',this.value)">' + shootTimeOpts(rec.t2) + '</select></div><div id="ht-' + ds + '" style="font-size:12px;color:#2563eb;margin-top:3px">' + shootHoursTxt(ds) + '</div></td>'
@@ -8524,6 +8554,16 @@ function copyPrevShootMonth() {
   renderShootPlan();
   alert("已按上月内容铺到本月，逐天可再改。");
 }
+function shootClearDay(ds) {
+  if (!confirm("清空 " + ds + " 这天的拍摄安排？清空后不会再从云端长回来。")) return;
+  undoSnapshot("清空一天拍摄计划");
+  delete shootPlan[ds];
+  delete shootPlan[ds + "#sub"];
+  shootDelAdd(ds);
+  saveShoot(true);
+  renderShootPlan();
+  try { toast("已清空 " + ds); } catch (e) { }
+}
 function clearShootMonth() {
   if (!confirm("清空这个月所有拍摄剪辑安排？")) return;
   undoSnapshot("清空本月每日计划");
@@ -8533,6 +8573,7 @@ function clearShootMonth() {
     var ds = ymd(new Date(y, m, dd));
     delete shootPlan[ds];
     delete shootPlan[ds + "#sub"];
+    shootDelAdd(ds);
   }
   saveShoot(true);
   renderShootPlan();
