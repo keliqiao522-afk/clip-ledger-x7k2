@@ -1563,7 +1563,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 @media(max-width:860px){.stats.k4,.stats.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
-<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-12q · 480均摊</span></h1>
+<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-12r · 480均摊</span></h1>
 <p class="sub">素材台账 · 周计划 · 执行结果，自动同步到云端</p>
 
 <div class="tabs">
@@ -7221,7 +7221,7 @@ function backToMonthAuto(i) {
 /* 按「每日进度（月历）」的每日目标累加出这一周 —— 和月历完全同源，休息日不排 */
 function weekTgtFromLed(ws) {
   var acc = {};
-  TYPES.forEach(function (t) { acc[t] = { link: 0, nolink: 0, sub: 0, me: 0, sum: 0 }; });
+  TYPES.forEach(function (t) { acc[t] = { link: 0, nolink: 0, sub: 0, me: 0, sum: 0, allLink: 0, allNolink: 0 }; });
   var we = weekEndOf(ws), d = new Date(ws + "T00:00:00"), g;
   for (g = 0; g < 40; g++) {
     var ds = ymd(d);
@@ -7233,10 +7233,11 @@ function weekTgtFromLed(ws) {
       TYPES.forEach(function (t) {
         var r = o.t[t] || {}, me2 = num(r.me), sub2 = num(r.sub), all2 = me2 + sub2;
         var mm = md[t] || {}, l0 = num(mm.link), n0 = num(mm.nolink), sh = (l0 + n0) > 0 ? l0 / (l0 + n0) : 0;
-        /* 挂链/不挂链＝这一类型当天的合计（我＋A）按月度挂链占比拆，和月历的日目标同源 */
-        var nl = Math.round(all2 * sh);
+        /* link/nolink ＝ 我自己剪这一部分的挂链/不挂链；allLink/allNolink ＝ 我＋A 合计（周表那两列用） */
+        var nlMe = Math.round(me2 * sh), nlAll = Math.round(all2 * sh);
         acc[t].me += me2; acc[t].sub += sub2;
-        acc[t].link += (all2 - nl); acc[t].nolink += nl;
+        acc[t].link += (me2 - nlMe); acc[t].nolink += nlMe;
+        acc[t].allLink += (all2 - nlAll); acc[t].allNolink += nlAll;
         acc[t].sum += me2;
       });
     }
@@ -10014,7 +10015,7 @@ function renderSheetList() {
         var aw = weekTgtFromLed(rec.ws);
         TYPES.forEach(function (t) {
           var r0 = rowOf(rec, t);
-          r0.l = num(aw[t].link); r0.n = num(aw[t].nolink);
+          r0.l = num(aw[t].allLink); r0.n = num(aw[t].allNolink);
           r0.me = num(aw[t].me); r0.sub = num(aw[t].sub);
           r0.l1 = null; r0.subL = null; r0.subY = null; r0.meY = null;
         });
