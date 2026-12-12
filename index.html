@@ -1542,7 +1542,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 @media(max-width:860px){.stats.k4,.stats.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
-<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-12c · 480均摊</span></h1>
+<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-12d · 480均摊</span></h1>
 <p class="sub">素材台账 · 周计划 · 执行结果，自动同步到云端</p>
 
 <div class="tabs">
@@ -10090,6 +10090,7 @@ function aOwnerByProj(ds) {
   try {
     (data || []).forEach(function (rec) {
       if (String(rec.date) !== String(ds)) return;
+      if (String(rec.owner || "") === "sub") return;   /* A 自己合并进来的不算「号主已剪」 */
       var p = String(rec.aProj || rec.account || "").toUpperCase();
       if (p !== "YH" && p !== "XC") return;
       var its = rec.items || {};
@@ -10128,32 +10129,31 @@ function aMyDone(dateStr) {
   return { s: s, l: l };
 }
 function aDailyRows(ws) {
-  var out = [], _RSTS = restSet();
-  var carry = { YH: { s: 0, l: 0 }, XC: { s: 0, l: 0 } };  /* 不再结转：多剪算超量，第二天目标不缩小 */
+  /* 和「剪辑登记 → 每日进度（月历）」完全同一口径：
+     目标＝那一天月历上的目标（含 YH/XC 拆分、已扣「没有素材」），不再自己按 2+2 另算一套 */
+  var out = [], _RSTS = restSet(), _PC = {};
+  function planOf(ds) {
+    var ym = String(ds).slice(0, 7);
+    if (!_PC[ym]) { try { _PC[ym] = ledPlan(ym).map || {}; } catch (e) { _PC[ym] = {}; } }
+    return _PC[ym][ds];
+  }
   var d = new Date(ws + "T00:00:00");
   for (var i = 0; i < 7; i++) {
     var ds = ymd(d);
-    var od = aOwnerByProj(ds), md = aMyByProj(ds);
-    var row = { ds: ds, detail: {}, okS: true, okL: true, tgtS: 0, tgtL: 0, meS: 0, meL: 0, odS: 0, odL: 0 };
-    ["YH", "XC"].forEach(function (p) {
-      var needS = Math.max(0, A_DAY_BASE[p].s - od[p].s);
-      var needL = Math.max(0, A_DAY_BASE[p].l - od[p].l);
-      var useS = 0, useL = 0;
-      var tS = needS, tL = needL;
-      var okS = md[p].s >= tS, okL = md[p].l >= tL;
-      if (!okS) row.okS = false;
-      if (!okL) row.okL = false;
-      row.detail[p] = { tS: tS, tL: tL, meS: md[p].s, meL: md[p].l, okS: okS, okL: okL, dS: tS - md[p].s, dL: tL - md[p].l };
-      row.tgtS += tS; row.tgtL += tL;
-      row.meS += md[p].s; row.meL += md[p].l;
-      row.odS += od[p].s; row.odL += od[p].l;
-      /* 多剪的不再挪到后一天，哪天剪多了就记哪天超量 */
-    });
-    /* 休息日（目标计划里设的休息日）不排量：目标归零，显示「休息」 */
-    if (_RSTS[ds]) {
-      row.rest = true; row.tgtS = 0; row.tgtL = 0; row.okS = true; row.okL = true;
-      ["YH", "XC"].forEach(function (p2) { row.detail[p2] = { tS: 0, tL: 0, meS: row.detail[p2].meS, meL: row.detail[p2].meL, okS: true, okL: true, dS: 0, dL: 0 }; });
-    }
+    var od = aOwnerByProj(ds), md = aMyByProj(ds), o = planOf(ds);
+    var sl = (o && o.t["切片"]) || {};
+    var tS = num(sl.me) + num(sl.sub), tL = o ? num(o.link) : 0;
+    var tYH = num(sl.yh), tXC = num(sl.xc);
+    var row = { ds: ds, detail: {}, tgtS: tS, tgtL: tL,
+      meS: md.YH.s + md.XC.s, meL: md.YH.l + md.XC.l,
+      odS: od.YH.s + od.XC.s, odL: od.YH.l + od.XC.l };
+    row.okS = (row.meS + row.odS) >= tS;
+    row.okL = (row.meL + row.odL) >= tL;
+    row.detail.YH = { tS: tYH, meS: md.YH.s, odS: od.YH.s, okS: (md.YH.s + od.YH.s) >= tYH, dS: tYH - md.YH.s - od.YH.s };
+    row.detail.XC = { tS: tXC, meS: md.XC.s, odS: od.XC.s, okS: (md.XC.s + od.XC.s) >= tXC, dS: tXC - md.XC.s - od.XC.s };
+    row.detail.YH_L = { tL: 0, meL: md.YH.l, okL: true, dL: 0 };
+    row.detail.XC_L = { tL: 0, meL: md.XC.l, okL: true, dL: 0 };
+    if (_RSTS[ds]) { row.rest = true; row.tgtS = 0; row.tgtL = 0; row.okS = true; row.okL = true; }
     row.me = { s: row.meS, l: row.meL };
     row.od = { s: row.odS, l: row.odL };
     out.push(row);
@@ -10196,9 +10196,9 @@ function aDayReasonOf(ds) {
 }
 function aDailyPanel(ws) {
   var rows = aDailyRows(ws), td = today();
-  var sumT = 0, sumD = 0, html = "";
+  var sumT = 0, sumD = 0, sumO = 0, html = "";
   rows.forEach(function (r) {
-    sumT += r.tgtS + r.tgtL; sumD += r.me.s + r.me.l;
+    sumT += r.tgtS + r.tgtL; sumD += r.me.s + r.me.l; sumO += r.od.s + r.od.l;
     var isT = (r.ds === td);
     var badS = !r.okS, badL = !r.okL;
     var why = aDayReasonOf(r.ds);
@@ -10220,14 +10220,14 @@ function aDailyPanel(ws) {
       + '<td style="color:' + (why ? "#6b7280" : (badS ? "#dc2626" : "#16a34a")) + ';font-weight:700">' + r.me.s + " / " + r.tgtS
       + '<div style="font-weight:400;font-size:11px;color:#6b7280">YH ' + r.detail.YH.meS + "/" + r.detail.YH.tS + " · XC " + r.detail.XC.meS + "/" + r.detail.XC.tS + "</div></td>"
       + '<td style="color:' + (why ? "#6b7280" : (badL ? "#dc2626" : "#16a34a")) + ';font-weight:700">' + r.me.l + " / " + r.tgtL
-      + '<div style="font-weight:400;font-size:11px;color:#6b7280">YH ' + r.detail.YH.meL + "/" + r.detail.YH.tL + " · XC " + r.detail.XC.meL + "/" + r.detail.XC.tL + "</div></td>"
+      + '<div style="font-weight:400;font-size:11px;color:#6b7280">YH ' + r.detail.YH_L.meL + " · XC " + r.detail.XC_L.meL + "</div></td>"
       + '<td style="color:#6b7280">' + (r.od.s || r.od.l ? ("号主已剪 切片" + r.od.s + "·挂链" + r.od.l) : "—") + "</td>"
       + "<td>" + statusCell + "</td></tr>";
   });
   var tk = rows.filter(function (r) { return r.ds === td; })[0] || rows[0];
-  var pct = sumT > 0 ? Math.min(100, Math.round(sumD * 100 / sumT)) : 0;
+  var pct = sumT > 0 ? Math.min(100, Math.round((sumD + sumO) * 100 / sumT)) : 0;
   var head = '<div class="a-card" style="margin-bottom:14px;border-left:4px solid #2563eb">'
-    + '<h4 style="margin:0 0 8px;font-size:15px">每日硬指标：切片 YH 2 + XC 2　｜　挂链 YH 2 + XC 2（每天共 8 条）</h4>'
+    + '<h4 style="margin:0 0 8px;font-size:15px">每天要做多少：完全跟「剪辑登记 → 每日进度（月历）」同一口径（切片那天几就是几，含 YH/XC 拆分）</h4>'
     + '<div style="font-size:13px;line-height:1.8;margin-bottom:8px">'
     + (function () {
       var cw = tk ? aDayReasonOf(tk.ds) : "";
@@ -10244,8 +10244,8 @@ function aDailyPanel(ws) {
       if (w) return '　<span style="background:#fff3bf;color:#7a4b00;font-weight:700;padding:2px 7px;border-radius:6px">原因：' + esc(w) + "</span>";
       return (tk && tk.okS && tk.okL) ? '　<span style="color:#16a34a;font-weight:700">已达标 ✅</span>' : '　<span style="color:#dc2626;font-weight:700">还没做完，补上就变绿</span>';
     })()
-    + '<br>本周合计：已剪 <b>' + sumD + "</b> / 目标 <b>" + sumT + "</b> 条　完成度 <b>" + pct + "%</b>"
-    + '<br><span style="color:#6b7280">号主已经剪掉的（切片/挂链）会自动扣掉，你只需补剩下的；某天剪多了算那天超量，不会把下一天的目标吃掉。</span>'
+    + '<br>本周合计：目标 <b>' + sumT + "</b> 条（和月历同一口径）｜ A 已剪 <b>" + sumD + "</b> 条 ｜ 号主已剪 <b>" + sumO + "</b> 条　完成度 <b>" + pct + "%</b>"
+    + '<br><span style="color:#6b7280">目标那一列＝月历上那天的数，不扣任何人；「号主已剪」单独一列，判断够不够＝目标 − 号主已剪 − A 已剪。某天剪多了算那天超量，不会把下一天的目标吃掉。</span>'
     + "</div>"
     + '<table class="rec a-tbl"><thead><tr><th>日期</th><th>切片 已剪/目标</th><th>挂链 已剪/目标</th><th>号主已剪</th><th>状态</th></tr></thead><tbody>'
     + html + "</tbody></table></div>";
