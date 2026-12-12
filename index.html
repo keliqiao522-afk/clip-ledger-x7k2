@@ -1563,7 +1563,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 @media(max-width:860px){.stats.k4,.stats.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
-<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-12s · 480均摊</span></h1>
+<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-12t · 480均摊</span></h1>
 <p class="sub">素材台账 · 周计划 · 执行结果，自动同步到云端</p>
 
 <div class="tabs">
@@ -6840,52 +6840,24 @@ function _mtDaysIn(ws, d0, d1) {
 }
 var RULE_LINK_DAY = 4;      /* 每个自然日 4 条挂链：YH 2 + XC 2 */
 function _mtBuildMonth(k, list) {
-  var d = monthTgtData(k), n = list.length, i, j;
-  var rng0 = mtRangeOf(k)[0], rng1 = mtRangeOf(k)[1];
-  var QT = [], LT = [], MT = [], YT = [], qT = 0, mT = 0, yT = 0, lT = 0;
-  for (i = 0; i < TYPES.length; i++) {
-    var t = TYPES[i], o = d[t] || {};
-    var lk = num(o.link), nl = num(o.nolink), ls = num(o.linkSub), sb = num(o.sub);
-    var L = RULE_NO_LINK.indexOf(t) >= 0 ? 0 : (lk + ls);
-    var Q = (lk + ls) + (nl + Math.max(0, sb - ls));
-    var M = Math.min(Q, lk + nl);
-    var Y = Math.min(Q, num(o.yh) || Math.round(Q / 2));
-    QT.push(Q); LT.push(L); MT.push(M); YT.push(Y);
-    qT += Q; mT += M; yT += Y; lT += L;
-  }
-  var wds = _mtWorkdaysOf(list, k), totW = 0;
-  for (j = 0; j < wds.length; j++) totW += wds[j];
-  if (!totW || !qT) return null;
-  /* 每周总量 = 月目标 × 该周在本月的自然日天数 ÷ 本月总天数（不区分工作日，周日也均摊） */
-  var daysOfWeek = [], daysTotal = _wkDayNum(rng1) - _wkDayNum(rng0) + 1;
-  for (j = 0; j < n; j++) { daysOfWeek.push(_mtDaysIn(list[j], rng0, rng1)); }
-  var colQ = [], colM = [], colY = [], colL = [];
-  for (j = 0; j < n; j++) {
-    colQ.push(Math.round(qT * daysOfWeek[j] / daysTotal));
-    colM.push(Math.round(mT * daysOfWeek[j] / daysTotal));
-    colY.push(Math.round(colQ[j] / 2));
-    colL.push(Math.min(colQ[j], RULE_LINK_DAY * daysOfWeek[j]));
-  }
-  _fixSum(colQ, qT); _fixSum(colM, mT); _fixSum(colY, yT);
-  var Qm = _seqFill(QT, colQ), Mm = _fillUnder(Qm, MT), Ym = _fillUnder(Qm, YT);
-  /* 挂链：满周 28 条，月初月末的半周按 28×(工作日/6) 折；按各形式月度挂链占比分（口播恒为 0） */
-  var Lm = [];
-  for (i = 0; i < TYPES.length; i++) { Lm.push([]); for (j = 0; j < n; j++) Lm[i].push(0); }
-  var lw = [], lwSum = 0;
-  for (i = 0; i < TYPES.length; i++) { lw.push(lT > 0 ? LT[i] / lT : 0); lwSum += LT[i]; }
-  for (j = 0; j < n; j++) {
-    if (!lwSum) break;
-    var alloc = [], used = 0, fr2 = [], needL = colL[j];
-    for (i = 0; i < TYPES.length; i++) {
-      var v2 = needL * lw[i], fl2 = Math.floor(v2);
-      alloc.push(fl2); used += fl2; fr2.push([v2 - fl2, i]);
+  var map = null, tot = 0;
+  try { map = ledPlan(k).map; } catch (eLP) { map = monthDayPlan(k).map; }
+  var rng = mtRangeOf(k), a = _wkDayNum(rng[0]), b = _wkDayNum(rng[1]);
+  var WD = ["日", "一", "二", "三", "四", "五", "六"], wks = [];
+  list.forEach(function (ws) {
+    var cells = [], q = 0;
+    for (var d = 0; d < 7; d++) {
+      var t = new Date(ws + "T00:00:00"); t.setDate(t.getDate() + d);
+      var ds = ymd(t), dn = _wkDayNum(ds), inR = !(dn < a || dn > b);
+      var o = inR ? (map[ds] || null) : null;
+      cells.push({ ds: ds, wd: WD[t.getDay()], sun: t.getDay() === 0, inR: inR, o: o });
+      if (o) q += o.tot;
     }
-    fr2.sort(function (x, y) { return y[0] - x[0]; });
-    var g2 = 0;
-    while (used < needL && g2 < 60) { alloc[fr2[g2 % fr2.length][1]]++; used++; g2++; }
-    for (i = 0; i < TYPES.length; i++) Lm[i][j] = Math.min(Qm[i][j], alloc[i]);
-  }
-  return { d: d, wds: wds, days: daysOfWeek, daysTotal: daysTotal, totW: totW, qT: qT, mT: mT, yT: yT, lT: lT, Q: Qm, L: Lm, M: Mm, Y: Ym, colQ: colQ, colL: colL };
+    tot += q;
+    wks.push({ ws: ws, cells: cells, q: q });
+  });
+  if (!tot && !Object.keys(map || {}).length) return null;
+  return { map: map, wks: wks, tot: tot, daysTotal: Object.keys(map || {}).length, qT: tot };
 }
 /* 这一周覆盖了哪些月份（自然月口径，含本月/下月），用于跨月周把两个月加起来 */
 function _mtMonthsOfWeek(ws) {
@@ -6896,103 +6868,54 @@ function _mtMonthsOfWeek(ws) {
   });
   return out;
 }
-/* 把覆盖这一周的每个月目标各取该周的份额，相加成「这一周的目标」 */
-function _mtWeekCombined(ws) {
-  var ks = _mtMonthsOfWeek(ws), Q = null, L = null, M = null, Y = null, dcomb = {}, used = [];
-  ks.forEach(function (k) {
-    var list = _mtWeeksOf(k), w = list.indexOf(ws);
-    if (w < 0) return;
-    var mm = _mtBuildMonth(k, list);
-    if (!mm) return;
-    Q = Q || []; L = L || []; M = M || []; Y = Y || [];
-    for (var i = 0; i < TYPES.length; i++) {
-      Q[i] = (Q[i] || 0) + mm.Q[i][w];
-      L[i] = (L[i] || 0) + mm.L[i][w];
-      M[i] = (M[i] || 0) + mm.M[i][w];
-      Y[i] = (Y[i] || 0) + mm.Y[i][w];
-      var t = TYPES[i], sq = mm.d[t] || {}, od = dcomb[t] || { link: 0, nolink: 0, linkSub: 0, sub: 0 };
-      dcomb[t] = {
-        link: num(od.link) + num(sq.link), nolink: num(od.nolink) + num(sq.nolink),
-        linkSub: num(od.linkSub) + num(sq.linkSub), sub: num(od.sub) + num(sq.sub)
-      };
-    }
-    used.push(k);
-  });
-  if (!Q) return null;
-  var one = function (arr) { return arr.map(function (v) { return [v]; }); };
-  return { Q: one(Q), L: one(L), M: one(M), Y: one(Y), d: dcomb, months: used, wds: [0], days: [0] };
+/* 这一周的目标：直接用「每日进度」同源的 weekTgtFromLed，跨月周自己会合并 */
+function _mtWeekAcc(ws) {
+  try { return weekTgtFromLed(ws); } catch (e) { return null; }
 }
-function _mtWriteWeek(rec, mm, w) {
+function _mtWriteWeek(rec, acc) {
+  if (!rec || !acc) return { q: 0, yh: 0, lines: [] };
   var sumQ = 0, sumYH = 0, lines = [];
-  for (var i = 0; i < TYPES.length; i++) {
-    var t = TYPES[i], q = mm.Q[i][w], l = Math.min(q, mm.L[i][w]), nn = q - l;
-    var me = Math.min(q, mm.M[i][w]);
-    var _ot = (mm.d && mm.d[t]) || {};
-    var _aShare = num(_ot.sub) + num(_ot.linkSub), _mShare = num(_ot.nolink) + num(_ot.link);
-    if (_aShare <= 0) me = q; else if (_mShare <= 0) me = 0;
-    var sub = q - me;
-    var yh = Math.min(q, mm.Y[i][w]);
-    if (t === "混剪" && q > 0) {          /* 挂链每天 YH2 + XC2 */
-      var need = Math.min(q, Math.round(l / 2));
-      if (yh < need) yh = need;
-      if (q - yh < need) yh = Math.max(0, q - need);
-    }
-    var meY = q > 0 ? Math.round(yh * me / q) : 0;
-    if (meY > me) meY = me;
-    var subY = yh - meY;
-    if (subY > sub) { subY = sub; meY = Math.min(me, Math.max(0, yh - subY)); }
-    var r = rowOf(rec, t);
-    r.l = l; r.n = nn; r.me = me; r.meY = meY; r.subY = subY;
-    r.yh = meY + subY; r.xc = Math.max(0, q - r.yh);
-    r.subL = (l > 0 && sub > 0) ? Math.min(sub, Math.round(sub * l / q)) : null;
-    r.l1 = q > 0 ? Math.min(l, Math.round(l * r.yh / q)) : 0;
-    sumQ += q; sumYH += r.yh;
-    if (q > 0) lines.push(t + " " + q + "（挂 " + l + "/不挂 " + nn + "，我剪 " + me + "，YH " + r.yh + "/XC " + r.xc + "）");
-  }
-  rec.wtot = sumQ; rec.upd = Date.now();
+  TYPES.forEach(function (t) {
+    var a = acc[t] || {}, r = rowOf(rec, t);
+    var l = num(a.allLink), n = num(a.allNolink), me = num(a.me), sub = num(a.sub), total = l + n;
+    r.l = l; r.n = n; r.me = me; r.sub = sub;
+    r.meY = null; r.subY = null; r.subL = null; r.l1 = null;
+    r.yh = Math.round(total / 2); r.xc = total - r.yh;
+    sumQ += total; sumYH += r.yh;
+    if (total > 0) lines.push(t + " " + total + "（挂 " + l + "／不挂 " + n + "，我剪 " + me + "，剪辑 " + sub + "）");
+  });
+  rec.wtot = sumQ; rec.upd = Date.now(); rec.manual = false;
   return { q: sumQ, yh: sumYH, lines: lines };
 }
 function applyMonthTgtToWeek(i) {
   var rec = weekTables[i]; if (!rec) { try { alert("没找到这一周的数据，刷新页面再试"); } catch (e) { } return; }
-  var k = _mtPickPeriod(rec.ws, weekEndOf(rec.ws));
-  if (!k) { try { alert("这一周对着的月度目标都是空的，先去「⚙ 设定目标」填好。"); } catch (e) { } return; }
-  var list = _mtWeeksOf(k), idx = list.indexOf(rec.ws);
-  if (idx < 0) { try { alert("这一周（" + rec.ws + "）不在「" + mtRangeLabelOf(k) + "」的周次里。"); } catch (e) { } return; }
-  var mm = _mtWeekCombined(rec.ws) || _mtBuildMonth(k, list);
-  if (!mm) { try { alert("月度目标是空的，先在「⚙ 设定目标」里填好再点。"); } catch (e) { } return; }
-  var res = _mtWriteWeek(rec, mm, (mm.months ? 0 : idx));
+  var acc = _mtWeekAcc(rec.ws);
+  if (!acc) { try { alert("这一周读不到目标，刷新页面再试。"); } catch (e) { } return; }
+  var res = _mtWriteWeek(rec, acc);
   try { rec.goal = String(res.q); } catch (e0) { }
   try { refreshWeekTable(i); } catch (e1) { }
   try { saveWeekCard(i); } catch (e2) { }
   try {
-    alert("已按「" + mtRangeLabelOf(k) + "」摊到这一周（" + rec.ws + " ~ " + weekEndOf(rec.ws)
-      + "，周日休息不排" + (mm.months && mm.months.length > 1 ? "，含 " + mm.months.join(" + ") + " 两个月的量（跨月周合并）" : "") + "）：\n\n" + res.lines.join("\n")
-      + "\n\n这一周 " + res.q + " 条；挂在混剪 " + RULE_LINK_WEEK + " 条；YH " + res.yh + " / XC " + (res.q - res.yh) + "。");
+    alert("已按月度目标的每日排列重算这一周（" + rec.ws + " ~ " + weekEndOf(rec.ws) + "，周日休息，已登记的没素材会扣掉，和「每日进度」完全一致）：\n\n"
+      + res.lines.join("\n") + "\n\n这一周合计 " + res.q + " 条（YH " + res.yh + " / XC " + (res.q - res.yh) + "）。");
   } catch (e3) { }
 }
 function applyMonthTgtToAllWeeks(i) {
   var rec = weekTables[i]; if (!rec) return;
   var k = _mtPickPeriod(rec.ws, weekEndOf(rec.ws));
   if (!k) { try { alert("对着的月度目标都是空的，先去「⚙ 设定目标」填好再排。"); } catch (e) { } return; }
-  var list = _mtWeeksOf(k), mm = _mtBuildMonth(k, list);
-  if (!mm) { try { alert("月度目标是空的。"); } catch (e) { } return; }
-  var out = [], sum = 0;
+  var list = _mtWeeksOf(k), out = [], sum = 0;
   for (var w = 0; w < list.length; w++) {
     var rw = ensureWeekTable(list[w]);
-    var mmw = _mtWeekCombined(list[w]);
-    var res = mmw ? _mtWriteWeek(rw, mmw, 0) : _mtWriteWeek(rw, mm, w);
+    var res = _mtWriteWeek(rw, _mtWeekAcc(list[w]));
     try { rw.goal = String(res.q); } catch (e0) { }
     var iw = weekTables.indexOf(rw);
     if (iw >= 0) { try { refreshWeekTable(iw); } catch (e) { } }
     sum += res.q;
-    var dw = mm.days ? mm.days[w] : mm.wds[w];
-    var per = dw > 0 ? (res.q / dw).toFixed(1) : "-";
-    var xm = (mmw && mmw.months && mmw.months.length > 1) ? "（跨月：含 " + mmw.months.join("＋") + "）" : "";
-    out.push("【" + list[w] + " ~ " + weekEndOf(list[w]) + "】" + res.q + " 条（YH " + res.yh + " / XC " + (res.q - res.yh) + "）" + (xm ? xm : "　本月 " + dw + " 天 · 日均 " + per + " 条"));
+    out.push("【" + list[w] + " ~ " + weekEndOf(list[w]) + "】" + res.q + " 条（YH " + res.yh + " / XC " + (res.q - res.yh) + "）");
     out.push("　" + res.lines.join("；"));
   }
   try { saveWeekTables(true); } catch (e4) { }
-  /* 排完只固定显示一张：本周那一周；本月不含本周就显示这个月的第一周，不再摊开所有周卡 */
   var _pickedWs = list[0], _t0 = today();
   for (var w5 = 0; w5 < list.length; w5++) { if (list[w5] <= _t0 && weekEndOf(list[w5]) >= _t0) { _pickedWs = list[w5]; break; } }
   try {
@@ -7004,29 +6927,10 @@ function applyMonthTgtToAllWeeks(i) {
   } catch (e5) { }
   try { renderSheetList(); } catch (e6) { }
   try { refreshProg(); renderWeekDone(); } catch (e7) { }
-  /* 逐形式对账 */
-  var chk = [], allOk = true, sumLink = 0;
-  for (var c = 0; c < TYPES.length; c++) {
-    var t = TYPES[c], q4 = 0, l4 = 0, m4 = 0, y4 = 0;
-    for (var w2 = 0; w2 < list.length; w2++) {
-      if (_mtMonthsOfWeek(list[w2]).length > 1) continue;
-      var rr = rowOf(findWeekTable(list[w2]), t);
-      q4 += num(rr.l) + num(rr.n); l4 += num(rr.l); m4 += num(rr.me); y4 += rowYh(findWeekTable(list[w2]), t);
-    }
-    sumLink += l4;
-    var ot = mm.d[t] || {};
-    var monthQ = (num(ot.link) + num(ot.linkSub)) + (num(ot.nolink) + Math.max(0, num(ot.sub) - num(ot.linkSub)));
-    if (q4 !== monthQ) allOk = false;
-    if (monthQ > 0) chk.push(t + " 月 " + monthQ + " → 各周合计 " + q4 + (q4 === monthQ ? " ✅" : " ✗") + "（挂 " + l4 + "，我剪 " + m4 + "，YH " + y4 + "）");
-  }
   try {
-    alert("已按「" + mtRangeLabelOf(k) + "」排到 " + list.length + " 张周卡（月目标 " + mm.qT + " 条 ÷ 本月 " + mm.daysTotal + " 天 = 日均 " + (mm.qT / mm.daysTotal).toFixed(1) + " 条，再乘各周天数）：\n\n"
-      + out.join("\n")
-      + "\n\n逐形式核对（各周合计 vs 月度目标）：\n" + chk.join("\n")
-      + "\n\n挂链（硬需求）：每天 4 条（YH 2 / XC 2），周日也挂；只算本月内的日子，合计 " + sumLink + " 条（" + RULE_LINK_DAY + " × 本月天数）"
-      + "\n各周合计 " + sum + " 条｜单月目标 " + mm.qT + " 条" + (allOk && sum === mm.qT ? "　全部对上 ✅" : "　（跨月周把邻月几天并进来了，所以会比单月目标多，属正常）")
-      + "\n\n页面已固定只显示 " + _pickedWs + " 这一周（不再把所有周卡摊开）。想按完整月、日历式看每天该做多少，点这张卡上的「📆 月历表」。");
-  } catch (e6) { }
+    alert("已按「" + mtRangeLabelOf(k) + "」按每日排列重排这一期的每一周（和「每日进度」同源）：\n\n"
+      + out.join("\n") + "\n\n这一期各周合计 " + sum + " 条。\n\n页面已固定只显示 " + _pickedWs + " 这一周。想看每天的明细，点这张卡上的「📆 月历表」或「目标计划 → 每日看板」。");
+  } catch (e8) { }
 }
 /* ===== 月历视图：任选月份，目标来自「月度目标」，铺成日历看每天做多少 ===== */
 var _mcalText = "", _mcalIdx = 0, _mcalK = "";
@@ -7084,7 +6988,7 @@ function openMonthCal(i, kk) {
       + '先去「进度总览 → ⚙ 设定目标」把这个月的目标填好，再回来点这里。<br><br>'
       + '<button onclick="closeMonthCal();openTgtModal()" style="border:0;background:#1d4ed8;color:#fff;border-radius:8px;padding:8px 16px;font-size:14px;cursor:pointer">去设定目标</button></div>';
   } else {
-    head = '<div style="font-size:12px;color:#6b7280">整月覆盖 · 按自然日均分 · 日均 ' + (mm.daysTotal > 0 ? (mm.qT / mm.daysTotal).toFixed(1) : "-") + ' 条 · 挂链每天 4 条（YH2+XC2，含周日）</div>';
+    head = '<div style="font-size:12px;color:#6b7280">整月 ' + mm.tot + ' 条 · 可用 ' + mm.daysTotal + ' 天 · 日均 ' + (mm.daysTotal > 0 ? (mm.tot / mm.daysTotal).toFixed(1) : "-") + ' 条 · 和每日进度同一组数（周日休息）</div>';
     body = _mcalBody(base, list, mm);
   }
   var html = '<div id="mcalMask" style="position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(17,24,39,.55);z-index:99999;overflow:auto;padding:22px;display:flex;justify-content:center;align-items:flex-start">'
@@ -7098,89 +7002,53 @@ function openMonthCal(i, kk) {
 function _mc(dir) { return _mcalShift(_mcalK || "2026-12", dir === "prev" ? -1 : 1); }
 function _mcalBody(k, list, mm) {
   var rng = mtRangeOf(k), a = _wkDayNum(rng[0]), b = _wkDayNum(rng[1]);
-  var wk = [], WD = ["日", "一", "二", "三", "四", "五", "六"];
-  for (var w = 0; w < list.length; w++) {
-    var cells = [], inDays = [], d, t, ds, dn;
-    for (d = 0; d < 7; d++) {
-      t = new Date(list[w] + "T00:00:00"); t.setDate(t.getDate() + d);
-      ds = ymd(t); dn = _wkDayNum(ds);
-      var kind = (dn < a || dn > b) ? "out" : "in";
-      cells.push({ ds: ds, wd: WD[t.getDay()], kind: kind, sun: t.getDay() === 0, f: {}, q: 0, l: 0 });
-      if (kind === "in") inDays.push(cells.length - 1);
-    }
-    for (var ti = 0; ti < TYPES.length; ti++) {
-      var q = mm.Q[ti][w], l = Math.min(q, mm.L[ti][w]), nl = q - l;
-      if (!q) continue;
-      /* 挂链：一周 28 条铺满 7 天（每天 4 条，周日也挂，不分休息日） */
-      if (l > 0) {
-        var m7 = inDays.length, b7 = Math.floor(l / m7), r7 = l - b7 * m7;
-        for (var x7 = 0; x7 < m7; x7++) {
-          var a7 = b7 + (Math.floor((x7 + 1) * r7 / m7) > Math.floor(x7 * r7 / m7) ? 1 : 0);
-          var ci = inDays[x7];
-          if (a7 > 0) { cells[ci].f[TYPES[ti]] = (cells[ci].f[TYPES[ti]] || 0) + a7; cells[ci].l += a7; }
-        }
-      }
-      /* 不挂链：只摊到本月工作日（周日休息） */
-      if (nl > 0 && inDays.length) {
-        var nd = inDays.length, bq = Math.floor(nl / nd), rq = nl - bq * nd;
-        for (var x = 0; x < nd; x++) {
-          var upQ = Math.floor((x + 1) * rq / nd) > Math.floor(x * rq / nd);
-          var addQ = bq + (upQ ? 1 : 0);
-          if (addQ > 0) { var c = cells[inDays[x]]; c.f[TYPES[ti]] = (c.f[TYPES[ti]] || 0) + addQ; c.q += addQ; }
-        }
-      }
-    }
-    for (var q9 = 0; q9 < 7; q9++) cells[q9].q += cells[q9].l;
-    wk.push({ ws: list[w], cells: cells, q: mm.colQ[w], n: mm.wds[w], l: mm.colL ? mm.colL[w] : RULE_LINK_WEEK });
-  }
-  var lines = [mtRangeLabelOf(k) + " 月历排期（周日休息）"];
-  for (var w2 = 0; w2 < wk.length; w2++) {
-    lines.push("【" + wk[w2].ws + " ~ " + weekEndOf(wk[w2].ws) + "】本周 " + wk[w2].q + " 条");
-    for (var c2 = 0; c2 < 7; c2++) {
-      var cc = wk[w2].cells[c2];
-      if (cc.kind === "out") continue;
-      if (cc.kind === "out") continue;
+  var WD = ["日", "一", "二", "三", "四", "五", "六"];
+  var lines = ["📆 " + mtRangeLabelOf(k) + " 月历排期（和「剪辑登记 → 每日进度」同一组数，周日休息）"];
+  list.forEach(function (ws) {
+    var w = null;
+    mm.wks.forEach(function (x) { if (x.ws === ws) w = x; });
+    if (!w) return;
+    lines.push("【" + ws + " ~ " + weekEndOf(ws) + "】本周 " + w.q + " 条");
+    w.cells.forEach(function (c) {
+      if (!c.o) { if (c.inR) lines.push("  " + c.ds + " 周" + c.wd + " 休息"); return; }
       var arr = [];
-      for (var t3 = 0; t3 < TYPES.length; t3++) { var v3 = cc.f[TYPES[t3]]; if (v3) arr.push(TYPES[t3] + v3); }
-      lines.push("  " + cc.ds + " 周" + cc.wd + " 合计 " + cc.q + " 条（挂 " + cc.l + "）：" + arr.join(" / "));
-    }
-  }
+      TYPES.forEach(function (t) {
+        var r = c.o.t[t] || {}, n = num(r.me) + num(r.sub);
+        if (n) arr.push(t + n + "(我" + num(r.me) + "/A" + num(r.sub) + ")");
+      });
+      lines.push("  " + c.ds + " 周" + c.wd + " 合计 " + c.o.tot + " 条：" + arr.join(" / "));
+    });
+  });
   _mcalText = lines.join("\n");
   var th = "";
   for (var h = 0; h < 7; h++) th += '<th style="border:1px solid #e5e7eb;background:#f9fafb;padding:7px;font-size:12px;color:#374151;font-weight:700">周' + ["一", "二", "三", "四", "五", "六", "日"][h] + "</th>";
   th += '<th style="border:1px solid #e5e7eb;background:#eff6ff;padding:7px;font-size:12px;color:#1d4ed8;font-weight:700">本周</th>';
   var td = "";
-  for (var w3 = 0; w3 < wk.length; w3++) {
+  mm.wks.forEach(function (w) {
     td += "<tr>";
-    for (var c3 = 0; c3 < 7; c3++) {
-      var cl = wk[w3].cells[c3], body = "";
-      if (cl.kind === "out") {
-        body = '<div style="font-size:11px;color:#d1d5db;margin-top:6px">' + cl.ds.slice(5) + " 外月</div>";
-      } else {
+    w.cells.forEach(function (c) {
+      var body;
+      if (!c.inR) body = '<div style="font-size:11px;color:#d1d5db;margin-top:6px">' + c.ds.slice(5) + " 外月</div>";
+      else if (!c.o) body = '<div style="font-size:11px;color:#b45309;margin-top:6px">休息</div>';
+      else {
         var rows2 = "";
-        for (var t4 = 0; t4 < TYPES.length; t4++) {
-          var v4 = cl.f[TYPES[t4]];
-          if (v4) rows2 += '<div style="display:flex;justify-content:space-between;font-size:11px;color:#374151;line-height:1.55"><span>' + TYPES[t4] + "</span><b>" + v4 + "</b></div>";
-        }
-        body = rows2 + '<div style="margin-top:5px;padding-top:4px;border-top:1px dashed #e5e7eb;font-size:11px;color:#1d4ed8;font-weight:700">合计 ' + cl.q + " 条" + (cl.l ? " · 挂 " + cl.l : "") + "</div>";
+        TYPES.forEach(function (t) {
+          var r = c.o.t[t] || {}, n = num(r.me) + num(r.sub);
+          if (!n) return;
+          rows2 += '<div style="display:flex;justify-content:space-between;font-size:11px;color:#374151;line-height:1.55"><span>' + t + "</span><b>" + n + "</b></div>";
+        });
+        body = rows2 + '<div style="margin-top:5px;padding-top:4px;border-top:1px dashed #e5e7eb;font-size:11px;color:#1d4ed8;font-weight:700">合计 ' + c.o.tot + " 条 · 我" + c.o.me + "／A" + c.o.sub + "</div>";
       }
-      var bg = cl.kind === "out" ? "#fcfcfc" : (cl.sun ? "#fffdf5" : "#fff");
+      var bg = !c.inR ? "#fcfcfc" : (c.sun ? "#fffdf5" : "#fff");
       td += '<td style="border:1px solid #e5e7eb;vertical-align:top;padding:6px;width:118px;background:' + bg + '">'
-        + '<div style="font-size:12px;font-weight:800;color:' + (cl.kind === "out" ? "#d1d5db" : (cl.sun ? "#b45309" : "#111827")) + '">' + cl.ds.slice(5) + (cl.sun ? '<span style="font-size:10px;font-weight:600"> 周日</span>' : "") + "</div>" + body + "</td>";
-    }
-    var yhW = Math.round(wk[w3].q / 2), wdDay = mm.days ? mm.days[w3] : wk[w3].n, per = wdDay > 0 ? (wk[w3].q / wdDay).toFixed(1) : "-";
-    td += '<td style="border:1px solid #e5e7eb;padding:7px;background:#eff6ff;vertical-align:top;width:120px">'
-      + '<div style="font-size:15px;font-weight:800;color:#1d4ed8">' + wk[w3].q + " 条</div>"
-      + '<div style="font-size:11px;color:#1d4ed8;margin-top:3px">YH ' + yhW + " / XC " + (wk[w3].q - yhW) + "</div>"
-      + '<div style="font-size:11px;color:#6b7280;margin-top:2px">挂 ' + wk[w3].l + "（混剪）</div>"
-      + '<div style="font-size:11px;color:#6b7280;margin-top:2px">本月 ' + (mm.days ? mm.days[w3] : wk[w3].n) + " 天</div>"
-      + '<div style="font-size:11px;color:#6b7280">日均 ' + per + "</div></td></tr>";
-  }
+        + '<div style="font-size:12px;font-weight:800;color:' + (!c.inR ? "#d1d5db" : (c.sun ? "#b45309" : "#111827")) + '">' + c.ds.slice(5) + (c.sun ? '<span style="font-size:10px;font-weight:600"> 周日</span>' : "") + "</div>" + body + "</td>";
+    });
+    td += '<td style="border:1px solid #e5e7eb;background:#eff6ff;padding:7px;vertical-align:top;font-size:12px;color:#1d4ed8;font-weight:800">本周<br>' + w.q + " 条</td></tr>";
+  });
   return '<table style="border-collapse:collapse;width:100%"><thead><tr>' + th + "</tr></thead><tbody>" + td + "</tbody></table>"
-    + '<div style="margin-top:10px;font-size:12px;color:#6b7280">说明：总量按月目标 ÷ 本月天数算日均（不分工作日和周日），再乘该周在本月的天数得到周量；挂链另外硬性每天 4 条（YH 2 / XC 2）；跨月的周只算本月内的日子。'
-    + "目标来自「月度目标」里 " + k.replace("-", ".") + " 这一月的设定。</div>";
+    + '<div style="margin-top:10px;font-size:12px;color:#6b7280">说明：这里的每天目标＝「剪辑登记 → 每日进度」的当天目标（月度目标 ÷ 可用天数，17／18 交替，周日休息，已登记「没有素材」的会扣掉）。改月度目标、休息日或登记没素材，这里跟着变。'
+    + "与「目标计划 → 每日看板」「周计划表」「A 登记台」完全同源。</div>";
 }
-/* 把上一周的目标照搬填到这一周（不带款号明细/风格；条数与我/A、YH/XC 拆分一并照搬） */
 function copyLastWeekTarget(i) {
   var cur = weekTables[i]; if (!cur) return;
   var mon = mondayOf(cur.ws);
