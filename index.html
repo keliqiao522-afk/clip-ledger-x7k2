@@ -1542,7 +1542,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 @media(max-width:860px){.stats.k4,.stats.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
-<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-11w · 480均摊</span></h1>
+<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-11x · 480均摊</span></h1>
 <p class="sub">素材台账 · 周计划 · 执行结果，自动同步到云端</p>
 
 <div class="tabs">
@@ -12226,12 +12226,12 @@ function ledDayPop(ds) {
       var pst = "font-size:11px;color:#6b7280;font-weight:400;line-height:1.3";
       var oyh = (g.rawYh != null ? g.rawYh : gyh), oxc = (g.rawXc != null ? g.rawXc : gxc);
       var nameCell = t;
-      if (oyh + oxc) nameCell += "<div style='" + pst + "'>原目标 YH" + oyh + "·XC" + oxc + (g.cut ? "（没素材扣 " + g.cut + "）" : "") + "</div>";
+      if (oyh + oxc) nameCell += "<div style='" + pst + "'>" + (g.cut ? "原目标" : "目标") + " YH" + oyh + "·XC" + oxc + (g.cut ? "（没素材扣 " + g.cut + " 条）" : "") + "</div>";
       var actCell = at + ((gyh + gxc) ? "<div style='" + pst + "'>YH" + ayh + "·XC" + axc + "</div>" : "");
       var gapCell = (gap > 0 ? '-' + gap : '够');
       if (gyh + gxc) {
         var dy = gyh - ayh, dx = gxc - axc;
-        gapCell += "<div style='" + pst + "'>YH" + (dy > 0 ? '-' + dy : '0') + "·XC" + (dx > 0 ? '-' + dx : '0') + "</div>";
+        gapCell += "<div style='" + pst + "'>还差 YH" + (dy > 0 ? dy : 0) + "·XC" + (dx > 0 ? dx : 0) + "</div>";
       }
       rows += "<tr><td>" + nameCell + "</td><td class='c'>" + (g.me || 0) + "</td><td class='c'>" + (g.sub || 0) + "</td><td class='c b'>" + gt + "</td><td class='c'>" + actCell + "</td><td class='c' style='color:" + (gap > 0 ? '#dc2626' : '#16a34a') + ";font-weight:700'>" + gapCell + "</td></tr>";
     }
