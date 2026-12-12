@@ -1563,7 +1563,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 @media(max-width:860px){.stats.k4,.stats.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
-<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-12n · 480均摊</span></h1>
+<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-12p · 480均摊</span></h1>
 <p class="sub">素材台账 · 周计划 · 执行结果，自动同步到云端</p>
 
 <div class="tabs">
@@ -6309,10 +6309,19 @@ function weekTargetOf(ws) {
     var k = periodKeyOfDate(ds), mt = monthTgtData(k), dim = periodDaysOf(k);
     TYPES.forEach(function (t) {
       var s = mt[t] || {};
-      ["shoot", "link", "nolink", "sub"].forEach(function (f) { acc[t][f] += (num(s[f]) || 0) / dim; });
+      ["shoot"].forEach(function (f) { acc[t][f] += (num(s[f]) || 0) / dim; });
     });
     d.setDate(d.getDate() + 1);
   }
+  /* 剪辑三类（挂链/不挂链/下属剪）：直接取「每日进度」的每日排列累加，按月目标÷可用天数摊，
+     周日不排，余数补到当天最轻的那天 —— 和月历同一套数 */
+  try {
+    var lw = weekTgtFromLed(ws);
+    TYPES.forEach(function (t) {
+      var o = lw[t] || {};
+      acc[t].link = num(o.link); acc[t].nolink = num(o.nolink); acc[t].sub = num(o.sub);
+    });
+  } catch (eL) { }
   TYPES.forEach(function (t) {
     ["shoot", "link", "nolink", "sub"].forEach(function (f) { acc[t][f] = Math.round(acc[t][f]); });
     acc[t].sum = acc[t].link + acc[t].nolink;
@@ -6328,7 +6337,9 @@ function weekTargetTotals(ws) {
       if (num(r.l) > 0 || num(r.n) > 0) hasPlan = true;
     });
   }
-  if (!hasPlan) return weekTargetTotalsAuto(ws);
+  /* 默认口径＝按月目标自动摊（每类÷可用天数→每日排列→按周累加）；
+     只有你手动改过这一周的量（rec.manual=true）才用表里填的数 */
+  if (!hasPlan || !recP.manual) return weekTargetTotalsAuto(ws);
   /* 周计划表里保存过的挂链 / 不挂链就是本周目标，不再按月度目标重新摊 */
   var w = weekTargetOf(ws);
   TYPES.forEach(function (t) {
@@ -7196,6 +7207,17 @@ function copyLastWeekTarget(i) {
   try { refreshProg(); } catch (e2) { }
   try { toast("已套用上周目标，核对后点「保存这一周」"); } catch (e3) { }
 }
+/* 恢复「按月目标自动」口径：清掉手动标记，本周目标回到每日排列的合计 */
+function backToMonthAuto(i) {
+  var rec = weekTables[i];
+  if (!rec) return;
+  rec.manual = false;
+  saveWeekTables(true);
+  try { renderSheetList(); } catch (e1) { }
+  try { renderWeekDone(); } catch (e2) { }
+  try { refreshProg(); } catch (e3) { }
+  try { toast("已恢复按月目标自动口径"); } catch (e4) { }
+}
 /* 按「每日进度（月历）」的每日目标累加出这一周 —— 和月历完全同源，休息日不排 */
 function weekTgtFromLed(ws) {
   var acc = {};
@@ -7238,6 +7260,7 @@ function fillWeekFromLedNow(i) {
     r.subL = null; r.subY = null; r.meY = null;
     tot.me += a[t].me; tot.sub += a[t].sub; tot.all += a[t].me + a[t].sub;
   });
+  rec.manual = false;
   saveWeekTables(true);
   try { renderSheetList(); } catch (e1) { }
   try { renderWeekDone(); } catch (e2) { }
@@ -7277,6 +7300,7 @@ function fillWeekFromMonth(i) {
     if (old.meY === undefined) delete rec.rows[t].meY;
     if (old.subY === undefined) delete rec.rows[t].subY;
   });
+  rec.manual = false;
   saveWeekTables(true);
   renderSheetList();
   renderWeekDone();
@@ -9746,6 +9770,7 @@ document.addEventListener("change", function (e) { try { if (e.target && e.targe
 function setRowNum(i, t, k, v) {
   var rec = weekTables[i]; if (!rec) return;
   var r = rowOf(rec, t);
+  if (k === "l" || k === "n") rec.manual = true;
   r[k] = num(v);
   if (r.me !== null && num(r.me) > (rowQ(rec, t))) { r.me = rowQ(rec, t); }
   if (r.yh !== null && num(r.yh) > (rowQ(rec, t))) { r.yh = rowQ(rec, t); }
@@ -9982,6 +10007,19 @@ function renderSheetList() {
     var rec = weekTables[i];
     if (onlyWeekKey && onlyWeekKey !== "all" && String(rec.id) !== onlyWeekKey) return;
     if (rec.wtot === undefined || rec.wtot === null || rec.wtot === "") rec.wtot = (weekTargetTotals(rec.ws).tot.edit || 0);
+    /* 没手动改过这一周 → 表里直接显示「按月目标自动摊」的数，和每日进度/月历一致 */
+    if (!rec.manual) {
+      try {
+        var aw = weekTgtFromLed(rec.ws);
+        TYPES.forEach(function (t) {
+          var r0 = rowOf(rec, t);
+          r0.l = num(aw[t].link); r0.n = num(aw[t].nolink);
+          r0.me = num(aw[t].me); r0.sub = num(aw[t].sub);
+          r0.l1 = null; r0.subL = null; r0.subY = null; r0.meY = null;
+        });
+        rec.wtot = weekTargetTotals(rec.ws).tot.edit || 0;
+      } catch (eAw) { }
+    }
     var rows = "";
     TYPES.forEach(function (t, ti) {
       var r = rowOf(rec, t);
@@ -10017,6 +10055,7 @@ function renderSheetList() {
       + '<button class="mini" onclick="jumpMonthTgt()" title="周目标从月度目标来，去改月度目标">月度目标</button>'
       + '<button class="mini blue" onclick="applyMonthTgtToWeek(' + i + ')" title="按「月度目标」把这一周该做多少条摊出来：挂链/不挂链/我自己剪，一次填好">📅 一键生成本周目标</button>'
       + '<button class="mini" onclick="fillWeekFromLedNow(' + i + ')" title="直接取「剪辑登记 → 每日进度」里这一周每天的目标加起来，和月历完全一致（扣掉休息日与没素材）">🔄 跟月历对齐</button>'
+      + (rec.manual ? '<button class="mini" onclick="backToMonthAuto(' + i + ')" title="这一周现在是手动改过的数；点这里回到按月目标自动摊">↩ 回到按月自动</button>' : '')
       + '<button class="mini" onclick="applyMonthTgtToAllWeeks(' + i + ')" title="把这个月的月度目标按周平摊到该月覆盖的每一周（四周加起来＝月度目标）">📅 整月按周排完</button>'
       + '<button class="mini blue" onclick="openMonthCal(' + i + ')" title="把排好的四周铺成一张日历：每天该做多少条、每周合计多少、周日休息">📆 月历表</button>'
       + '<button class="mini blue" onclick="copyLastWeekTarget(' + i + ')" title="把上一周的目标（总量/账号/周度目标/各类型挂链·不挂链/挂链YH·XC）填到这一周，不带款号明细">📋 套用上周目标</button>'
