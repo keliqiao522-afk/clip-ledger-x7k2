@@ -1587,7 +1587,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 @media(max-width:860px){.stats.k4,.stats.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
-<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v13-01g · 480均摊</span></h1>
+<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v13-01h · 480均摊</span></h1>
 <p class="sub">素材台账 · 周计划 · 执行结果，自动同步到云端</p>
 
 <div class="tabs">
@@ -2359,7 +2359,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
     <p>把整段口播文案直接粘进来（不用手动换行），会自动按 <b>句号 。 / 问号 ？ / 感叹号 ！ / 分号 ；</b> 拆成一行一句台词，追加到当前这条文案的表格里，原有台词不会覆盖。</p>
     <textarea id="pasteText" placeholder="例：你怎么又买件鸭鸭啊？现在反季买便宜，有多便宜啊？两折不到就拿下了。我一个人买了6件，这太夸张了吧。"></textarea>
     <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#4b5563;margin-top:10px;cursor:pointer">
-      <input type="checkbox" id="splitComma" checked style="width:auto;margin:0"> 逗号「，」和顿号「、」也拆成一行（拆得更细）
+      <input type="checkbox" id="splitComma" checked style="width:auto;margin:0"> 逗号「，」也拆成一行（拆得更细）· 顿号「、」永远不拆，保持整句
     </label>
     <div class="mbtns">
       <button class="add" onclick="doPaste()">✅ 确认导入</button>
@@ -4407,7 +4407,7 @@ function closePaste() {
 function splitSentences(txt, withComma) {
   var out = [];
   var re = withComma
-    ? /[^。！？；!?;\n\r，、,]+[。！？；!?;，、,]?/g
+    ? /[^。！？；!?;\n\r，,]+[。！？；!?;，,]?/g    /* 勾了「逗号也拆」时，只在逗号处多断一次；顿号不参与拆分 */
     : /[^。！？；!?;\n\r]+[。！？；!?;]?/g;
   var m;
   while ((m = re.exec(txt)) !== null) {
