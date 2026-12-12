@@ -1542,7 +1542,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 @media(max-width:860px){.stats.k4,.stats.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
-<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-11y · 480均摊</span></h1>
+<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-11z · 480均摊</span></h1>
 <p class="sub">素材台账 · 周计划 · 执行结果，自动同步到云端</p>
 
 <div class="tabs">
@@ -10227,15 +10227,15 @@ function aDailyPanel(ws) {
       var cS = cw ? "#6b7280" : (tk && tk.okS ? "#16a34a" : "#dc2626");
       var cL = cw ? "#6b7280" : (tk && tk.okL ? "#16a34a" : "#dc2626");
       var t = tk || { detail: { YH: { meS: 0, tS: 2, meL: 0, tL: 2 }, XC: { meS: 0, tS: 2, meL: 0, tL: 2 } }, me: { s: 0, l: 0 }, tgtS: 4, tgtL: 4 };
-      return "今天（" + (tk ? tk.ds.slice(5) : "-") + "）：切片 <b style=\"color:" + cS + '">' + t.me.s + " / " + t.tgtS + "</b>"
+      return ((tk && tk.ds === td) ? ("今天（" + tk.ds.slice(5) + "）") : ("这周（" + rows[0].ds.slice(5) + " ~ " + rows[rows.length - 1].ds.slice(5) + "）")) + "：切片 <b style=\"color:" + cS + '">' + t.me.s + " / " + t.tgtS + "</b>"
         + "<span style=\"color:#6b7280;font-weight:400;font-size:12px\">（YH " + t.detail.YH.meS + "/" + t.detail.YH.tS + " · XC " + t.detail.XC.meS + "/" + t.detail.XC.tS + "）</span>"
         + "　挂链 <b style=\"color:" + cL + '">' + t.me.l + " / " + t.tgtL + "</b>"
         + "<span style=\"color:#6b7280;font-weight:400;font-size:12px\">（YH " + t.detail.YH.meL + "/" + t.detail.YH.tL + " · XC " + t.detail.XC.meL + "/" + t.detail.XC.tL + "）</span>";
     })()
     + (function () {
       var w = tk ? aDayReasonOf(tk.ds) : "";
-      if (w) return '　<span style="background:#fff3bf;color:#7a4b00;font-weight:700;padding:2px 7px;border-radius:6px">今日原因：' + esc(w) + "</span>";
-      return (tk && tk.okS && tk.okL) ? '　<span style="color:#16a34a;font-weight:700">今日已达标 ✅</span>' : '　<span style="color:#dc2626;font-weight:700">今日还没做完，补上就变绿</span>';
+      if (w) return '　<span style="background:#fff3bf;color:#7a4b00;font-weight:700;padding:2px 7px;border-radius:6px">原因：' + esc(w) + "</span>";
+      return (tk && tk.okS && tk.okL) ? '　<span style="color:#16a34a;font-weight:700">已达标 ✅</span>' : '　<span style="color:#dc2626;font-weight:700">还没做完，补上就变绿</span>';
     })()
     + '<br>本周合计：已剪 <b>' + sumD + "</b> / 目标 <b>" + sumT + "</b> 条　完成度 <b>" + pct + "%</b>"
     + '<br><span style="color:#6b7280">号主已经剪掉的（切片/挂链）会自动扣掉，你只需补剩下的；某天剪多了算那天超量，不会把下一天的目标吃掉。</span>'
