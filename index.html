@@ -1587,7 +1587,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 @media(max-width:860px){.stats.k4,.stats.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
-<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-12x · 480均摊</span></h1>
+<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-12y · 480均摊</span></h1>
 <p class="sub">素材台账 · 周计划 · 执行结果，自动同步到云端</p>
 
 <div class="tabs">
@@ -12233,7 +12233,7 @@ function renderLedProg() {
     if (hasWeek) {
       var pct = wTgt ? Math.round(wAct / wTgt * 100) : 0;
       txt = wStarted
-        ? '本周<br><b>' + wAct + ' / ' + wTgt + '</b><br><span style="font-size:11px;color:' + (wAct >= wTgt ? '#16a34a' : '#dc2626') + '">' + pct + '%</span>'
+        ? '本周<br><b>' + wTgt + ' / ' + wAct + '</b><br><span style="font-size:11px;color:' + (wAct >= wTgt ? '#16a34a' : '#dc2626') + '">' + pct + '%</span>'
         : '本周<br><span style="color:#94a3b8">计划 ' + wTgt + ' 条</span>';
     }
     html += '<tr>' + row.join("") + '<td class="lwk" style="cursor:pointer" title="点开看本周每天明细、并和 A 登记台对账" onclick="ledWeekPop(\'' + (rowWs || "") + '\')">' + txt + '</td></tr>';
@@ -12288,7 +12288,7 @@ function renderLedProg() {
         if (_a2.length) dCatTxt += (dCatTxt ? "；" : "") + "A " + _a2.join("+");
         var dCatFull = "截至昨天的累计缺口（同类型前几天多剪的已抵消，不同类型不能互抵）：" + (dCatFullParts.length ? dCatFullParts.join("；") : "没有缺口") + "。今天的还没算进去。";
         inner += '<div class="lbar"><i class="low" style="width:' + pct2 + '%"></i></div>'
-          + '<div class="ltxt">' + a.tot + ' / ' + o.tot + ' 条</div>'
+          + '<div class="ltxt">' + o.tot + ' / ' + a.tot + ' 条</div>'
           + (dToday > 0
             ? '<div class="lgap" style="color:#dc2626;font-weight:700">今日还差 ' + dToday + ' 条</div>'
             : (dToday < 0 ? '<div class="lgap" style="color:#16a34a;font-weight:700">今日超 ' + (-dToday) + ' 条</div>'
@@ -12296,7 +12296,7 @@ function renderLedProg() {
           + (dCat > 0 ? '<div class="lgap" style="color:#b45309;font-size:11px;line-height:1.35" title="' + esc(dCatFull) + '">本月还欠 ' + dCat + ' 条<br>' + esc(dCatTxt) + '</div>' : '');
       } else {
         inner += '<div class="lbar"><i class="' + c + '" style="width:' + pct2 + '%"></i></div>'
-          + '<div class="ltxt">' + a.tot + ' / ' + o.tot + ' 条</div>'
+          + '<div class="ltxt">' + o.tot + ' / ' + a.tot + ' 条</div>'
           + (a.tot >= o.tot ? '<div class="lgap">已够量</div>' : '');
       }
       wTgt += o.tot; wAct += a.tot; hasWeek = true;
@@ -12356,8 +12356,8 @@ function ledDayPop(ds) {
     body = '<div class="lkpi">'
       + '<span>目标 <b>' + o.tot + '</b></span><span>已剪 <b>' + a.tot + '</b></span>'
       + '<span style="border-color:' + (o.tot - a.tot > 0 ? '#fecaca' : '#bbf7d0') + '">还差 <b style="color:' + (o.tot - a.tot > 0 ? '#dc2626' : '#16a34a') + '">' + Math.max(0, o.tot - a.tot) + '</b> 条</span>'
-      + '<span>我 已剪 <b>' + a.me + '</b> / 目标 ' + o.me + '</span><span>A 已剪 <b>' + a.sub + '</b> / 目标 ' + o.sub + '</span>'
-      + '<span>挂链 <b>' + a.link + '</b> / ' + o.link + '</span><span>不挂链 <b>' + a.nolink + '</b> / ' + o.nolink + '</span>'
+      + '<span>我 目标 <b>' + o.me + '</b> / 已剪 ' + a.me + '</span><span>A 目标 <b>' + o.sub + '</b> / 已剪 ' + a.sub + '</span>'
+      + '<span>挂链 ' + o.link + ' / <b>' + a.link + '</b></span><span>不挂链 ' + o.nolink + ' / <b>' + a.nolink + '</b></span>'
       + '</div>'
       + '<table class="ledet"><thead><tr><th>内容形式</th><th>我·目标</th><th>A·目标</th><th>合计目标</th><th>已剪</th><th>差</th></tr></thead><tbody>' + rows + '</tbody></table>'
       + (a.whys.length ? '<p class="legend" style="margin:8px 0 0;color:#b45309">台账里填的未完成原因：' + esc(uniqWhy(a.whys.join("；"))) + '</p>' : '');
