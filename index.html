@@ -334,7 +334,7 @@ table.ledet tr.sum td{background:#f8fafc;font-weight:700}
   var AUTHK  = "clipCloudAuthV1";
   var LASTEM = "cloudLastEmail";
   var CREDK  = "clipCloudCredV1";
-  var LOCAL_ONLY = { "clipBackupV1": 1, "clipUndoV1": 1, "clipCloudAuthV1": 1, "clipCloudCredV1": 1, "clipDeviceV1": 1, "clipWkSnapV1": 1, "clipAWeekV1": 1, "clipAPushAtV1": 1, "clipHtmlTmp": 1, "clipWeekBakV1": 1,
+  var LOCAL_ONLY = { "clipBackupV1": 1, "clipUndoV1": 1, "clipPlanDraftV1": 1, "clipCloudAuthV1": 1, "clipCloudCredV1": 1, "clipDeviceV1": 1, "clipWkSnapV1": 1, "clipAWeekV1": 1, "clipAPushAtV1": 1, "clipHtmlTmp": 1, "clipWeekBakV1": 1,
     /* 以下是本机界面筛选/视图偏好，只存本机，不上云、不被别处旧值覆盖 */
     "clipPlanFrom": 1, "clipPlanTo": 1, "clipPlanWeekDay": 1, "clipPlanWeekMode2": 1,
     "clipShootMonthSel": 1, "clipShootDateSel": 1, "clipShootDateFrom": 1, "clipShootDateTo": 1, "clipShootExpWeek": 1,
@@ -1062,6 +1062,12 @@ table.ledet tr.sum td{background:#f8fafc;font-weight:700}
         var changed = false;
         try { changed = applyCloudRows(rows); } catch (e) { changed = false; }
         if (changed) {
+          if (window.__draftDirty) {
+            /* 正在写、草稿还没保存：先别重载页面，免得把正在写的冲掉 */
+            try { setChip("✍ 有未保存草稿，自动刷新已暂停", "doing"); } catch (eS) { }
+            try { renderSheetList(); renderWeekDone(); refreshProg(); } catch (eS2) { }
+            return;
+          }
           try { sessionStorage.setItem("clipAsyncHydrated", "1"); } catch (e2) { }
           location.reload();
           return;
@@ -1587,7 +1593,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 @media(max-width:860px){.stats.k4,.stats.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
-<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v13-01h · 480均摊</span></h1>
+<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v13-02a · 480均摊</span></h1>
 <p class="sub">素材台账 · 周计划 · 执行结果，自动同步到云端</p>
 
 <div class="tabs">
@@ -4557,6 +4563,94 @@ function collectItems(kind, blank) {
   if (!out.length) out.push(blank);
   return out;
 }
+/* ===== 未保存草稿保护：编辑计划时自动存本地，刷新/同步重载后自动接回来 ===== */
+var DRAFT_K = "clipPlanDraftV1";
+window.__draftDirty = false;
+function draftCollect() {
+  try {
+    return {
+      at: Date.now(),
+      editingId: (typeof planEditingId !== "undefined" ? planEditingId : null),
+      date: $("pDate") ? $("pDate").value : "",
+      week: $("pWeek") ? $("pWeek").value : "",
+      name: $("pName") ? $("pName").value : "",
+      type: $("pType") ? $("pType").value : "混剪",
+      qty: $("pQty") ? $("pQty").value : "",
+      status: $("pStatus") ? $("pStatus").value : "未开始",
+      prep: $("pPrep") ? $("pPrep").value : "",
+      subEdit: $("pSubEdit") ? $("pSubEdit").value : "",
+      items: (function () { try { return collectItems("plan", blankItem()); } catch (e) { return []; } })()
+    };
+  } catch (e) { return null; }
+}
+function draftHasContent(o) {
+  if (!o) return false;
+  if ((o.name || "").trim() || (o.prep || "").trim()) return true;
+  var its = o.items || [];
+  for (var i = 0; i < its.length; i++) {
+    var it = its[i] || {};
+    if ((it.link || "").trim()) return true;
+    if ((it.imgs || []).length) return true;
+    var rows = it.rows || [];
+    for (var j = 0; j < rows.length; j++) {
+      if ((rows[j].line || "").trim() || (rows[j].shot || "").trim()) return true;
+    }
+  }
+  return false;
+}
+function draftSave() {
+  var o = draftCollect();
+  if (!o) return;
+  if (!draftHasContent(o)) { window.__draftDirty = false; return; }
+  try {
+    localStorage.setItem(DRAFT_K, JSON.stringify(o));
+  } catch (e) {
+    try {
+      o.items = (o.items || []).map(function (it) { it.imgs = []; return it; });
+      o.__noImg = 1;
+      localStorage.setItem(DRAFT_K, JSON.stringify(o));
+    } catch (e2) { }
+  }
+  window.__draftDirty = true;
+}
+function draftClear() {
+  try { localStorage.removeItem(DRAFT_K); } catch (e) { }
+  window.__draftDirty = false;
+}
+function draftLoad() {
+  try { return JSON.parse(localStorage.getItem(DRAFT_K) || "null"); } catch (e) { return null; }
+}
+function draftRestore(o) {
+  if (!o) return;
+  try {
+    if ($("pDate") && o.date) { $("pDate").value = o.date; if ($("pWd")) $("pWd").textContent = wd(o.date); }
+    if ($("pWeek")) $("pWeek").value = o.week || "";
+    if ($("pName")) $("pName").value = o.name || "";
+    if ($("pType") && o.type) $("pType").value = o.type;
+    if ($("pQty")) $("pQty").value = o.qty || "";
+    if ($("pStatus") && o.status) $("pStatus").value = o.status;
+    if ($("pPrep")) $("pPrep").value = o.prep || "";
+    if ($("pSubEdit")) $("pSubEdit").value = o.subEdit || "";
+    planItems = (o.items && o.items.length ? JSON.parse(JSON.stringify(o.items)) : [blankItem()]);
+    planEditingId = o.editingId || null;
+    if ($("pSaveBtn")) $("pSaveBtn").textContent = planEditingId ? "更新这条计划" : "保存周计划";
+    renderItems("plan");
+    switchTab("plan");
+    window.__draftDirty = true;
+    try { toast("已接回上次没保存的草稿" + (o.__noImg ? "（图片太大没留住，文字都在）" : "")); } catch (e2) { }
+  } catch (e) { }
+}
+function draftTick() {
+  try {
+    if (document.hidden) return;
+    var o = draftCollect();
+    if (!draftHasContent(o)) return;
+    var prev = localStorage.getItem(DRAFT_K) || "";
+    var now = JSON.stringify(o);
+    if (now !== prev) draftSave();
+    window.__draftDirty = true;
+  } catch (e) { }
+}
 function savePlan() {
   if (!aLoggedIn()) { alert("当前是只读预览（未登录），保存不会同步到云端：请先在右上角登录，再保存。"); return; }
   var date = $("pDate").value;
@@ -4585,6 +4679,7 @@ function savePlan() {
   }
   if (!savePlans()) return;
   syncPlanToResults(obj);
+  draftClear();
   resetPlanForm(false);
   renderPlans();
   try { syncDoneAll(); } catch (eSync) { }
@@ -11931,6 +12026,14 @@ window.addEventListener("load", function () {
   if (aMode()) { setTimeout(aPullPlanCloud, 500); setInterval(aPullPlanCloud, 300000); }
   if(!aMode()){
     setTimeout(function(){try{dedupAData();aMergeIntoData();}catch(e4){}},1200);
+    /* 草稿：接回上次没存完的内容，并开始每 2 秒自动存一次 */
+    setTimeout(function () {
+      try {
+        var dz = draftLoad();
+        if (dz && (Date.now() - (dz.at || 0)) < 7 * 86400000 && draftHasContent(dz)) draftRestore(dz);
+      } catch (eDZ) { }
+      setInterval(function () { try { draftTick(); } catch (eT) { } }, 2000);
+    }, 1800);
   }else{
     setTimeout(function(){try{aPushCloud();}catch(e3){}},1500);
     setInterval(function(){try{if(!document.hidden)aPushCloud();}catch(e3b){}},60000);
