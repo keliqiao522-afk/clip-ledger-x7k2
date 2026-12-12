@@ -1542,7 +1542,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 @media(max-width:860px){.stats.k4,.stats.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
-<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-12a · 480均摊</span></h1>
+<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-12b · 480均摊</span></h1>
 <p class="sub">素材台账 · 周计划 · 执行结果，自动同步到云端</p>
 
 <div class="tabs">
@@ -10128,7 +10128,7 @@ function aMyDone(dateStr) {
   return { s: s, l: l };
 }
 function aDailyRows(ws) {
-  var out = [];
+  var out = [], _RSTS = restSet();
   var carry = { YH: { s: 0, l: 0 }, XC: { s: 0, l: 0 } };  /* 不再结转：多剪算超量，第二天目标不缩小 */
   var d = new Date(ws + "T00:00:00");
   for (var i = 0; i < 7; i++) {
@@ -10149,6 +10149,11 @@ function aDailyRows(ws) {
       row.odS += od[p].s; row.odL += od[p].l;
       /* 多剪的不再挪到后一天，哪天剪多了就记哪天超量 */
     });
+    /* 休息日（目标计划里设的休息日）不排量：目标归零，显示「休息」 */
+    if (_RSTS[ds]) {
+      row.rest = true; row.tgtS = 0; row.tgtL = 0; row.okS = true; row.okL = true;
+      ["YH", "XC"].forEach(function (p2) { row.detail[p2] = { tS: 0, tL: 0, meS: row.detail[p2].meS, meL: row.detail[p2].meL, okS: true, okL: true, dS: 0, dL: 0 }; });
+    }
     row.me = { s: row.meS, l: row.meL };
     row.od = { s: row.odS, l: row.odL };
     out.push(row);
@@ -10205,9 +10210,11 @@ function aDailyPanel(ws) {
     });
     if (badS) st.push('<span style="color:#dc2626;font-weight:700">切片差 ' + dS.join("·") + "</span>");
     if (badL) st.push('<span style="color:#dc2626;font-weight:700">挂链差 ' + dL.join("·") + "</span>");
-    var statusCell = why
-      ? '<span style="background:#fff3bf;color:#7a4b00;font-weight:700;padding:2px 7px;border-radius:6px;display:inline-block;line-height:1.5">' + esc(why) + "</span>"
-      : (st.length ? st.join("　") : '<span class="badge g">达标</span>');
+    var statusCell = r.rest
+      ? '<span class="badge" style="background:#eef2f7;color:#475569">休息</span>'
+      : (why
+        ? '<span style="background:#fff3bf;color:#7a4b00;font-weight:700;padding:2px 7px;border-radius:6px;display:inline-block;line-height:1.5">' + esc(why) + "</span>"
+        : (st.length ? st.join("　") : '<span class="badge g">达标</span>'));
     html += '<tr style="' + (isT ? "background:#fffdf5;" : "") + '">'
       + "<td>" + r.ds.slice(5) + (isT ? ' <span class="badge b">今天</span>' : "") + "</td>"
       + '<td style="color:' + (why ? "#6b7280" : (badS ? "#dc2626" : "#16a34a")) + ';font-weight:700">' + r.me.s + " / " + r.tgtS
