@@ -1587,7 +1587,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 @media(max-width:860px){.stats.k4,.stats.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
-<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-12w · 480均摊</span></h1>
+<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-12x · 480均摊</span></h1>
 <p class="sub">素材台账 · 周计划 · 执行结果，自动同步到云端</p>
 
 <div class="tabs">
@@ -12267,13 +12267,33 @@ function renderLedProg() {
       } else if (ds === tk) {
         /* 今天这一格：先给「当天差」（当天目标−当天已剪），再单独提一句本月分类欠量，别混成一个数 */
         var dToday = o.tot - a.tot, dCat = DEF.me + DEF.sub;
+        /* 把「还欠多少」拆成 谁·哪一类·几条，别只甩一个总数 */
+        var _sn = function (t) { return t === "产品展示" ? "产品" : (t === "测评/开箱" ? "测评" : t); };
+        var _a1 = [], _a2 = [], dCatFullParts = [];
+        try {
+          TYPES.forEach(function (t) {
+            var v1 = DEF.tMe[t] || 0, v2 = DEF.tSub[t] || 0;
+            if (v1 > 0) {
+              _a1.push(_sn(t) + v1);
+              dCatFullParts.push("你 · " + t + " 还差 " + v1 + " 条（截至昨天累计）");
+            }
+            if (v2 > 0) {
+              _a2.push(_sn(t) + v2);
+              dCatFullParts.push("A · " + t + " 还差 " + v2 + " 条（截至昨天累计）");
+            }
+          });
+        } catch (eCT) { }
+        var dCatTxt = "";
+        if (_a1.length) dCatTxt += "我 " + _a1.join("+");
+        if (_a2.length) dCatTxt += (dCatTxt ? "；" : "") + "A " + _a2.join("+");
+        var dCatFull = "截至昨天的累计缺口（同类型前几天多剪的已抵消，不同类型不能互抵）：" + (dCatFullParts.length ? dCatFullParts.join("；") : "没有缺口") + "。今天的还没算进去。";
         inner += '<div class="lbar"><i class="low" style="width:' + pct2 + '%"></i></div>'
           + '<div class="ltxt">' + a.tot + ' / ' + o.tot + ' 条</div>'
           + (dToday > 0
             ? '<div class="lgap" style="color:#dc2626;font-weight:700">今日还差 ' + dToday + ' 条</div>'
             : (dToday < 0 ? '<div class="lgap" style="color:#16a34a;font-weight:700">今日超 ' + (-dToday) + ' 条</div>'
               : '<div class="lgap" style="color:#16a34a;font-weight:700">今日已够</div>'))
-          + (dCat > 0 ? '<div class="lgap" style="color:#b45309;font-size:11px">本月分类还欠 ' + dCat + ' 条</div>' : '');
+          + (dCat > 0 ? '<div class="lgap" style="color:#b45309;font-size:11px;line-height:1.35" title="' + esc(dCatFull) + '">本月还欠 ' + dCat + ' 条<br>' + esc(dCatTxt) + '</div>' : '');
       } else {
         inner += '<div class="lbar"><i class="' + c + '" style="width:' + pct2 + '%"></i></div>'
           + '<div class="ltxt">' + a.tot + ' / ' + o.tot + ' 条</div>'
