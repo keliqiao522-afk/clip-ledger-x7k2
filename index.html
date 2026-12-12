@@ -433,7 +433,7 @@ table.ledet tr.sum td{background:#f8fafc;font-weight:700}
         for (var b = 0; b < ks.length; b++) localStorage.removeItem(ks[b]);
       } else {
         var dels = [];
-        for (var c = 0; c < localStorage.length; c++) { var k1 = localStorage.key(c); if (synced(k1) && !(k1 in cloud) && k1 !== "clipDailyLogV1") dels.push(k1); }
+        for (var c = 0; c < localStorage.length; c++) { var k1 = localStorage.key(c); if (synced(k1) && !(k1 in cloud) && k1 !== "clipDailyLogV1" && k1 !== "clipDailyLogDelV1") dels.push(k1); }
         for (var d = 0; d < dels.length; d++) localStorage.removeItem(dels[d]);
       }
       for (var key in cloud) {
@@ -451,7 +451,18 @@ table.ledet tr.sum td{background:#f8fafc;font-weight:700}
         /* 台账按记录 id 合并：本机没推上去的当天登记不被云端旧版冲掉 */
         if (key === "clipDailyLogV1" && !forcePull) {
           var localD = localStorage.getItem(key) || "[]";
+          var cloudDelRaw = cloud["clipDailyLogDelV1"] || "[]";
           localStorage.setItem(key, dailyLogMerge(localD, cloud[key]));
+          continue;
+        }
+        /* 台账删除墓碑：本机删过的、云端删过的取并集，不能谁后到就盖掉谁 */
+        if (key === "clipDailyLogDelV1") {
+          var tL = [], tC = [];
+          try { tL = JSON.parse(localStorage.getItem("clipDailyLogDelV1") || "[]") || []; } catch (eT1) { }
+          try { tC = JSON.parse(cloud[key] || "[]") || []; } catch (eT2) { }
+          var tU = tL.slice();
+          (tC || []).forEach(function (x) { if (tU.indexOf(String(x)) < 0) tU.push(String(x)); });
+          localStorage.setItem("clipDailyLogDelV1", JSON.stringify(tU));
           continue;
         }
         /* 计划列表按 id 合并：补云端有、本机没有的计划，同 id 保留本机 */
@@ -886,11 +897,19 @@ table.ledet tr.sum td{background:#f8fafc;font-weight:700}
     var L = [], C = [];
     try { L = JSON.parse(localRaw || "[]") || []; } catch (e) { }
     try { C = JSON.parse(cloudRaw || "[]") || []; } catch (e) { }
+    /* 删过的记录不许被云端补回来（云端墓碑 + 本机墓碑取并集） */
+    var _dead = {};
+    try { (JSON.parse(localStorage.getItem("clipDailyLogDelV1") || "[]") || []).forEach(function (x) { _dead[String(x)] = 1; }); } catch (eD1) { }
+    try { var _cd = (typeof cloudDelRaw !== "undefined" && cloudDelRaw) ? cloudDelRaw : (cloud["clipDailyLogDelV1"] || "[]"); (JSON.parse(_cd || "[]") || []).forEach(function (x) { _dead[String(x)] = 1; }); } catch (eD2) { }
     var idx = {}, out = [];
     (C || []).forEach(function (r) { if (!r) return; idx[String(r.id)] = out.length; out.push(JSON.parse(JSON.stringify(r))); });
+    out = out.filter(function (r) { return !r || !_dead[String(r.id)]; });
+    idx = {};
+    out.forEach(function (r, i2) { if (r) idx[String(r.id)] = i2; });
     (L || []).forEach(function (r) {
       if (!r) return;
       var k = String(r.id);
+      if (_dead[k]) return;
       if (idx[k] === undefined) { out.push(JSON.parse(JSON.stringify(r))); return; }
       var cur = out[idx[k]];
       if (Number(r.id) >= Number(cur.id)) out[idx[k]] = JSON.parse(JSON.stringify(r));
@@ -1230,7 +1249,7 @@ table.ledet tr.sum td{background:#f8fafc;font-weight:700}
   }
 
   /* ---------- 3.5) 把本机数据合并推到在线表（登录端一次点完） ---------- */
-  var PUSH_KEYS = ["clipDailyLogV1", "clipALogV1", "clipWeekTablesV1", "clipPlansV1", "clipResultsV1", "clipShootPlanV1", "clipShootDelV1", "clipTargetsV1", "clipShootTgtV1", "clipMonthTgtV1", "clipRangeTgtsV1", "clipPersonTgtV1"];
+  var PUSH_KEYS = ["clipDailyLogV1", "clipALogV1", "clipWeekTablesV1", "clipPlansV1", "clipResultsV1", "clipShootPlanV1", "clipShootDelV1", "clipDailyLogDelV1", "clipTargetsV1", "clipShootTgtV1", "clipMonthTgtV1", "clipRangeTgtsV1", "clipPersonTgtV1"];
   function _kOf(r) {
     if (!r || typeof r !== "object") return "";
     if (r.id !== undefined && r.id !== null) return "i" + String(r.id);
@@ -1271,6 +1290,11 @@ table.ledet tr.sum td{background:#f8fafc;font-weight:700}
           try { L = JSON.parse(raw); } catch (e) { return; }
           var C = cloud[k];
           var out;
+          if (k === "clipDailyLogV1") {
+            var _dead2 = {};
+            try { (JSON.parse(localStorage.getItem("clipDailyLogDelV1") || "[]") || []).forEach(function (x) { _dead2[String(x)] = 1; }); } catch (eD3) { }
+            L = L.filter(function (r) { return r && !_dead2[String(r.id)]; });
+          }
           if (Array.isArray(L)) { isArr = true; out = mergeList(L, Array.isArray(C) ? C : []); }
           else if (L && typeof L === "object") { out = L; if (C && typeof C === "object" && !Array.isArray(C)) { for (var kk in C) if (out[kk] === undefined) out[kk] = C[kk]; } }
           else return;
@@ -1563,7 +1587,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 @media(max-width:860px){.stats.k4,.stats.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
-<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-12v · 480均摊</span></h1>
+<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-12w · 480均摊</span></h1>
 <p class="sub">素材台账 · 周计划 · 执行结果，自动同步到云端</p>
 
 <div class="tabs">
@@ -2508,6 +2532,19 @@ var KEY_TGT = "clipTargetsV1";
 var TGT_ALIAS = { "口播": ["口播/剧情", "剧情"] };
 var KEY_SHOOT_TGT = "clipShootTgtV1";
 var data = JSON.parse(localStorage.getItem(KEY_DATA) || "[]");
+/* 删除墓碑：删过的 id 记在这里，拉云端合并时据此再删一次，否则刷新会把删掉的记录从云端补回来 */
+var KEY_LOG_DEL = "clipDailyLogDelV1";
+function logDelList() { try { return JSON.parse(localStorage.getItem(KEY_LOG_DEL) || "[]") || []; } catch (e) { return []; } }
+function logDelHas(id) { return logDelList().indexOf(String(id)) >= 0; }
+function logDelAdd(id) {
+  var a = logDelList();
+  if (a.indexOf(String(id)) < 0) { a.push(String(id)); }
+  try { localStorage.setItem(KEY_LOG_DEL, JSON.stringify(a)); } catch (e) { }
+}
+try {
+  var _dl = logDelList();
+  if (_dl.length) data = data.filter(function (r) { return _dl.indexOf(String(r && r.id)) < 0; });
+} catch (eDL) { }
 var targets = loadTargets();
 var shootTgt = loadShootTgt();
 /* 剪辑目标拆成「我剪 / 下属剪」：我剪 = 挂链+不挂链，下属剪 = 总剪辑目标 − 我剪 */
@@ -3401,6 +3438,11 @@ function delRec(id) {
   if (!rec) return;
   if (!confirm("删除 " + rec.date + " 的整条记录？")) return;
   undoSnapshot("删除台账记录");
+  logDelAdd(id);
+  if (rec.aDate !== undefined && rec.aDate !== null) {
+    /* A 端自动同步出来的记录是按「日期+项目」每次重建的，id 变了墓碑对不上，另记一条分组墓碑 */
+    logDelAdd("A|" + rec.aDate + "|" + String(rec.aProj || "").toUpperCase());
+  }
   data = data.filter(function (r) { return r.id !== id; });
   localStorage.setItem(KEY_DATA, JSON.stringify(data));
   if (editingId === id) resetForm(false);
@@ -10686,6 +10728,8 @@ function aMergeIntoData() {
   if (!o || !o.items) return false;
   /* A 的记录按「日期 + 项目（YH / XC）」拆开，项目直接写进账号，和号主自己登记的口径一致 */
   var byKey = {};
+  var _deadG = {};
+  try { logDelList().forEach(function (x) { var sx = String(x); if (sx.indexOf("A|") === 0) _deadG[sx] = 1; }); } catch (eDG) { }
   (o.items || []).forEach(function (it) {
     if (!it || !it.date || !it.t) return;
     var q = num(it.n);
@@ -10693,6 +10737,7 @@ function aMergeIntoData() {
     var proj = String(it.p || "").toUpperCase();
     if (proj !== "YH" && proj !== "XC") proj = "";
     var k = it.date + "#" + proj;
+    if (_deadG["A|" + it.date + "|" + proj]) return;
     if (!byKey[k]) byKey[k] = { date: it.date, proj: proj, rows: {} };
     var box = byKey[k].rows;
     if (!box[it.t]) box[it.t] = { link: 0, nolink: 0 };
@@ -10710,6 +10755,7 @@ function aMergeIntoData() {
   });
   var missNote = {};
   Object.keys(missKey).forEach(function (k2) {
+    if (_deadG["A|" + String(missKey[k2][0] && missKey[k2][0].date) + "|" + String(missKey[k2][0] && missKey[k2][0].p || "").toUpperCase()]) return;
     var arr = missKey[k2];
     missNote[k2] = arr.map(function (m) {
       return (m.t || "") + (m.link ? "·挂链" : "·不挂链") + " " + (num(m.mn) || 0) + " 条" + (m.reason ? "：" + m.reason : "");
