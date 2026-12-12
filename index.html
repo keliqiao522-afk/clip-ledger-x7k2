@@ -1563,7 +1563,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 @media(max-width:860px){.stats.k4,.stats.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
-<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-12r · 480均摊</span></h1>
+<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-12s · 480均摊</span></h1>
 <p class="sub">素材台账 · 周计划 · 执行结果，自动同步到云端</p>
 
 <div class="tabs">
@@ -12025,7 +12025,14 @@ function monthDayPlan(k) {
   return { k: k, range: r, days: days, work: work, map: map, me: meT, sub: subT, tot: tot };
 }
 function calPlan() {
-  var k = monthTgtCurKey(), D = monthDayPlan(k), map = D.map, wkInfo = {};
+  var k = monthTgtCurKey(), D = monthDayPlan(k), wkInfo = {};
+  /* 和「剪辑登记 → 每日进度」同源：把这一天的目标换成 ledPlan 那份（含「没素材」扣减），
+     这样两张月历的每天目标、每周合计永远是同一组数 */
+  try {
+    var LP = ledPlan(k);
+    D.map = LP.map; D.missTot = LP.missTot || 0; D.planTot = LP.planTot || 0;
+  } catch (eLP) { D.missTot = 0; D.planTot = 0; }
+  var map = D.map;
   var order = [], byWeek = {}, i;
   for (i = 0; i < D.days.length; i++) { var ws = mondayOf(D.days[i]); if (!byWeek[ws]) { byWeek[ws] = []; order.push(ws); } byWeek[ws].push(D.days[i]); }
   var all = { link: 0, nolink: 0, me: 0, a: 0 };
@@ -12059,7 +12066,10 @@ function renderCalBoard() {
     $("calSummary").innerHTML =
       '<span>整月计划 <b>' + tot + '</b> 条（我 <b>' + me + '</b> ＋ A <b>' + a + '</b>）</span>'
       + '<span>· 可用 <b>' + Object.keys(D.map).length + '</b> 天 · 休息 <b>' + restN + '</b> 天</span>'
-      + '<span style="color:' + (same ? '#6b7280' : '#b45309') + '">· 月度目标 ' + (mMe + mA) + ' 条（我 ' + mMe + ' ＋ A ' + mA + '）' + (same ? '，已对上' : '，与周表差 ' + ((mMe + mA) - tot) + ' 条') + '</span>'
+      + '<span style="color:' + (same ? '#6b7280' : '#b45309') + '">· 月度目标 ' + (mMe + mA) + ' 条（我 ' + mMe + ' ＋ A ' + mA + '）'
+      + (same ? '，已对上' : ('，其中 ' + ((mMe + mA) - tot) + ' 条已登记「没有素材」，不计应完成'))
+      + '</span>'
+      + (D.missTot ? '<span style="color:#b45309">· 没素材扣减 ' + D.missTot + ' 条 · 与每日进度同源</span>' : '<span style="color:#6b7280">· 与每日进度同源</span>')
       + '<span style="color:#6b7280">· 月目标 YH ' + mYH + ' / XC ' + mXC + '</span>';
   }
   var wd = ["一", "二", "三", "四", "五", "六", "日"];
