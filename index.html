@@ -1542,7 +1542,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 @media(max-width:860px){.stats.k4,.stats.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
-<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-12b · 480均摊</span></h1>
+<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-12c · 480均摊</span></h1>
 <p class="sub">素材台账 · 周计划 · 执行结果，自动同步到云端</p>
 
 <div class="tabs">
@@ -12103,6 +12103,8 @@ function renderLedProg() {
   } catch (e) { }
   /* 截至今天累计欠：谁的、差哪几类、差几条 */
   var DEF = { me: 0, sub: 0, tMe: {}, tSub: {} };
+  /* 同一类型按累计算：前几天多剪的，可以抵掉后面同类型少的（类型之间仍不能互抵） */
+  var ACC = { gt: {}, ga: {}, st: {}, sa: {} };
   for (var di = 0; di < days.length; di++) {
     var dsd = days[di]; if (dsd >= tk) break;
     var od = D.map[dsd]; if (!od) continue;
@@ -12112,9 +12114,16 @@ function renderLedProg() {
       var gme = num(gd.me), gsb = num(gd.sub), ame = num(rd.me), asb = num(rd.sub);
       /* 这天这个类型只要登记过「没有素材」，就当这天已经说明清楚，整块缺口归零 */
       if (MSQ[dsd + "|" + tt]) asb = gsb;
-      var dm = gme - ame; if (dm > 0) { DEF.tMe[tt] = (DEF.tMe[tt] || 0) + dm; DEF.me += dm; }
-      var dsub = gsb - asb; if (dsub > 0) { DEF.tSub[tt] = (DEF.tSub[tt] || 0) + dsub; DEF.sub += dsub; }
+      ACC.gt[tt] = (ACC.gt[tt] || 0) + gme; ACC.ga[tt] = (ACC.ga[tt] || 0) + ame;
+      ACC.st[tt] = (ACC.st[tt] || 0) + gsb; ACC.sa[tt] = (ACC.sa[tt] || 0) + asb;
     }
+  }
+  for (var ti3 = 0; ti3 < TYPES.length; ti3++) {
+    var t3n = TYPES[ti3];
+    var dmA = (ACC.gt[t3n] || 0) - (ACC.ga[t3n] || 0);
+    var dsA = (ACC.st[t3n] || 0) - (ACC.sa[t3n] || 0);
+    if (dmA > 0) { DEF.tMe[t3n] = dmA; DEF.me += dmA; }
+    if (dsA > 0) { DEF.tSub[t3n] = dsA; DEF.sub += dsA; }
   }
   if ($("ledToday")) {
     function chips(obj) {
@@ -12135,7 +12144,7 @@ function renderLedProg() {
       + '　<b>再看分类</b> 还差 <b style="color:' + (dtot ? '#dc2626' : '#16a34a') + '">' + dtot + '</b> 条</div>'
       + '<div class="tbRow"><span class="who me">我</span> 还差 <b>' + DEF.me + '</b> 条<span class="tbList">' + chips(DEF.tMe) + '</span></div>'
       + '<div class="tbRow"><span class="who sub">A</span> 还差 <b>' + DEF.sub + '</b> 条<span class="tbList">' + chips(DEF.tSub) + '</span></div>'
-      + '<div class="tbNote">今天的量还没结算，先不算欠；上面只统计到昨天。已登记「没有素材」的切片不会算缺口，也不再计入已剪数量。<br><b>为什么总数超了、分类还差？</b>因为类型之间不能互相顶：混剪多剪 20 条，也补不了口播少的那 7 条，所以两个数会同时出现，不是算错。</div>'
+      + '<div class="tbNote">今天的量还没结算，先不算欠；上面只统计到昨天。已登记「没有素材」的切片不会算缺口，也不再计入已剪数量。<br><b>为什么总数超了、分类还差？</b>同一类型前几天多剪的，会抵掉后面同类型少的（按累计算）；但类型之间不能互相顶——混剪多剪 20 条也补不了口播少的那 7 条，所以两个数会同时出现，不是算错。</div>'
       + '</div>';
   }
   if ($("ledProgSum")) {
