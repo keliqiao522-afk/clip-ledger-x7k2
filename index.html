@@ -1542,7 +1542,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 @media(max-width:860px){.stats.k4,.stats.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
-<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-11u · 480均摊</span></h1>
+<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-11v · 480均摊</span></h1>
 <p class="sub">素材台账 · 周计划 · 执行结果，自动同步到云端</p>
 
 <div class="tabs">
@@ -11859,8 +11859,16 @@ function monthDayPlan(k) {
       var sh = (cw.l + cw.n) > 0 ? cw.l / (cw.l + cw.n) : 0;
       var mine = Math.min(aq, mq);
       var nl2 = Math.round(mine * sh), l2 = mine - nl2;
-      var rr = { link: l2, nolink: nl2, me: mine, sub: aq - mine };
+      /* 项目拆分：当天这一类型的条数分给 YH 几条、XC 几条，两者相加＝当天该类型合计 */
+      var yhT = num(md[ty].yh), xcT = num(md[ty].xc), pyh = 0, pxc = 0;
+      if (yhT + xcT > 0 && aq > 0) {
+        pyh = Math.round((x + 1) * yhT / n) - Math.round(x * yhT / n);
+        if (pyh > aq) pyh = aq; if (pyh < 0) pyh = 0;
+        pxc = aq - pyh;
+      }
+      var rr = { link: l2, nolink: nl2, me: mine, sub: aq - mine, yh: pyh, xc: pxc };
       o.t[ty] = rr; o.me += rr.me; o.sub += rr.sub; o.link += rr.link; o.nolink += rr.nolink;
+      o.yh = (o.yh || 0) + pyh; o.xc = (o.xc || 0) + pxc;
     }
     o.a = o.sub; o.tot = o.me + o.sub;
     map[ds] = o;
@@ -12024,8 +12032,8 @@ function ledPlan(ym) {
 }
 /* 当天已剪：台账 records 按 我 / 下属 分开算 */
 function ledActual(ds) {
-  var o = { t: {}, me: 0, sub: 0, link: 0, nolink: 0, tot: 0, whys: [] };
-  for (var i = 0; i < TYPES.length; i++) o.t[TYPES[i]] = { link: 0, nolink: 0, me: 0, sub: 0 };
+  var o = { t: {}, me: 0, sub: 0, link: 0, nolink: 0, tot: 0, whys: [], yh: 0, xc: 0 };
+  for (var i = 0; i < TYPES.length; i++) o.t[TYPES[i]] = { link: 0, nolink: 0, me: 0, sub: 0, yh: 0, xc: 0 };
   for (var k = 0; k < data.length; k++) {
     var r = data[k]; if (!r || r.date !== ds) continue;
     var isSub = (r.owner === "sub");
@@ -12035,6 +12043,9 @@ function ledActual(ds) {
       o.t[t2].link += l; o.t[t2].nolink += nl;
       if (isSub) { o.t[t2].sub += l + nl; o.sub += l + nl; }
       else { o.t[t2].me += l + nl; o.me += l + nl; }
+      var acc0 = String(r.account || "").toUpperCase();
+      if (acc0 === "YH") { o.t[t2].yh += l + nl; o.yh += l + nl; }
+      else if (acc0 === "XC") { o.t[t2].xc += l + nl; o.xc += l + nl; }
       o.link += l; o.nolink += nl; o.tot += l + nl;
     }
     if (r.aWhy) o.whys.push(r.aWhy);
@@ -12204,7 +12215,16 @@ function ledDayPop(ds) {
       var gt = (g.me || 0) + (g.sub || 0);
       if (!gt && !(r.me || r.sub)) continue;
       var at = (r.me || 0) + (r.sub || 0), gap = gt - at;
-      rows += "<tr><td>" + t + "</td><td class='c'>" + (g.me || 0) + "</td><td class='c'>" + (g.sub || 0) + "</td><td class='c b'>" + gt + "</td><td class='c'>" + at + "</td><td class='c' style='color:" + (gap > 0 ? '#dc2626' : '#16a34a') + ";font-weight:700'>" + (gap > 0 ? '-' + gap : '够') + "</td></tr>";
+      var gyh = g.yh || 0, gxc = g.xc || 0, ayh = r.yh || 0, axc = r.xc || 0;
+      var pst = "font-size:11px;color:#6b7280;font-weight:400;line-height:1.3";
+      var nameCell = t + ((gyh + gxc) ? "<div style='" + pst + "'>目标 YH" + gyh + "·XC" + gxc + "</div>" : "");
+      var actCell = at + ((gyh + gxc) ? "<div style='" + pst + "'>YH" + ayh + "·XC" + axc + "</div>" : "");
+      var gapCell = (gap > 0 ? '-' + gap : '够');
+      if (gyh + gxc) {
+        var dy = gyh - ayh, dx = gxc - axc;
+        gapCell += "<div style='" + pst + "'>YH" + (dy > 0 ? '-' + dy : '0') + "·XC" + (dx > 0 ? '-' + dx : '0') + "</div>";
+      }
+      rows += "<tr><td>" + nameCell + "</td><td class='c'>" + (g.me || 0) + "</td><td class='c'>" + (g.sub || 0) + "</td><td class='c b'>" + gt + "</td><td class='c'>" + actCell + "</td><td class='c' style='color:" + (gap > 0 ? '#dc2626' : '#16a34a') + ";font-weight:700'>" + gapCell + "</td></tr>";
     }
     body = '<div class="lkpi">'
       + '<span>目标 <b>' + o.tot + '</b></span><span>已剪 <b>' + a.tot + '</b></span>'
