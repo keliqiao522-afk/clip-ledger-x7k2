@@ -1587,7 +1587,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 @media(max-width:860px){.stats.k4,.stats.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
-<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v13-01a · 480均摊</span></h1>
+<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v13-01g · 480均摊</span></h1>
 <p class="sub">素材台账 · 周计划 · 执行结果，自动同步到云端</p>
 
 <div class="tabs">
@@ -5198,15 +5198,80 @@ function exportScriptImage(planId) {
 
   function build() {
     var mc = document.createElement("canvas").getContext("2d");
+    /* 断行规则（中文排版）：
+       ① 英文单词、话题标签（#话题）、链接不拆开，整块换行；
+       ② 优先在逗号/句号/问号/感叹号/分号/冒号后面断；
+       ③ 顿号不落在行首（宁可留在上一行末尾），避免一行开头孤零零一个「、」； */
+    var _NO_HEAD = "、，。！？；：）】》”’…·%";
+    var _BREAK_AFTER = "，。！？；：";
+    var _ATOM = /[A-Za-z0-9#@%&_+\-./:]/;
+    function _tokenize(str) {
+      var ts = [], i = 0;
+      while (i < str.length) {
+        var c0 = str.charAt(i);
+        if (_ATOM.test(c0)) {
+          var j = i;
+          while (j < str.length && _ATOM.test(str.charAt(j))) j++;
+          ts.push(str.slice(i, j)); i = j;
+        } else { ts.push(c0); i++; }
+      }
+      return ts;
+    }
     function wrap(text, font, maxW) {
       mc.font = font;
-      var out = [], cur = "", s3 = String(text || "");
-      for (var i = 0; i < s3.length; i++) {
-        var t = cur + s3.charAt(i);
-        if (mc.measureText(t).width > maxW && cur) { out.push(cur); cur = s3.charAt(i); }
-        else cur = t;
+      var toks = _tokenize(String(text || ""));
+      var out = [], cur = "";
+      function fits2(x) { return mc.measureText(x).width <= maxW; }
+      for (var i = 0; i < toks.length; i++) {
+        var tk2 = toks[i];
+        if (fits2(cur + tk2)) { cur += tk2; continue; }
+        /* 放不下：先看能不能在标点后断开 */
+        var cut = -1;
+        for (var j = cur.length - 1; j > Math.floor(cur.length * 0.45); j--) {
+          if (_BREAK_AFTER.indexOf(cur.charAt(j)) >= 0) { cut = j; break; }
+        }
+        if (cut >= 0 && cur.slice(0, cut + 1).trim()) {
+          out.push(cur.slice(0, cut + 1));
+          cur = cur.slice(cut + 1) + tk2;
+        } else if (tk2 === "、" && cur) {
+          /* 顿号跟着上一行走，别跑到下一行开头 */
+          cur += tk2;
+        } else if (mc.measureText(tk2).width > maxW) {
+          /* 单个超长块（超长链接）：只能按字硬切 */
+          if (cur) { out.push(cur); cur = ""; }
+          for (var q = 0; q < tk2.length; q++) {
+            if (fits2(cur + tk2.charAt(q))) cur += tk2.charAt(q);
+            else { if (cur) out.push(cur); cur = tk2.charAt(q); }
+          }
+        } else {
+          /* 这一行恰好断在顿号上：把「这一项＋、」整块带到下一行，别让顿号吊在行尾 */
+          if (cur && cur.charAt(cur.length - 1) === "、") {
+            var ix2 = cur.lastIndexOf("、", cur.length - 2);
+            if (ix2 < 0) ix2 = Math.max(cur.lastIndexOf(" "), cur.lastIndexOf("，"), cur.lastIndexOf("。"), cur.lastIndexOf("！"));
+            if (ix2 >= 0 && ix2 < cur.length - 2) {
+              var rest2 = cur.slice(0, ix2 + 1), seg2 = cur.slice(ix2 + 1);
+              if (rest2.trim()) {
+                out.push(rest2);
+                cur = seg2 + tk2;
+                while (cur && _NO_HEAD.indexOf(cur.charAt(0)) >= 0 && out.length) {
+                  out[out.length - 1] += cur.charAt(0); cur = cur.slice(1);
+                }
+                continue;
+              }
+            }
+          }
+          if (cur) { out.push(cur); }
+          cur = tk2;
+        }
+        /* 万一新行开头是标点，收回上一行 */
+        while (cur && _NO_HEAD.indexOf(cur.charAt(0)) >= 0 && out.length) {
+          out[out.length - 1] += cur.charAt(0);
+          cur = cur.slice(1);
+        }
       }
-      out.push(cur);
+      if (cur) out.push(cur);
+      if (!out.length) out.push("");
+      try { window.__wrapAll = window.__wrapAll || []; if (window.__wrapAll.length < 40) window.__wrapAll.push(out.slice()); } catch (eW) { }
       return out;
     }
 
