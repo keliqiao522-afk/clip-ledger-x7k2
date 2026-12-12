@@ -1542,7 +1542,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 @media(max-width:860px){.stats.k4,.stats.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
-<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-12e · 480均摊</span></h1>
+<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-12f · 480均摊</span></h1>
 <p class="sub">素材台账 · 周计划 · 执行结果，自动同步到云端</p>
 
 <div class="tabs">
@@ -10206,10 +10206,9 @@ function aDailyPanel(ws) {
     ["YH", "XC"].forEach(function (p) {
       var x = r.detail[p] || {};
       if (!x.okS) dS.push(p + " " + x.dS);
-      if (!x.okL) dL.push(p + " " + x.dL);
     });
     if (badS) st.push('<span style="color:#dc2626;font-weight:700">切片差 ' + dS.join("·") + "</span>");
-    if (badL) st.push('<span style="color:#dc2626;font-weight:700">挂链差 ' + dL.join("·") + "</span>");
+    if (badL) st.push('<span style="color:#dc2626;font-weight:700">挂链差 ' + Math.max(0, r.tgtL - r.meL - r.odL) + "</span>");
     var statusCell = r.rest
       ? '<span class="badge" style="background:#eef2f7;color:#475569">休息</span>'
       : (why
