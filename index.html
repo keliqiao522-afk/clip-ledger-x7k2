@@ -1542,7 +1542,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 @media(max-width:860px){.stats.k4,.stats.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
-<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-12g · 480均摊</span></h1>
+<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-12h · 480均摊</span></h1>
 <p class="sub">素材台账 · 周计划 · 执行结果，自动同步到云端</p>
 
 <div class="tabs">
@@ -12037,13 +12037,14 @@ function ledPlan(ym) {
         if (!q0 || !o0.t[ty0]) continue;
         var r0 = o0.t[ty0], sub0 = num(r0.sub);
         if (!ac0) { try { ac0 = ledActual(ds0); } catch (eAc) { ac0 = { t: {} }; } }
-        var doneS = num((ac0.t[ty0] || {}).sub);
+        var doneS = num((ac0.t[ty0] || {}).me) + num((ac0.t[ty0] || {}).sub);   /* 号主剪的＋A 剪的都算已剪 */
         /* 已经剪过的天按条扣（目标不能小于实际剪掉的）；一条没剪才整块扣 */
         var cut0;
         if (!sub0) cut0 = 0;
         else if (doneS > 0) cut0 = Math.min(q0, sub0);
         else cut0 = (q0 * 2 >= sub0 ? sub0 : Math.min(q0, sub0));
         var newSub = Math.min(sub0, Math.max(doneS, sub0 - cut0));
+        if (newSub > sub0) newSub = sub0;
         cut0 = sub0 - newSub;
         r0.rawSub = sub0; r0.rawYh = num(r0.yh); r0.rawXc = num(r0.xc); r0.cut = cut0;
         if (cut0 > 0) {
