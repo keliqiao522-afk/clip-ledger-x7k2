@@ -1542,7 +1542,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 @media(max-width:860px){.stats.k4,.stats.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
-<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-12i · 480均摊</span></h1>
+<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-12j · 480均摊</span></h1>
 <p class="sub">素材台账 · 周计划 · 执行结果，自动同步到云端</p>
 
 <div class="tabs">
@@ -12167,6 +12167,7 @@ function renderLedProg() {
   var html = '<table class="lcal"><thead><tr>';
   for (var w = 0; w < 7; w++) html += '<th>' + wd[w] + '</th>';
   html += '<th>本周</th></tr></thead><tbody>';
+  var rowWs = "";
   var first = new Date(days[0] + "T00:00:00"), lead = (first.getDay() || 7) - 1;
   var cellIdx = 0, row = [], wTgt = 0, wAct = 0, hasWeek = false, wStarted = false;
   function closeRow() {
@@ -12178,12 +12179,13 @@ function renderLedProg() {
         ? '本周<br><b>' + wAct + ' / ' + wTgt + '</b><br><span style="font-size:11px;color:' + (wAct >= wTgt ? '#16a34a' : '#dc2626') + '">' + pct + '%</span>'
         : '本周<br><span style="color:#94a3b8">计划 ' + wTgt + ' 条</span>';
     }
-    html += '<tr>' + row.join("") + '<td class="lwk">' + txt + '</td></tr>';
+    html += '<tr>' + row.join("") + '<td class="lwk" style="cursor:pointer" title="点开看本周每天明细、并和 A 登记台对账" onclick="ledWeekPop(\'' + (rowWs || "") + '\')">' + txt + '</td></tr>';
     row = []; wTgt = 0; wAct = 0; hasWeek = false; wStarted = false;
   }
   for (var p = 0; p < lead; p++) { row.push('<td class="empty"></td>'); cellIdx++; }
   for (var q2 = 0; q2 < days.length; q2++) {
     var ds = days[q2], o = D.map[ds], a = acts[ds];
+    if (cellIdx % 7 === 0) rowWs = ds;
     var day = num(ds.slice(8, 10)), isRest = !!rs[ds], isFut = ds > tk;
     var cls = [];
     if (isRest) cls.push("rest"); else {
@@ -12280,6 +12282,48 @@ function ledDayPop(ds) {
   }
   ov.innerHTML = '<div class="lcard"><div class="lhd"><b>' + ds + '（' + wds[d.getDay()] + '）</b><span class="legend" style="margin:0">' + (rs[ds] ? '休息日' : (o ? '目标 ' + o.tot + ' 条' : '')) + '</span>'
     + '<button class="mini" onclick="ledClosePop()" style="margin-left:auto">关闭 ✕</button></div>' + body + '</div>';
+  ov.style.display = "block"; document.body.style.overflow = "hidden";
+}
+function ledWeekPop(ws) {
+  if (!ws) return;
+  var D = ledPlan(ledYm()), rs = restSet(), out = [], i;
+  var sumT = 0, sumS = 0, sumL = 0, sumA = 0;
+  for (i = 0; i < 7; i++) {
+    var ds = ymd(new Date(new Date(ws + "T00:00:00").getTime() + i * 86400000));
+    var o = D.map[ds], a = ledActual(ds), sl = (o && o.t["切片"]) || {};
+    var tS = o ? (num(sl.me) + num(sl.sub)) : 0, tL = o ? num(o.link) : 0;
+    var isRest = !!rs[ds];
+    if (!isRest && o) { sumT += o.tot; sumS += tS; sumL += tL; }
+    sumA += a.tot;
+    out.push({ ds: ds, o: o, a: a, tS: tS, tL: tL, yh: num(sl.yh), xc: num(sl.xc), rest: isRest });
+  }
+  /* A 登记台那一套（aDailyRows）拿来做对账 */
+  var aS = 0, aL = 0, aOk = true;
+  try {
+    var ar = aDailyRows(ws);
+    ar.forEach(function (r) { aS += r.tgtS; aL += r.tgtL; });
+  } catch (e) { aOk = false; }
+  var rows = "";
+  out.forEach(function (x) {
+    var gap = x.o ? (x.o.tot - x.a.tot) : 0;
+    rows += "<tr><td>" + mds(x.ds).slice(5) + "</td>"
+      + "<td class='c'>" + (x.rest ? "休息" : (x.o ? x.o.tot : 0)) + "</td>"
+      + "<td class='c'>" + (x.rest ? "-" : x.tS + (x.tS ? "（YH" + x.yh + "·XC" + x.xc + "）" : "")) + "</td>"
+      + "<td class='c'>" + (x.rest ? "-" : x.tL) + "</td>"
+      + "<td class='c'>" + x.a.tot + "</td>"
+      + "<td class='c' style='color:" + (gap > 0 ? "#dc2626" : "#16a34a") + ";font-weight:700'>" + (x.rest ? "—" : (gap > 0 ? "-" + gap : "够")) + "</td></tr>";
+  });
+  var okS = aOk && (aS === sumS), okL = aOk && (aL === sumL);
+  var ov = $("ledOv");
+  if (!ov) { ov = document.createElement("div"); ov.id = "ledOv"; ov.onclick = function (e) { if (e.target === ov) ledClosePop(); }; document.body.appendChild(ov); }
+  ov.innerHTML = '<div class="lcard" style="max-width:760px"><div class="lhd"><b>本周明细 ' + mds(ws).slice(5) + " ~ " + mds(ymd(new Date(new Date(ws + "T00:00:00").getTime() + 6 * 86400000))).slice(5) + '</b>'
+    + '<button class="mini" onclick="ledClosePop()" style="margin-left:auto">关闭 ✕</button></div>'
+    + '<div class="lkpi"><span>本周目标 <b>' + sumT + '</b></span><span>切片 <b>' + sumS + '</b></span><span>挂链 <b>' + sumL + '</b></span><span>已剪 <b>' + sumA + '</b></span></div>'
+    + '<table class="ledet"><thead><tr><th>日期</th><th>当天目标</th><th>切片目标</th><th>挂链目标</th><th>已剪</th><th>差</th></tr></thead><tbody>' + rows + '</tbody></table>'
+    + '<div style="margin-top:10px;font-size:12px;line-height:1.8">'
+    + '<b>和 A 登记台对账：</b>切片目标 月历 <b>' + sumS + '</b> ｜ A 台 <b>' + (aOk ? aS : "读取失败") + "</b> " + (aOk ? (okS ? '<span style="color:#16a34a">✅ 一致</span>' : '<span style="color:#dc2626">✗ 不一致</span>') : "")
+    + "　；挂链目标 月历 <b>" + sumL + "</b> ｜ A 台 <b>" + (aOk ? aL : "-") + "</b> " + (aOk ? (okL ? '<span style="color:#16a34a">✅ 一致</span>' : '<span style="color:#dc2626">✗ 不一致</span>') : "")
+    + '<br><span style="color:#6b7280">两边用的是同一个数（都取这一天的月历目标），所以正常情况下应该永远一致；不一致就是哪边刚改过还没刷新。</span></div></div>';
   ov.style.display = "block"; document.body.style.overflow = "hidden";
 }
 function ledClosePop() { var ov = $("ledOv"); if (ov) ov.style.display = "none"; document.body.style.overflow = ""; }
