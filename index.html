@@ -1563,7 +1563,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 @media(max-width:860px){.stats.k4,.stats.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
-<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-12u · 480均摊</span></h1>
+<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-12v · 480均摊</span></h1>
 <p class="sub">素材台账 · 周计划 · 执行结果，自动同步到云端</p>
 
 <div class="tabs">
@@ -12219,10 +12219,15 @@ function renderLedProg() {
           + '<div class="ltxt" style="color:#94a3b8">计划 ' + o.tot + ' 条</div>'
           + '<div class="lgap" style="color:#94a3b8">还没到</div>';
       } else if (ds === tk) {
-        var dt = DEF.me + DEF.sub;
+        /* 今天这一格：先给「当天差」（当天目标−当天已剪），再单独提一句本月分类欠量，别混成一个数 */
+        var dToday = o.tot - a.tot, dCat = DEF.me + DEF.sub;
         inner += '<div class="lbar"><i class="low" style="width:' + pct2 + '%"></i></div>'
           + '<div class="ltxt">' + a.tot + ' / ' + o.tot + ' 条</div>'
-          + '<div class="lgap" style="color:#dc2626;font-weight:700">今日还差 ' + dt + ' 条</div>';
+          + (dToday > 0
+            ? '<div class="lgap" style="color:#dc2626;font-weight:700">今日还差 ' + dToday + ' 条</div>'
+            : (dToday < 0 ? '<div class="lgap" style="color:#16a34a;font-weight:700">今日超 ' + (-dToday) + ' 条</div>'
+              : '<div class="lgap" style="color:#16a34a;font-weight:700">今日已够</div>'))
+          + (dCat > 0 ? '<div class="lgap" style="color:#b45309;font-size:11px">本月分类还欠 ' + dCat + ' 条</div>' : '');
       } else {
         inner += '<div class="lbar"><i class="' + c + '" style="width:' + pct2 + '%"></i></div>'
           + '<div class="ltxt">' + a.tot + ' / ' + o.tot + ' 条</div>'
