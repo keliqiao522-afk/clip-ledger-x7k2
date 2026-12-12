@@ -1542,7 +1542,7 @@ details.minor>summary .tag{font-weight:400;color:#9ca3af;font-size:12px}
 @media(max-width:860px){.stats.k4,.stats.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
-<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-12j · 480均摊</span></h1>
+<h1>剪辑素材登记 <span style="font-size:12px;color:#9ca3af;font-weight:400">v12-12k · 480均摊</span></h1>
 <p class="sub">素材台账 · 周计划 · 执行结果，自动同步到云端</p>
 
 <div class="tabs">
@@ -12316,7 +12316,7 @@ function ledWeekPop(ws) {
   var okS = aOk && (aS === sumS), okL = aOk && (aL === sumL);
   var ov = $("ledOv");
   if (!ov) { ov = document.createElement("div"); ov.id = "ledOv"; ov.onclick = function (e) { if (e.target === ov) ledClosePop(); }; document.body.appendChild(ov); }
-  ov.innerHTML = '<div class="lcard" style="max-width:760px"><div class="lhd"><b>本周明细 ' + mds(ws).slice(5) + " ~ " + mds(ymd(new Date(new Date(ws + "T00:00:00").getTime() + 6 * 86400000))).slice(5) + '</b>'
+  ov.innerHTML = '<div class="lcard" style="max-width:760px"><div class="lhd"><b>本周明细 ' + mds(ws) + " ~ " + mds(ymd(new Date(new Date(ws + "T00:00:00").getTime() + 6 * 86400000))) + '</b>'
     + '<button class="mini" onclick="ledClosePop()" style="margin-left:auto">关闭 ✕</button></div>'
     + '<div class="lkpi"><span>本周目标 <b>' + sumT + '</b></span><span>切片 <b>' + sumS + '</b></span><span>挂链 <b>' + sumL + '</b></span><span>已剪 <b>' + sumA + '</b></span></div>'
     + '<table class="ledet"><thead><tr><th>日期</th><th>当天目标</th><th>切片目标</th><th>挂链目标</th><th>已剪</th><th>差</th></tr></thead><tbody>' + rows + '</tbody></table>'
